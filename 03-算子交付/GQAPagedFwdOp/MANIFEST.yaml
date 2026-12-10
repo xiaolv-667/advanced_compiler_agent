@@ -1,0 +1,26 @@
+op: GQAPagedFwdOp
+owner: fanfangfei
+category: cv
+source_commit: "7431a58"
+kernel_commit: "2362d1e"
+
+correctness:
+  pass: true
+  cases: 4
+  detail: "4/4 pass，与参考实现逐 case 对比通过"
+
+precision:
+  pass: true
+  metric: rel_err
+  threshold: 1e-2
+  worst: 4.2e-3
+
+perf:
+  mfu: 0.2785
+  mbu: 0.0507
+  target: 0.80
+  met: false
+
+verdict: failed
+reason: "每 task ~32 个 keys 块的 L0C 跨块累加把 PV 变成串行链；且 M=128 下 L0A/L0B/L0C 三块全满，drain（fixpipe）物理上无法跨 stage 做重叠。"
+report: 验收报告.md

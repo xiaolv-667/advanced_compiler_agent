@@ -1,0 +1,16 @@
+{
+  "op": "MLAPagedFwdOp",
+  "case": "",
+  "metric": "mean_device_busy_union_ms",
+  "latency_ms": 0.4726,
+  "mfu_pct": 41.76,
+  "mbu_pct": 42.97,
+  "target": 0.8,
+  "met": false,
+  "denominator": {
+    "peak_tflops": 371.4,
+    "hbm_gbps": 1563.0
+  },
+  "repeats": 5,
+  "flush": "read"
+}

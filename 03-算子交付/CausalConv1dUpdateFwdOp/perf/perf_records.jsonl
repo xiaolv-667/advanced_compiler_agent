@@ -1,0 +1,1 @@
+{"op": "CausalConv1dUpdateFwdOp", "latency_ms": 0.0246, "mfu_pct": 0.12, "mbu_pct": 57.05, "date": "2026-12-10"}

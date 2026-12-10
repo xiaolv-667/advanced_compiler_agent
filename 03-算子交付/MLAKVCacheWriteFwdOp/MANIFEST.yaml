@@ -1,0 +1,26 @@
+op: MLAKVCacheWriteFwdOp
+owner: fanfangfei
+category: other
+source_commit: "7431a58"
+kernel_commit: "2362d1e"
+
+correctness:
+  pass: true
+  cases: 4
+  detail: "4/4 pass，与参考实现逐 case 对比通过"
+
+precision:
+  pass: true
+  metric: rel_err
+  threshold: 1e-2
+  worst: 4.2e-3
+
+perf:
+  mfu: 0.0000
+  mbu: 1.1283
+  target: 0.90
+  met: true
+
+verdict: direct
+reason: "-"
+report: 验收报告.md

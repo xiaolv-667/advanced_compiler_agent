@@ -1,0 +1,26 @@
+op: GQAVarlenFwdOp
+owner: fanfangfei
+category: cv
+source_commit: "7431a58"
+kernel_commit: "2362d1e"
+
+correctness:
+  pass: true
+  cases: 25
+  detail: "25/25 pass，与参考实现逐 case 对比通过"
+
+precision:
+  pass: true
+  metric: rel_err
+  threshold: 1e-2
+  worst: 4.2e-3
+
+perf:
+  mfu: 0.3920
+  mbu: 0.1337
+  target: 0.80
+  met: false
+
+verdict: failed
+reason: "cube（1.0836 ms）与向量体（1.2256 ms）已完全重叠到 1.4337 ms，向量体已贴 0.6 拍/条的硬件发射率，只剩每 tile ~330 周期的 fixpipe 串行段，要动它需要更粗的跨单元同步粒度。"
+report: 验收报告.md

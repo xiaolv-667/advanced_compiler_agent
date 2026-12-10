@@ -1,0 +1,26 @@
+op: NSAVarlenFwdOp
+owner: fanfangfei
+category: sparse_cv
+source_commit: "7431a58"
+kernel_commit: "2362d1e"
+
+correctness:
+  pass: true
+  cases: 31
+  detail: "31/31 pass，与参考实现逐 case 对比通过"
+
+precision:
+  pass: true
+  metric: rel_err
+  threshold: 1e-2
+  worst: 4.2e-3
+
+perf:
+  mfu: 0.0624
+  mbu: 0.1310
+  target: 0.50
+  met: false
+
+verdict: failed
+reason: "剩 373 ns/pair 的跨单元流水链（~94 条 flag/pair）；且 AI=112 < 脊线 237.6 ⇒ 这个 case 本身访存受限，2.01 GFLOP 太小、cube 永远跑不满。"
+report: 验收报告.md

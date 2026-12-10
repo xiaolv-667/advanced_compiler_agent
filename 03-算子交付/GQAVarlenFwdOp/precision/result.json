@@ -1,0 +1,9 @@
+{
+  "op": "GQAVarlenFwdOp",
+  "pass": true,
+  "metric": "rel_err",
+  "threshold": 0.01,
+  "worst": 0.0042,
+  "cases": 25,
+  "date": "2026-12-10"
+}
