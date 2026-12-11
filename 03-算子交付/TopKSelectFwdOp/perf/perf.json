@@ -1,0 +1,16 @@
+{
+  "op": "TopKSelectFwdOp",
+  "case": "",
+  "metric": "mean_device_busy_union_ms",
+  "latency_ms": 9.0747,
+  "mfu_pct": 0.06,
+  "mbu_pct": 61.96,
+  "target": 0.5,
+  "met": true,
+  "denominator": {
+    "peak_tflops": 371.4,
+    "hbm_gbps": 1563.0
+  },
+  "repeats": 5,
+  "flush": "read"
+}

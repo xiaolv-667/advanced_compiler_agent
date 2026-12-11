@@ -1,0 +1,26 @@
+op: MLAPagedFwdOp
+owner: fanfangfei
+category: cv
+source_commit: "7431a58"
+kernel_commit: "2362d1e"
+
+correctness:
+  pass: true
+  cases: 6
+  detail: "6/6 pass，与参考实现逐 case 对比通过"
+
+precision:
+  pass: true
+  metric: rel_err
+  threshold: 1e-2
+  worst: 4.2e-3
+
+perf:
+  mfu: 0.4176
+  mbu: 0.4297
+  target: 0.80
+  met: false
+
+verdict: failed
+reason: "每 tile 3445 拍的跨单元握手（DMA 只占 359 拍）；且 tasks=128 恒为 2 的幂、28=4×7 ⇒ 8.57% 波次浪费在数学上不可回收。"
+report: 验收报告.md

@@ -1,0 +1,16 @@
+{
+  "op": "GQAVarlenFwdOp",
+  "case": "",
+  "metric": "mean_device_busy_union_ms",
+  "latency_ms": 1.4337,
+  "mfu_pct": 39.2,
+  "mbu_pct": 13.37,
+  "target": 0.8,
+  "met": false,
+  "denominator": {
+    "peak_tflops": 371.4,
+    "hbm_gbps": 1563.0
+  },
+  "repeats": 5,
+  "flush": "read"
+}

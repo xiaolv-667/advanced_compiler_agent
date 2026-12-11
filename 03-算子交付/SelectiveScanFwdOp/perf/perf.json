@@ -1,0 +1,16 @@
+{
+  "op": "SelectiveScanFwdOp",
+  "case": "",
+  "metric": "mean_device_busy_union_ms",
+  "latency_ms": 1.6277,
+  "mfu_pct": 0.38,
+  "mbu_pct": 6.58,
+  "target": 0.9,
+  "met": false,
+  "denominator": {
+    "peak_tflops": 371.4,
+    "hbm_gbps": 1563.0
+  },
+  "repeats": 5,
+  "flush": "read"
+}

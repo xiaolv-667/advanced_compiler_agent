@@ -1,0 +1,16 @@
+{
+  "op": "MergeAttentionStatesFwdOp",
+  "case": "",
+  "metric": "mean_device_busy_union_ms",
+  "latency_ms": 0.5499,
+  "mfu_pct": 0.2,
+  "mbu_pct": 94.4,
+  "target": 0.9,
+  "met": true,
+  "denominator": {
+    "peak_tflops": 371.4,
+    "hbm_gbps": 1563.0
+  },
+  "repeats": 5,
+  "flush": "read"
+}
