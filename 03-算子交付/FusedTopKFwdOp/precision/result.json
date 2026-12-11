@@ -1,0 +1,12 @@
+{
+  "metric": "rel_err",
+  "threshold": 0.01,
+  "worst": 1.49e-08,
+  "detail": "PyTorch/torch_npu 参考逐 case 比对（本机无 GPU，GPU-vs-NPU 比对待补）",
+  "cases": {
+    "kimi-k2-t32-bfloat16": {
+      "max_abs": 1.49e-08,
+      "indices_exact": true
+    }
+  }
+}

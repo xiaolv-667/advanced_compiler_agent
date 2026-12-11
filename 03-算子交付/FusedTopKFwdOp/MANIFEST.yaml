@@ -1,0 +1,27 @@
+# 算子交付清单（MANIFEST）
+op: FusedTopKFwdOp
+owner: duanyingjun
+category: other
+source_commit: "TileOPs 库内 Ascend 参考实现（移植基线）"
+kernel_commit: "TileOPs-ascend950-v010 工作树（delivery branch feat/op-FusedTopKFwdOp）"
+
+correctness:
+  pass: true
+  cases: 17
+  detail: "tests/ops/test_fused_topk_ascend.py（29 passed）；bench 17/17 verified"
+
+precision:
+  pass: true
+  metric: rel_err
+  threshold: 0.01
+  worst: 1.49e-08
+
+perf:
+  mfu: 0.0287
+  mbu: 1.0
+  target: 0.9
+  met: false
+
+verdict: exempt
+reason: "发射地板 ~20–27 µs + roofline 上限 3.8%，90% 不可达；实现已到局部最优，按豁免路径提交。"
+report: 验收报告.md

@@ -1,0 +1,9 @@
+{
+  "mfu_events_pct": 0.0287,
+  "mfu_cont_pct": 0.0382,
+  "mbu_events_pct": 1.0,
+  "mbu_cont_pct": 1.32,
+  "kernel_latency_us": "1.6–7 µs（17 用例中 14 个）",
+  "host_floor_us": "~20–27",
+  "source": "ascend950-eval/11ops-指标表-20261126.md（5 次重复）+ FusedTopKFwdOp-MFU90%-评估-20261204"
+}
