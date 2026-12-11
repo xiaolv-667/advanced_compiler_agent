@@ -1,0 +1,12 @@
+{
+ "op": "MoEPostPermuteFwdOp",
+ "status": "measured",
+ "case": "qwen3-30b-ep8-b1-bfloat16",
+ "dtype": "bfloat16",
+ "rel_err": 9.010399768988052,
+ "nonfinite_mismatch": 0,
+ "elements": 2048,
+ "threshold": 0.01,
+ "pass": false,
+ "gpu_vs_npu": "待有 GPU 的机器补（本环境无 GPU）"
+}

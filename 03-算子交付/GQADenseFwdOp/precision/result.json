@@ -1,0 +1,12 @@
+{
+ "op": "GQADenseFwdOp",
+ "status": "measured",
+ "case": "qwen3-30b-1k-float16",
+ "dtype": "float16",
+ "rel_err": 0.0003943930813430283,
+ "nonfinite_mismatch": 0,
+ "elements": 4096,
+ "threshold": 0.01,
+ "pass": true,
+ "gpu_vs_npu": "待有 GPU 的机器补（本环境无 GPU）"
+}

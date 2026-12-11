@@ -1,0 +1,12 @@
+{
+ "op": "SSDRecurrentFwdOp",
+ "status": "measured",
+ "case": "mamba2-1p3b-float16",
+ "dtype": "float16",
+ "rel_err": 0.04964284188186363,
+ "nonfinite_mismatch": 0,
+ "elements": 4096,
+ "threshold": 0.01,
+ "pass": false,
+ "gpu_vs_npu": "待有 GPU 的机器补（本环境无 GPU）"
+}

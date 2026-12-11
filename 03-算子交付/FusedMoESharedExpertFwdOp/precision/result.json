@@ -1,0 +1,7 @@
+{
+ "op": "FusedMoESharedExpertFwdOp",
+ "status": "error",
+ "case": "qwen3-235b-t512-bfloat16",
+ "error": "Traceback (most recent call last):\n  File \"/home/l00970450/env/tools/precision_npu_vs_cpu.py\", line 92, in main\n    res = run(op, case)\n          ^^^^^^^^^^^^^\n  File \"/home/l00970450/env/tools/precision_npu_vs_cpu.py\", line 47, in run\n    fn, _extra = A.ADAPTERS[op](case)\n                 ^^^^^^^^^^^^^^^^^^^^\n  File \"/home/l00970450/env/tools/adapters.py\", line 190, in _fused_moe\n    int(p[\"S\"]), int(p[\"top_k\"]), dt(case[\"dtype\"]))\n        ~^^^^^\nKeyError: 'S'\n",
+ "gpu_vs_npu": "待有 GPU 的机器补（本环境无 GPU）"
+}

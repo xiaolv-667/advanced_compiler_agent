@@ -1,0 +1,181 @@
+{
+ "op": "GLAFwdOp",
+ "site": "Ascend950PR_9579 (28 cube / 56 vector)",
+ "protocol": "ascend950-profiler-locked-v1 (3 warmup / 15 samples / 1 GiB evict / union / mean)",
+ "coverage": {
+  "measured": 6,
+  "official": 12,
+  "unsupported": 6,
+  "trace_failed": 0
+ },
+ "latency_us": {
+  "median_of_cases": 1459.25,
+  "cases": [
+   {
+    "workload_id": "prefill-2k-bfloat16",
+    "mean_us": 836.033,
+    "median_us": 836.0,
+    "min_us": 834.75,
+    "max_us": 837.25,
+    "samples_us": [
+     835.25,
+     835.5,
+     836.25,
+     834.75,
+     837.25,
+     836.75,
+     836.5,
+     835.0,
+     836.0,
+     837.0,
+     836.75,
+     836.0,
+     835.5,
+     836.25,
+     835.75
+    ],
+    "spread": 1.003
+   },
+   {
+    "workload_id": "prefill-4k-bfloat16",
+    "mean_us": 1007.25,
+    "median_us": 1007.5,
+    "min_us": 1005.0,
+    "max_us": 1009.0,
+    "samples_us": [
+     1005.5,
+     1006.75,
+     1008.75,
+     1005.0,
+     1008.25,
+     1008.5,
+     1007.5,
+     1008.25,
+     1007.5,
+     1006.75,
+     1005.25,
+     1009.0,
+     1006.5,
+     1008.25,
+     1007.0
+    ],
+    "spread": 1.004
+   },
+   {
+    "workload_id": "prefill-8k-bfloat16",
+    "mean_us": 1911.233,
+    "median_us": 1911.0,
+    "min_us": 1907.5,
+    "max_us": 1913.75,
+    "samples_us": [
+     1910.0,
+     1913.25,
+     1911.0,
+     1910.25,
+     1913.75,
+     1911.75,
+     1912.5,
+     1912.25,
+     1907.5,
+     1911.75,
+     1912.25,
+     1910.5,
+     1910.5,
+     1910.25,
+     1911.0
+    ],
+    "spread": 1.0033
+   },
+   {
+    "workload_id": "prefill-16k-bfloat16",
+    "mean_us": 3095.7,
+    "median_us": 3082.25,
+    "min_us": 3079.25,
+    "max_us": 3249.5,
+    "samples_us": [
+     3081.0,
+     3090.75,
+     3085.5,
+     3082.25,
+     3079.25,
+     3081.0,
+     3090.0,
+     3249.5,
+     3080.0,
+     3093.0,
+     3090.0,
+     3088.25,
+     3082.0,
+     3082.0,
+     3081.0
+    ],
+    "spread": 1.0553
+   },
+   {
+    "workload_id": "varlen-4x1k-bfloat16",
+    "mean_us": 343.267,
+    "median_us": 343.5,
+    "min_us": 342.0,
+    "max_us": 344.25,
+    "samples_us": [
+     342.5,
+     344.25,
+     342.0,
+     343.5,
+     343.0,
+     343.75,
+     342.75,
+     343.75,
+     342.75,
+     343.25,
+     343.5,
+     343.75,
+     343.5,
+     342.75,
+     344.0
+    ],
+    "spread": 1.0066
+   },
+   {
+    "workload_id": "varlen-ragged-float16",
+    "mean_us": 4963.567,
+    "median_us": 4963.0,
+    "min_us": 4954.5,
+    "max_us": 4974.0,
+    "samples_us": [
+     4962.25,
+     4962.25,
+     4971.5,
+     4961.0,
+     4964.5,
+     4954.5,
+     4966.0,
+     4964.0,
+     4967.25,
+     4974.0,
+     4956.75,
+     4961.0,
+     4963.0,
+     4962.5,
+     4963.0
+    ],
+    "spread": 1.0039
+   }
+  ]
+ },
+ "mfu": 0.0154,
+ "mbu": 0.093,
+ "target": 0.9,
+ "met": false,
+ "unsupported_cases": [
+  "prefill-3000-bfloat16",
+  "decode-b1-d64-bfloat16",
+  "decode-b8-d128-bfloat16",
+  "decode-first-token-float16",
+  "gla-short-continuation-bfloat16",
+  "gla-continue-b4-bfloat16"
+ ],
+ "trace_failed_cases": [],
+ "source": "官方面板 2026-12-10/11（~/env/runs/official_*）",
+ "note": "MFU/MBU 沿用任务口径（同一 manifest 表达式、同一 peak）；latency 为官方面板逐例 15 样本的均值/中位数，原始样本保留在 samples_us。"
+}

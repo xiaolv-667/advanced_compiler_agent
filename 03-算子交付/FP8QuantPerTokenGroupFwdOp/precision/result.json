@@ -1,0 +1,12 @@
+{
+ "op": "FP8QuantPerTokenGroupFwdOp",
+ "status": "measured",
+ "case": "kv-index-context-chunk-float16",
+ "dtype": "float16",
+ "rel_err": 0.03571428571428571,
+ "nonfinite_mismatch": 0,
+ "elements": 396288,
+ "threshold": 0.01,
+ "pass": false,
+ "gpu_vs_npu": "待有 GPU 的机器补（本环境无 GPU）"
+}

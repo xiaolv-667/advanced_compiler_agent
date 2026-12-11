@@ -1,0 +1,102 @@
+{
+ "op": "FP8QuantPerTokenGroupFwdOp",
+ "site": "Ascend950PR_9579 (28 cube / 56 vector)",
+ "protocol": "ascend950-profiler-locked-v1 (3 warmup / 15 samples / 1 GiB evict / union / mean)",
+ "coverage": {
+  "measured": 3,
+  "official": 5,
+  "unsupported": 0,
+  "trace_failed": 2
+ },
+ "latency_us": {
+  "median_of_cases": 4.25,
+  "cases": [
+   {
+    "workload_id": "kv-index-4k-float32",
+    "mean_us": 5.533,
+    "median_us": 5.5,
+    "min_us": 5.25,
+    "max_us": 5.75,
+    "samples_us": [
+     5.5,
+     5.5,
+     5.5,
+     5.75,
+     5.5,
+     5.5,
+     5.5,
+     5.5,
+     5.5,
+     5.75,
+     5.75,
+     5.5,
+     5.25,
+     5.5,
+     5.5
+    ],
+    "spread": 1.0952
+   },
+   {
+    "workload_id": "kv-index-context-chunk-float16",
+    "mean_us": 4.05,
+    "median_us": 4.0,
+    "min_us": 3.75,
+    "max_us": 4.25,
+    "samples_us": [
+     3.75,
+     4.0,
+     4.0,
+     4.25,
+     4.0,
+     3.75,
+     4.0,
+     4.0,
+     4.25,
+     4.25,
+     4.25,
+     4.0,
+     4.0,
+     4.25,
+     4.0
+    ],
+    "spread": 1.1333
+   },
+   {
+    "workload_id": "kv-index-context-chunk-bfloat16",
+    "mean_us": 4.117,
+    "median_us": 4.25,
+    "min_us": 3.75,
+    "max_us": 4.25,
+    "samples_us": [
+     4.0,
+     4.25,
+     3.75,
+     4.0,
+     4.25,
+     4.25,
+     4.0,
+     4.25,
+     4.0,
+     4.25,
+     4.0,
+     4.25,
+     4.25,
+     4.0,
+     4.25
+    ],
+    "spread": 1.1333
+   }
+  ]
+ },
+ "mfu": 0.00095,
+ "mbu": 0.195,
+ "target": 0.9,
+ "met": false,
+ "unsupported_cases": [],
+ "trace_failed_cases": [
+  "kv-index-8k-float16",
+  "kv-index-8k-bfloat16"
+ ],
+ "source": "官方面板 2026-12-10/11（~/env/runs/official_*）",
+ "note": "MFU/MBU 沿用任务口径（同一 manifest 表达式、同一 peak）；latency 为官方面板逐例 15 样本的均值/中位数，原始样本保留在 samples_us。"
+}

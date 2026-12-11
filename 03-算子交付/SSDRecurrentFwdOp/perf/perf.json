@@ -1,0 +1,124 @@
+{
+ "op": "SSDRecurrentFwdOp",
+ "site": "Ascend950PR_9579 (28 cube / 56 vector)",
+ "protocol": "ascend950-profiler-locked-v1 (3 warmup / 15 samples / 1 GiB evict / union / mean)",
+ "coverage": {
+  "measured": 4,
+  "official": 4,
+  "unsupported": 0,
+  "trace_failed": 0
+ },
+ "latency_us": {
+  "median_of_cases": 27.375,
+  "cases": [
+   {
+    "workload_id": "mamba2-1p3b-float16",
+    "mean_us": 8.5,
+    "median_us": 8.5,
+    "min_us": 8.25,
+    "max_us": 8.75,
+    "samples_us": [
+     8.25,
+     8.5,
+     8.75,
+     8.25,
+     8.75,
+     8.5,
+     8.25,
+     8.75,
+     8.75,
+     8.5,
+     8.5,
+     8.25,
+     8.25,
+     8.5,
+     8.75
+    ],
+    "spread": 1.0606
+   },
+   {
+    "workload_id": "mamba2-1p3b-bfloat16",
+    "mean_us": 8.7,
+    "median_us": 8.75,
+    "min_us": 8.5,
+    "max_us": 9.0,
+    "samples_us": [
+     8.5,
+     8.75,
+     9.0,
+     8.5,
+     8.5,
+     8.5,
+     8.5,
+     8.75,
+     8.5,
+     8.75,
+     9.0,
+     9.0,
+     8.75,
+     8.75,
+     8.75
+    ],
+    "spread": 1.0588
+   },
+   {
+    "workload_id": "mamba2-2p7b-float16",
+    "mean_us": 46.233,
+    "median_us": 46.0,
+    "min_us": 45.0,
+    "max_us": 48.25,
+    "samples_us": [
+     48.25,
+     46.0,
+     46.0,
+     46.0,
+     46.75,
+     46.75,
+     45.5,
+     45.75,
+     46.0,
+     46.25,
+     46.0,
+     46.0,
+     46.0,
+     47.25,
+     45.0
+    ],
+    "spread": 1.0722
+   },
+   {
+    "workload_id": "mamba2-780m-float16",
+    "mean_us": 100.533,
+    "median_us": 101.0,
+    "min_us": 92.75,
+    "max_us": 102.25,
+    "samples_us": [
+     100.75,
+     99.75,
+     100.75,
+     100.25,
+     101.5,
+     100.75,
+     92.75,
+     101.75,
+     100.75,
+     101.5,
+     101.25,
+     101.75,
+     102.25,
+     101.25,
+     101.0
+    ],
+    "spread": 1.1024
+   }
+  ]
+ },
+ "mfu": 0.004,
+ "mbu": 0.999,
+ "target": 0.9,
+ "met": false,
+ "unsupported_cases": [],
+ "trace_failed_cases": [],
+ "source": "官方面板 2026-12-10/11（~/env/runs/official_*）",
+ "note": "MFU/MBU 沿用任务口径（同一 manifest 表达式、同一 peak）；latency 为官方面板逐例 15 样本的均值/中位数，原始样本保留在 samples_us。"
+}

@@ -1,0 +1,6 @@
+{
+ "op": "IndexedExpertMLPFwdOp",
+ "status": "no_cpu_golden",
+ "case": "ds-v3-t1-float16",
+ "gpu_vs_npu": "待有 GPU 的机器补（本环境无 GPU）"
+}

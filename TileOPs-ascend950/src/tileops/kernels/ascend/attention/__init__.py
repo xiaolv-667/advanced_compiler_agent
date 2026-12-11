@@ -14,6 +14,8 @@ from tileops.kernels.ascend.attention.nsa_compressed_varlen import (
 from tileops.kernels.ascend.attention.nsa_topk_varlen import AscendNSATopKVarlenKernel
 from tileops.kernels.ascend.attention.nsa_varlen_unified import AscendNSAFwdVarlenKernel
 from tileops.kernels.ascend.attention.paged_cache_write import AscendPagedKVCacheWriteKernel
+from tileops.kernels.ascend.attention.gqa_dense import AscendGQADenseKernel
+from tileops.kernels.ascend.attention.mla_varlen_fwd import AscendMLAVarlenFwdKernel
 
 __all__ = [
     "AscendDSADecodeKernel",
@@ -26,4 +28,6 @@ __all__ = [
     "AscendNSAFwdVarlenKernel",
     "AscendNSATopKVarlenKernel",
     "AscendPagedKVCacheWriteKernel",
+    "AscendGQADenseKernel",
+    "AscendMLAVarlenFwdKernel",
 ]

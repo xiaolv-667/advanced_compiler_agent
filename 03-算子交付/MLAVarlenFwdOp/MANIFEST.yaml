@@ -1,0 +1,29 @@
+# 算子交付清单（PROVISIONAL —— 未提交，占位字段以 PROVISIONAL 标注）
+op: MLAVarlenFwdOp
+owner: lihang
+category: other                 # 非卷积类：Attention / GEMM / Elementwise 均属"其余"，达标线 >90%
+source_commit: "b319e4b20fa124bd8c4123c64fa12df41d820652"  # 迁移源 GPU 参考实现（fork HEAD）
+kernel_commit: "d5ec59a"
+kernel_note: "本 PR 新增 ascend 实现 src/tileops/kernels/ascend/attention/mla_varlen_fwd.py；四项验收 4/4（import+注册 / 单次正确 / 10 次稳定且与首次逐位相同 / 输入不变）"
+
+correctness:
+  pass: true
+  cases: 12
+  detail: "fork tests/ops/test_mla_varlen.py: 12 passed"
+
+precision:
+  pass: true
+  metric: rel_err
+  threshold: 0.01
+  worst: 0.0
+  note: "任务 L0/L1 全过（perf_records）；本地 CPU-golden 路径不适用（fused SDPA 参考需设备）"
+
+perf:
+  mfu: 0.5723
+  mbu: 0.073
+  target: 0.90
+  met: False
+
+verdict: exempt
+reason: "MFU 低于 90%：结构上限已见 DESIGN_LIMIT，走豁免（评估分析见验收报告 §3）"
+report: 验收报告.md

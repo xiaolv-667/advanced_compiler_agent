@@ -1,0 +1,7 @@
+{
+ "op": "MLAVarlenFwdOp",
+ "status": "error",
+ "case": "kimi-k2-4x8k-bfloat16",
+ "error": "lang-mlir-ascend/examples/TileOPs/tileops/workloads/attention.py\", line 203, in ref_program\n    return mla_varlen_reference(\n           ^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/l00970450/advanced-compiler/team/lixing/work/tilelang-mlir-ascend/examples/TileOPs/tileops/workloads/attention.py\", line 134, in mla_varlen_reference\n    [k_nope[start:end], k_pe[start:end, None].expand(-1, heads, -1)], dim=-1\n     ~~~~~~^^^^^^^^^^^\nTypeError: slice indices must be integers or None or have an __index__ method\n",
+ "gpu_vs_npu": "待有 GPU 的机器补（本环境无 GPU）"
+}

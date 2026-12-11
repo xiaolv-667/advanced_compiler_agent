@@ -1,0 +1,7 @@
+{
+ "op": "GLAFwdOp",
+ "status": "error",
+ "case": "decode-b1-d64-bfloat16",
+ "error": "^^\n  File \"/home/l00970450/advanced-compiler/team/lixing/work/tilelang-mlir-ascend/examples/TileOPs/tileops/ops/linear_attention/gla_fwd.py\", line 208, in _kernel_key\n    raise ValueError(\nValueError: no GLA forward region serves this call: gla_dense_prefill_partitioned (requires a whole number of 1024-token partitions, got 1). Call: GLACall(batch=1, seq_len=1, heads=32, dim_k=64, dim_v=64, dtype=torch.bfloat16, scale=0.125, varlen=False, has_initial_state=True, num_sequences=1, device_index=0)\n",
+ "gpu_vs_npu": "待有 GPU 的机器补（本环境无 GPU）"
+}

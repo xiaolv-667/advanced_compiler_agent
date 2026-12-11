@@ -1,0 +1,6 @@
+{
+ "op": "DeltaNetFwdOp",
+ "status": "no_cpu_golden",
+ "case": "decode-narrow-b17-bfloat16",
+ "gpu_vs_npu": "待有 GPU 的机器补（本环境无 GPU）"
+}

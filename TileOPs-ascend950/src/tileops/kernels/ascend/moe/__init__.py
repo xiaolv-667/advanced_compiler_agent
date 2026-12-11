@@ -10,6 +10,7 @@ from tileops.kernels.ascend.moe.indexed_expert import (
 )
 from tileops.kernels.ascend.moe.permute_align import AscendMoEPermuteAlignKernel
 from tileops.kernels.ascend.moe.pre_permute import AscendMoEPrePermuteKernel
+from tileops.kernels.ascend.moe.shared_expert import AscendSharedExpertMLPKernel
 
 try:  # tilelang is unavailable in CPU-only environments
     from tileops.kernels.ascend.moe.grouped_gemm import AscendMoEGroupedGemmKernel
@@ -25,8 +26,8 @@ __all__ = [
     "AscendIndexedExpertGateUpKernel",
     "AscendIndexedRouteStatsKernel",
     "AscendIndexedWeightedReduceKernel",
-    "AscendMoEGroupedGemmKernel",
     "AscendMoEPermuteAlignKernel",
     "AscendMoEPostPermuteKernel",
     "AscendMoEPrePermuteKernel",
+    "AscendSharedExpertMLPKernel",
 ]

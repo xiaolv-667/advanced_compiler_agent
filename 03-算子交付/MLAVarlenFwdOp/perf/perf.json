@@ -1,0 +1,124 @@
+{
+ "op": "MLAVarlenFwdOp",
+ "site": "Ascend950PR_9579 (28 cube / 56 vector)",
+ "protocol": "ascend950-profiler-locked-v1 (3 warmup / 15 samples / 1 GiB evict / union / mean)",
+ "coverage": {
+  "measured": 4,
+  "official": 4,
+  "unsupported": 0,
+  "trace_failed": 0
+ },
+ "latency_us": {
+  "median_of_cases": 28187.25,
+  "cases": [
+   {
+    "workload_id": "ds-v3-8x4k-bfloat16",
+    "mean_us": 29448.85,
+    "median_us": 29449.75,
+    "min_us": 29293.5,
+    "max_us": 29597.25,
+    "samples_us": [
+     29303.25,
+     29482.25,
+     29460.5,
+     29449.75,
+     29447.0,
+     29293.5,
+     29597.25,
+     29542.75,
+     29441.25,
+     29398.5,
+     29508.75,
+     29319.25,
+     29494.5,
+     29592.5,
+     29401.75
+    ],
+    "spread": 1.0104
+   },
+   {
+    "workload_id": "ds-v3-8x4k-float16",
+    "mean_us": 26926.7,
+    "median_us": 26924.75,
+    "min_us": 26633.5,
+    "max_us": 27299.75,
+    "samples_us": [
+     26758.25,
+     26633.5,
+     27096.5,
+     26725.5,
+     26684.0,
+     27013.75,
+     26682.5,
+     26920.5,
+     27125.25,
+     27299.75,
+     26924.75,
+     26982.5,
+     26898.5,
+     27008.5,
+     27146.75
+    ],
+    "spread": 1.025
+   },
+   {
+    "workload_id": "ds-v3-mixed-bfloat16",
+    "mean_us": 67179.317,
+    "median_us": 67166.0,
+    "min_us": 66950.25,
+    "max_us": 67345.5,
+    "samples_us": [
+     67271.0,
+     67223.5,
+     67293.25,
+     67289.0,
+     67124.25,
+     67345.5,
+     67120.0,
+     66950.25,
+     67103.0,
+     67070.5,
+     67224.5,
+     67076.25,
+     67166.0,
+     67324.5,
+     67108.25
+    ],
+    "spread": 1.0059
+   },
+   {
+    "workload_id": "kimi-k2-4x8k-bfloat16",
+    "mean_us": 24783.85,
+    "median_us": 24768.75,
+    "min_us": 24558.25,
+    "max_us": 25132.75,
+    "samples_us": [
+     24766.0,
+     25006.0,
+     24946.5,
+     25132.75,
+     24771.25,
+     24824.0,
+     24825.0,
+     24817.75,
+     24768.75,
+     24558.25,
+     24761.25,
+     24765.5,
+     24648.75,
+     24599.75,
+     24566.25
+    ],
+    "spread": 1.0234
+   }
+  ]
+ },
+ "mfu": 0.5723,
+ "mbu": 0.073,
+ "target": 0.9,
+ "met": false,
+ "unsupported_cases": [],
+ "trace_failed_cases": [],
+ "source": "官方面板 2026-12-10/11（~/env/runs/official_*）",
+ "note": "MFU/MBU 沿用任务口径（同一 manifest 表达式、同一 peak）；latency 为官方面板逐例 15 样本的均值/中位数，原始样本保留在 samples_us。"
+}
