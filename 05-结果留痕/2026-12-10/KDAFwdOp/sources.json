@@ -1,0 +1,21 @@
+{
+  "03-算子交付/KDAFwdOp/perf/baseline/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "03-算子交付/KDAFwdOp/perf/baseline/chunked.py": "a0db999499f7ac4eeb1ddc84111cb3107438917d39bc23dfd351752b760e6d64",
+  "03-算子交付/KDAFwdOp/perf/baseline/kernel.py": "5db9cccbb6e3785e1265381e566cb5f4cf7b5909265b34be0617085c28787fe5",
+  "03-算子交付/KDAFwdOp/perf/device.json": "628b1a8a75e779d01e5299d22f56ebf6381221363b7bef614249c6378427f0f0",
+  "03-算子交付/KDAFwdOp/perf/measure.py": "575a38bb04792b91c0e45848fd4e9e297ea174fb5acbbbd430c3081c907fcd0a",
+  "03-算子交付/KDAFwdOp/perf/npu_guard.py": "8b965b13c329e8bc88f0f52c2f0d292210e9573f55833c0665018c37f356b8bd",
+  "03-算子交付/KDAFwdOp/perf/summarize.py": "58d839387f71c7aef2265c2a554cfb9190b0a2fc2e8588dbf878eca9d709177d",
+  "TileOPs-ascend950/benchmarks/ascend/profile_parser.py": "f68c6dea22a4bb1b2c6998ee960edae244b1abc19dfa621f65be0206a83ba1a6",
+  "TileOPs-ascend950/benchmarks/ascend/timing.py": "77c20d3d2c26d3d5da0ab8348e23dc6277e55c84c1a7e03e2301b7a29823e7db",
+  "TileOPs-ascend950/src/tileops/kernels/ascend/linear_attention/__init__.py": "cd2864764497b14459d22f22eab9224484c2b9f243954140f4ea13347f1bd836",
+  "TileOPs-ascend950/src/tileops/kernels/ascend/linear_attention/_kda_chunked.py": "20f6824f545c93ab0a360bdc0506e0631cbbb6a5ee16bcc8a1228fd66409f001",
+  "TileOPs-ascend950/src/tileops/kernels/ascend/linear_attention/_kda_gate.py": "b2e9a878ccb97dd0235bd683bbcf3efc700cccc144c41b09ee2edfa8b906a1f2",
+  "TileOPs-ascend950/src/tileops/kernels/ascend/linear_attention/_kda_recurrent.py": "f0c5631aad4a3aa22ae56d15af4ddb1a420b1f62b5ec88f474d6f41538d893bc",
+  "TileOPs-ascend950/src/tileops/kernels/ascend/linear_attention/_kda_tiled.py": "45806ecf3e1af405de8d20c41c9029ebdf69a37502423ef640513b3d0c73e0b5",
+  "TileOPs-ascend950/src/tileops/kernels/ascend/linear_attention/kda_fwd.py": "b42062f9970c1815d8cdd45752f3ef99f4c14be0a7b6aacad329204eecc7c3f5",
+  "TileOPs-ascend950/src/tileops/kernels/linear_attention/call_spec.py": "73dc89d61f112f4d565b9b362b18bbefc3ec77b2a1ad31e42a9299a507cb7379",
+  "TileOPs-ascend950/src/tileops/manifest/spec/linear_attention.yaml": "9b92b90ab5a3198eb75ba104521511ead02628b3e33610d5b8f4c71fa2807f7f",
+  "TileOPs-ascend950/src/tileops/ops/linear_attention/kda.py": "644dde4e90d9a266e8e81289ce29f56d66a75ae2e3f79307a4063b780f083262",
+  "TileOPs-ascend950/workloads/linear_attention/kda.py": "f1b9e8357fecaf7c33c9030c1b9ae528eccf38a9d8f5e086e754cbcf2310b401"
+}

@@ -1,0 +1,44 @@
+{
+  "syntax": "passed",
+  "backend_import": "passed",
+  "backend_load_failures": [],
+  "formal_case_count": 28,
+  "correctness_run": false,
+  "gpu_precision_run": false,
+  "files": {
+    "TileOPs-ascend950/src/tileops/kernels/ascend/linear_attention/kda_fwd.py": "b42062f9970c1815d8cdd45752f3ef99f4c14be0a7b6aacad329204eecc7c3f5",
+    "TileOPs-ascend950/src/tileops/kernels/ascend/linear_attention/_kda_recurrent.py": "f0c5631aad4a3aa22ae56d15af4ddb1a420b1f62b5ec88f474d6f41538d893bc",
+    "TileOPs-ascend950/src/tileops/kernels/ascend/linear_attention/_kda_chunked.py": "20f6824f545c93ab0a360bdc0506e0631cbbb6a5ee16bcc8a1228fd66409f001",
+    "TileOPs-ascend950/src/tileops/kernels/ascend/linear_attention/_kda_tiled.py": "45806ecf3e1af405de8d20c41c9029ebdf69a37502423ef640513b3d0c73e0b5",
+    "TileOPs-ascend950/src/tileops/kernels/ascend/linear_attention/_kda_gate.py": "b2e9a878ccb97dd0235bd683bbcf3efc700cccc144c41b09ee2edfa8b906a1f2",
+    "TileOPs-ascend950/src/tileops/kernels/ascend/linear_attention/__init__.py": "cd2864764497b14459d22f22eab9224484c2b9f243954140f4ea13347f1bd836",
+    "TileOPs-ascend950/src/tileops/kernels/linear_attention/call_spec.py": "73dc89d61f112f4d565b9b362b18bbefc3ec77b2a1ad31e42a9299a507cb7379",
+    "TileOPs-ascend950/src/tileops/ops/linear_attention/kda.py": "644dde4e90d9a266e8e81289ce29f56d66a75ae2e3f79307a4063b780f083262",
+    "TileOPs-ascend950/tests/ops/test_kda.py": "b33a0e2ae2142b62c5ba7b3333a9a24aae9a77a48319c7f8ac04490029e30897",
+    "TileOPs-ascend950/benchmarks/ops/bench_kda.py": "d7d9fb2e809bc484a9dc7ea388156f72a6aaacae2d18fc515f2840d130dfd466"
+  },
+  "ruff": "passed for changed source files, excluding pre-existing RUF022 ordering in the shared __all__ list",
+  "gpu_snapshot_blob_hashes": "bench_results.xml and meta.json match official snapshots tree 29dd6aee1a1c925b2345e80f738db2555f8ea984",
+  "guard_pid_namespace": {
+    "driver_header": "/usr/local/Ascend/driver/include/dsmi_common_interface.h",
+    "owner_type": 2,
+    "host_pid_resource": 8,
+    "container_pid_resource": 10,
+    "validation": "Read-only queries succeeded; both host and container PID inventories are recorded. Current policy allows existing idle contexts after user confirmation."
+  },
+  "device_probe": {
+    "device": 0,
+    "status": "passed",
+    "operation": "256x256 float16 all-ones matmul",
+    "expected_output_value": 256,
+    "checked_all_elements": true,
+    "scope": "device execution availability, not KDA correctness"
+  },
+  "occupancy_policy": {
+    "confirmation": "User confirmed no other active workloads on devices 0-3",
+    "preflight": "healthy device and zero sampled utilization",
+    "existing_contexts": "recorded and allowed",
+    "reservation": "per-device cooperative flock",
+    "runtime_monitor": "health and driver visibility"
+  }
+}

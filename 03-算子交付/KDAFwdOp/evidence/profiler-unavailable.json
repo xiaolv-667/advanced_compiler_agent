@@ -1,0 +1,10 @@
+{
+  "status": "failed",
+  "measured": 0,
+  "failed": 0,
+  "protocol": "kda-profiler-reserved-default-clock-v1",
+  "error": "Traceback (most recent call last):\n  File \"/home/db/advanced_compiler_agent-kda-fwd-liqianrui/03-算子交付/KDAFwdOp/perf/measure.py\", line 100, in main\n    timer = ProfilerTimer(run / \"profiles\", clocks)\n            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/db/advanced_compiler_agent-kda-fwd-liqianrui/TileOPs-ascend950/benchmarks/ascend/timing.py\", line 61, in __init__\n    _parse_ffts_profile(\n  File \"/home/db/advanced_compiler_agent-kda-fwd-liqianrui/TileOPs-ascend950/benchmarks/ascend/profile_parser.py\", line 89, in _parse_ffts_profile\n    raise RuntimeError(f\"torch_npu.profiler emitted no ffts_profile records under {prof_path}\")\nRuntimeError: torch_npu.profiler emitted no ffts_profile records under /home/db/kda-newrepo-20261210/runs/20261210T130053-device0-smoke/profiles/flush-check/l00970450_4080056_20261210210106036_ascend_pt\n",
+  "diagnostic": "Profiler emitted host records but no device timing data files; parser path checked",
+  "run_directory": "/home/db/kda-newrepo-20261210/runs/20261210T130053-device0-smoke",
+  "resolution": "Explicit --timer event benchmark; public profiler implementation unchanged"
+}

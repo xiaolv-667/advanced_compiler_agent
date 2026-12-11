@@ -1,0 +1,5 @@
+{
+  "status": "not_run",
+  "reason": "User scope: no new correctness suite. Historical 82/82 belongs to the old repository, not this migration.",
+  "historical_source_commit": "95b02f759b58d16aa944edbf5f62156aaf2d7bf6"
+}

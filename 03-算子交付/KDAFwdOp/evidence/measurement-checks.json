@@ -1,0 +1,16 @@
+{
+  "status": "passed",
+  "benchmark_cases": 28,
+  "versions": [
+    "baseline",
+    "c13b"
+  ],
+  "samples_per_case_per_version": 15,
+  "total_samples": 840,
+  "source_hashes_unchanged": true,
+  "same_op_wrapper": true,
+  "operator_precision_checked": false,
+  "timer": "torch.npu.Event",
+  "physical_device": 3,
+  "run_directory": "/home/db/kda-newrepo-20261210/runs/20261210T131403-device3-full"
+}

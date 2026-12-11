@@ -1,0 +1,10 @@
+{
+  "kernel_commit": "1a436600448cbe8347498b333a98f0625dd5ca72",
+  "files": {
+    "TileOPs-ascend950/src/tileops/kernels/ascend/linear_attention/kda_fwd.py": "b42062f9970c1815d8cdd45752f3ef99f4c14be0a7b6aacad329204eecc7c3f5",
+    "TileOPs-ascend950/src/tileops/kernels/ascend/linear_attention/_kda_chunked.py": "20f6824f545c93ab0a360bdc0506e0631cbbb6a5ee16bcc8a1228fd66409f001",
+    "TileOPs-ascend950/src/tileops/kernels/ascend/linear_attention/_kda_tiled.py": "45806ecf3e1af405de8d20c41c9029ebdf69a37502423ef640513b3d0c73e0b5",
+    "TileOPs-ascend950/src/tileops/kernels/ascend/linear_attention/_kda_gate.py": "b2e9a878ccb97dd0235bd683bbcf3efc700cccc144c41b09ee2edfa8b906a1f2",
+    "TileOPs-ascend950/src/tileops/kernels/ascend/linear_attention/_kda_recurrent.py": "f0c5631aad4a3aa22ae56d15af4ddb1a420b1f62b5ec88f474d6f41538d893bc"
+  }
+}

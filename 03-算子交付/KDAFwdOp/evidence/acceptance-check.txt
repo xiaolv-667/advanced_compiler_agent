@@ -1,0 +1,11 @@
+$ /home/db/tileops-env/venv/bin/python 04-一键验收/check_manifest.py KDAFwdOp
+[PASS] KDAFwdOp MANIFEST 与文件齐全，可提 PR。
+
+
+$ /home/db/tileops-env/venv/bin/python 04-一键验收/generate_report.py
+[SKIP] LANDING_POINTS.md 无 MANIFEST.yaml
+[SKIP] README.md 无 MANIFEST.yaml
+完成：共聚合 12 个算子 → 01-验收总览/ 已更新。
+
+
+$ git diff --check

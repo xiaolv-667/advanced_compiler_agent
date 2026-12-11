@@ -165,6 +165,8 @@ class KDACall(CallSpec):
     beta_sigmoid: bool = False
     allow_neg_eigval: bool = False
     bounded_gate: bool = False
+    lower_bound: Optional[float] = None
+    has_dt_bias: bool = False
 
     @property
     def chunk_refusal(self) -> Optional[str]:

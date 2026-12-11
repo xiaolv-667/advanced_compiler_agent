@@ -5,19 +5,14 @@ import pytest
 from benchmarks import api as bench
 from benchmarks.baselines import baseline_module
 from tileops.ops import KDAFwdOp
+from workloads.device import run_device
 
 
 @pytest.mark.parametrize("case", bench.cases(KDAFwdOp), ids=lambda case: case.id)
 def test_kda_fwd_bench(case) -> None:
-    # FIXME(staged-rollout): the raw-gate KDA row is skipped
-    #
-    # Broken invariant: a benchmark times every manifest call of an implemented op.
-    # Why: no in-tree KDA kernel computes the decay from A_log and dt_bias, and the row
-    #   exists because the manifest requires a row passing each optional input.
-    # Cleanup: when an in-tree KDA kernel serves use_gate_in_kernel=True, delete this skip.
     params = case.params
-    if params["use_gate_in_kernel"]:
-        pytest.skip("no in-tree KDA kernel serves use_gate_in_kernel=True")
+    if params["use_gate_in_kernel"] and run_device().type == "cuda":
+        pytest.skip("the bundled CUDA KDA kernel does not serve raw gates")
     op = KDAFwdOp(**case.arguments)
 
     def fla_fn(q, k, v, g, beta, state, cu, cu_cpu, a_log, dt_bias):
@@ -41,4 +36,5 @@ def test_kda_fwd_bench(case) -> None:
             return fused_recurrent_kda(q, k, v, g, beta, **arguments)
         return chunk_kda(q, k, v, g, beta, cu_seqlens_cpu=cu_cpu, **arguments)
 
-    bench.Runner(op, case).compare({"fla": fla_fn})
+    comparators = {"fla": fla_fn} if run_device().type == "cuda" else {}
+    bench.Runner(op, case).compare(comparators)

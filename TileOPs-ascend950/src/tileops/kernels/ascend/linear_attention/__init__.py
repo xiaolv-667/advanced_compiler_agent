@@ -8,6 +8,7 @@ from tileops.kernels.ascend.linear_attention.deltanet_fwd import (
     AscendDeltaNetDenseDecodeFwdKernel,
     AscendDeltaNetDensePrefillFwdKernel,
 )
+from tileops.kernels.ascend.linear_attention.kda_fwd import AscendKDAFwdKernel
 
 __all__ = [
     "AscendGLAChunkFwdKernel",
@@ -16,4 +17,5 @@ __all__ = [
     "AscendDeltaNetChunkPrefillFwdKernel",
     "AscendDeltaNetDenseDecodeFwdKernel",
     "AscendDeltaNetDensePrefillFwdKernel",
+    "AscendKDAFwdKernel",
 ]

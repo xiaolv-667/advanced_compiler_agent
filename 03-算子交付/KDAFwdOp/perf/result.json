@@ -1,0 +1,33 @@
+{
+  "cases": 28,
+  "peak_flops_s": 378470400000000.0,
+  "bandwidth_reference_bytes_s": 1600000000000.0,
+  "peak_source": "Retained 950PR model: 28 Cube * 8192 FLOP/cycle * 1.65 GHz; bandwidth optimistic, not calibrated",
+  "mbu_scope": "logical device inputs + outputs, each once; CPU offsets/workspace excluded; not physical HBM utilization",
+  "versions": {
+    "baseline": {
+      "total_median_ms": 582.8633568733931,
+      "flops": 1349175879360,
+      "logical_device_bytes": 17197131128,
+      "mfu": 0.006116034067650648,
+      "mbu_logical": 0.018440354550088276
+    },
+    "c13b": {
+      "total_median_ms": 216.67045131325722,
+      "flops": 1349175879360,
+      "logical_device_bytes": 17197131128,
+      "mfu": 0.016452691752919114,
+      "mbu_logical": 0.04960624252109249
+    }
+  },
+  "baseline_over_c13b": 2.6900915807421404,
+  "measurement": {
+    "status": "measured",
+    "measured": 28,
+    "failed": 0,
+    "source_changed": false,
+    "protocol": "kda-event-reserved-default-clock-v1",
+    "formal_locked_protocol": false
+  },
+  "run_directory": "/home/db/kda-newrepo-20261210/runs/20261210T131403-device3-full"
+}

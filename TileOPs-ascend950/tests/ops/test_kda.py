@@ -8,6 +8,7 @@ from tileops.kernels.linear_attention import (
     KDACall,
 )
 from tileops.ops import KDAFwdOp
+from workloads.device import run_device
 from workloads.linear_attention.kda import KDAFwdWorkload
 from workloads.numerics import compare_outputs
 
@@ -61,7 +62,7 @@ def test_kda_prefill_reads_offsets_a_freed_buffer_left_behind() -> None:
     """
     torch.manual_seed(42)
     _check(1, 0, 4, 128, torch.bfloat16, sequence_lengths=(100, 100, 100))
-    torch.cuda.empty_cache()
+    torch.get_device_module(run_device()).empty_cache()
     _check(1, 0, 4, 128, torch.bfloat16, sequence_lengths=(50, 120, 130))
 
 

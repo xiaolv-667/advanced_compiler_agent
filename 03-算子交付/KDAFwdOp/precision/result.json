@@ -1,0 +1,4 @@
+{
+  "status": "not_run",
+  "reason": "User explicitly waived new correctness/precision and same-input GPU-NPU comparisons for this migration. Official H200 data is performance-only."
+}

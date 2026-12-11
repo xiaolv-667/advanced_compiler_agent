@@ -1,0 +1,31 @@
+op: KDAFwdOp
+owner: liqianrui
+category: other
+source_commit: "34d165d82822d370f329b82c41bd3d33e7bf10cb"
+kernel_commit: "1a436600448cbe8347498b333a98f0625dd5ca72"
+correctness:
+  pass: false
+  cases: 0
+  detail: "本次按用户要求不重跑；旧仓 82/82 为历史记录"
+precision:
+  pass: false
+  metric: rel_err
+  threshold: null
+  worst: null
+  detail: "本次按用户要求不做精度和同输入 GPU–NPU 对照"
+perf:
+  mfu: 0.016452691752919114
+  mbu: 0.04960624252109249
+  target: 0.90
+  met: false
+  cases: 28
+  repeats: 15
+  statistic: median
+  mbu_scope: logical_device_io_estimate
+  clock_policy: platform-default-user-authorized
+  protocol: kda-event-reserved-default-clock-v1
+  timing_metric: npu_event_stream_span
+  formal_profiler_protocol: false
+verdict: failed
+reason: "MFU 未达 other 90% 标准；正确性和精度本次按用户范围未重测"
+report: 验收报告.md

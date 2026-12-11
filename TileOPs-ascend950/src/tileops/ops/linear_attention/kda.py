@@ -52,7 +52,8 @@ class KDAFwdOp(Op):
     The in-tree implementations cover SM90 prefill and decode over a 64- or
     128-wide square state with precomputed gate and beta values. The raw-gate
     and raw-beta variants, the value-major state and other state widths still
-    require an external target implementation.
+    require an external target implementation on CUDA. The registered Ascend
+    implementation also serves these gate transforms and state layouts.
     """
 
     kernel_types: ClassVar[Mapping[str, type[Kernel]]] = {
@@ -155,6 +156,8 @@ class KDAFwdOp(Op):
             beta_sigmoid=self.use_beta_sigmoid_in_kernel,
             allow_neg_eigval=self.allow_neg_eigval,
             bounded_gate=self.lower_bound is not None,
+            lower_bound=self.lower_bound,
+            has_dt_bias=dt_bias is not None,
             device=q.device,
         )
         return self.kernel_for("kda", call)(*inputs)
