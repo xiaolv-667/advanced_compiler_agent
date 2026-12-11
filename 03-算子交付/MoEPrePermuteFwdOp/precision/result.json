@@ -1,0 +1,12 @@
+{
+  "metric": "rel_err",
+  "threshold": 0.01,
+  "worst": 0.0,
+  "detail": "PyTorch/torch_npu 参考逐 case 比对（本机无 GPU，GPU-vs-NPU 比对待补）",
+  "cases": {
+    "decode-t32-float16": {
+      "max_abs": 0.0,
+      "exact": true
+    }
+  }
+}

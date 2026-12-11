@@ -1,0 +1,11 @@
+{
+  "mfu_events_pct": 0.0,
+  "mfu_cont_pct": 0.0,
+  "mbu_events_pct": 6.42,
+  "mbu_cont_pct": 8.81,
+  "device_mbu_pct": "88–92",
+  "kernel_us": 9.35,
+  "kernel_bytes_mb": 12.9,
+  "device_bw_tbps": 1.38,
+  "source": "MoEPrePermuteFwdOp-优化评估-20261202（7 用例 5 次）"
+}
