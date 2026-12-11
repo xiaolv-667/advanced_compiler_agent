@@ -1,0 +1,27 @@
+# 算子交付清单（MANIFEST）
+op: GQADenseWithLSEFwdOp
+owner: duanyingjun
+category: cv
+source_commit: "TileOPs 库内 Ascend 参考实现（移植基线）"
+kernel_commit: "TileOPs-ascend950-v010 gqa_lse.py @ d61439c3（delivery branch feat/op-GQADenseWithLSEFwdOp）"
+
+correctness:
+  pass: true
+  cases: 6
+  detail: "bench 6/6 verified（11-30）；本机复测 short-fp16 / long-bf16 Runner.compare 通过"
+
+precision:
+  pass: true
+  metric: rel_err
+  threshold: 0.12
+  worst: 0.01562
+
+perf:
+  mfu: 0.395
+  mbu: 0.154
+  target: 0.80
+  met: false
+
+verdict: exempt
+reason: "roofline 允许 90% 但本 SIMD 表达上限 long≈50%/short≈25%；当前 long 47.7%（接近上限），平均 39.5%；库内 tuned packed 数据流 11-24 实测错误、无可比基线，按豁免路径提交并如实标注 GPU 对比待补。"
+report: 验收报告.md

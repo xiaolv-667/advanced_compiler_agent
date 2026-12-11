@@ -1,0 +1,14 @@
+{
+  "events_us": {
+    "llama-8b-short-fp16": 121.6,
+    "llama-8b-short-bf16": 120.4,
+    "llama-8b-long-fp16": 486.5,
+    "llama-8b-long-bf16": 488.0,
+    "llama-70b-long-bf16": 496.5,
+    "llama-8b-long-mha-bf16": 492.4
+  },
+  "mfu_events_pct": 39.5,
+  "mbu_events_pct": 15.4,
+  "cases": 6,
+  "source": "GQADenseWithLSEFwdOp-优化总结-20261130（benchmarks.Runner，两次独立运行）"
+}
