@@ -1,0 +1,25 @@
+{
+  "events_us": {
+    "shortconv-64-c64": 178.1,
+    "fnet-512-c64": 187.4,
+    "longconv-16k-c64": 185.5,
+    "longconv-64k-c64": 114.9,
+    "spectrogram-1k-c64": 42.1,
+    "throughput-4k-c64": 55.0,
+    "latency-4k-c64": 34.5
+  },
+  "cont_us": {
+    "shortconv-64-c64": 151.9,
+    "fnet-512-c64": 119.6,
+    "longconv-16k-c64": 147.5,
+    "longconv-64k-c64": 90.8,
+    "spectrogram-1k-c64": 26.5,
+    "throughput-4k-c64": 41.9,
+    "latency-4k-c64": 23.6
+  },
+  "mfu_events_pct": 0.098,
+  "mfu_cont_pct": 0.13,
+  "mbu_events_pct": 6.41,
+  "mbu_cont_pct": 8.41,
+  "source": "FFTC2CFwdOp-MFU90%-评估-20261204（bench5）"
+}

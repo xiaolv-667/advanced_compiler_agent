@@ -1,0 +1,14 @@
+{
+  "metric": "rel_err",
+  "threshold": 0.01,
+  "worst": 6.1e-05,
+  "detail": "PyTorch/torch_npu 参考逐 case 比对（本机无 GPU，GPU-vs-NPU 比对待补）",
+  "cases": {
+    "latency-4k-complex64": {
+      "max_abs": 6.1e-05
+    },
+    "fnet-512-complex64": {
+      "max_abs": 3.8e-05
+    }
+  }
+}

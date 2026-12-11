@@ -1,0 +1,27 @@
+# 算子交付清单（MANIFEST）
+op: FFTC2CFwdOp
+owner: duanyingjun
+category: other
+source_commit: "TileOPs 库内 Ascend 参考实现（移植基线）"
+kernel_commit: "TileOPs-ascend950-v010 工作树（delivery branch feat/op-FFTC2CFwdOp）"
+
+correctness:
+  pass: true
+  cases: 10
+  detail: "bench 10/10 verified；官方 pytest 入口受 torch_npu 复数 randn/isclose 限制，验证 shim 11 passed（complex64）"
+
+precision:
+  pass: true
+  metric: rel_err
+  threshold: 0.01
+  worst: 6.1e-05
+
+perf:
+  mfu: 0.098
+  mbu: 6.41
+  target: 0.9
+  met: false
+
+verdict: exempt
+reason: "roofline 上限 0.99–2.65% < 90%；迁移实现与库内一致，按豁免路径提交。"
+report: 验收报告.md
