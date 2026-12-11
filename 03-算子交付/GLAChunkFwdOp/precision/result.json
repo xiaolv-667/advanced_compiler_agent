@@ -1,0 +1,11 @@
+{
+  "metric": "rel_err",
+  "threshold": 0.01,
+  "worst": 3.8e-06,
+  "detail": "PyTorch/torch_npu 参考逐 case 比对（本机无 GPU，GPU-vs-NPU 比对待补）",
+  "cases": {
+    "all-8-cases": {
+      "worst_max_abs_vs_torch_golden": 3.8e-06
+    }
+  }
+}
