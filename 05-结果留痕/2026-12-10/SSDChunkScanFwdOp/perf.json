@@ -1,0 +1,20 @@
+{
+  "events_us": {
+    "780m-fp16": 248,
+    "780m-bf16": 241,
+    "2p7b-bf16": 831,
+    "1p3b-fp16": 5467
+  },
+  "cont_us": {
+    "780m-fp16": 228,
+    "780m-bf16": 228,
+    "2p7b-bf16": 840,
+    "1p3b-fp16": 5617
+  },
+  "mfu_events_pct": 8.653,
+  "mfu_cont_pct": 8.894,
+  "mbu_events_pct": 26.481,
+  "mbu_cont_pct": 27.223,
+  "ab_speedup": 8.02,
+  "baseline": "库内移植版（HEAD e7a1b3df）"
+}

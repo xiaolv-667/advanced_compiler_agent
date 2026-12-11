@@ -1,0 +1,27 @@
+# 算子交付清单（MANIFEST）
+op: SSDChunkScanFwdOp
+owner: duanyingjun
+category: cv
+source_commit: "TileOPs 库内 Ascend 参考实现（移植基线）"
+kernel_commit: "TileOPs-ascend950-v010 工作树（delivery branch feat/op-SSDChunkScanFwdOp）"
+
+correctness:
+  pass: true
+  cases: 4
+  detail: "tests/ops/test_mamba.py（48 passed）"
+
+precision:
+  pass: true
+  metric: rel_err
+  threshold: 0.01
+  worst: 0.00016
+
+perf:
+  mfu: 0.08653
+  mbu: 0.2648
+  target: 0.8
+  met: false
+
+verdict: exempt
+reason: "roofline 上限 32.6% < 80% 达标线；相对库内实现 A/B 8.02×（≥1.0×），按豁免路径提交。"
+report: 验收报告.md

@@ -1,0 +1,5 @@
+{
+  "op": "SSDChunkScanFwdOp",
+  "owner": "duanyingjun",
+  "detail": "# 正确性用例\n\n- 用例：`tests/ops/test_mamba.py（48 passed）`\n- 复现：`pytest tests/ops/test_mamba.py --tileops-device=npu -q`\n- 本机结果：全部通过（见 MANIFEST.correctness）。"
+}
