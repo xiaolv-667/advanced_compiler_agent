@@ -1,0 +1,27 @@
+# 算子交付清单（MANIFEST）
+op: MHCPreFwdOp
+owner: duanyingjun
+category: other
+source_commit: "TileOPs 库内 Ascend 参考实现（移植基线）"
+kernel_commit: "TileOPs-ascend950-v010 工作树（delivery branch feat/op-MHCPreFwdOp）"
+
+correctness:
+  pass: true
+  cases: 3
+  detail: "tests/ops/test_mhc.py -k pre（4 passed）"
+
+precision:
+  pass: true
+  metric: rel_err
+  threshold: 0.01
+  worst: 2.4e-12
+
+perf:
+  mfu: 0.0075
+  mbu: 0.961
+  target: 0.9
+  met: false
+
+verdict: exempt
+reason: "发射地板（空 kernel ≈7 µs）与 roofline 上限（0.27–0.95%）共同决定 90% 不可达；设备时延已贴近地板，按豁免路径提交。"
+report: 验收报告.md

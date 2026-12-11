@@ -1,0 +1,13 @@
+{
+  "mfu_events_pct": 0.0075,
+  "mfu_cont_pct": 0.0078,
+  "mbu_events_pct": 0.961,
+  "mbu_cont_pct": 1.043,
+  "device_latency_us": [
+    9.47,
+    11.84,
+    15.22
+  ],
+  "launch_floor_us": 7.0,
+  "source": "ascend950-eval/11ops-指标表-20261126.md（5 次重复）+ MHCPreFwdOp-MFU90%-评估-20261204"
+}
