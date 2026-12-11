@@ -1,0 +1,12 @@
+{
+  "metric": "rel_err",
+  "threshold": 0.01,
+  "worst": 0.0,
+  "detail": "PyTorch/torch_npu 参考逐 case 比对（本机无 GPU，GPU-vs-NPU 比对待补）",
+  "cases": {
+    "all-7-cases": {
+      "max_abs_vs_library_kernel": 0.0,
+      "detail": "新旧 kernel 输出逐 bit 相同（A/B same=True）"
+    }
+  }
+}
