@@ -1,0 +1,27 @@
+# 算子交付清单（MANIFEST）
+op: GDNFwdOp
+owner: duanyingjun
+category: cv
+source_commit: "TileOPs 库内 Ascend 参考实现（移植基线）"
+kernel_commit: "TileOPs-ascend950-v010 工作树（delivery branch feat/op-GDNFwdOp）"
+
+correctness:
+  pass: true
+  cases: 11
+  detail: "tests/ops/test_gdn.py → 11 passed, 49 skipped"
+
+precision:
+  pass: true
+  metric: rel_err
+  threshold: 0.01
+  worst: 0.00016
+
+perf:
+  mfu: 0.03132
+  mbu: 0.09811
+  target: 0.8
+  met: false
+
+verdict: exempt
+reason: "roofline 上限 58.9% < 80% 达标线；相对库内实现 A/B 1.11–1.43×（≥1.0×），按豁免路径提交。"
+report: 验收报告.md

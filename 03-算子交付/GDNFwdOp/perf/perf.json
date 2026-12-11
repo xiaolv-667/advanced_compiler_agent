@@ -1,0 +1,10 @@
+{
+  "events_us": {},
+  "cont_us": {},
+  "mfu_events_pct": 3.132,
+  "mfu_cont_pct": 3.945,
+  "mbu_events_pct": 9.811,
+  "mbu_cont_pct": 13.033,
+  "ab_speedup": 1.39,
+  "baseline": "库内移植版（12-07 前）"
+}
