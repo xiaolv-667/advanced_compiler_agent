@@ -1,0 +1,23 @@
+op: MoEExpertMLPFwdOp
+owner: guoyihua
+category: other
+source_commit: 10f335b
+kernel_commit: 4230fb7
+correctness:
+  pass: true
+  cases: 11
+  detail: 11/11 manifest case 逐位一致（all_bit_exact=True）；smoke 38 passed / 1 预存在失败 /
+    8 skipped
+precision:
+  pass: true
+  metric: rel_err
+  threshold: 0.01
+  worst: 0.0
+perf:
+  mfu: 0.2788
+  mbu: 0.8148
+  target: 0.9
+  met: false
+verdict: failed
+reason: Cube 占 86%、利用率 99.4%，MFU 27.9% 受形状/算法限制；剩余 3–8%。
+report: 验收报告.md

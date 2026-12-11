@@ -1,0 +1,9 @@
+{
+  "metric": "rel_err",
+  "threshold": 0.016,
+  "worst": 0.0,
+  "pass": true,
+  "case_count": 3,
+  "reference": "PyTorch golden (workloads.*.ref_program)，非 GPU",
+  "note": "A/B 逐位一致；算子规格容差 atol=rtol=1.6e-2（bf16）。参考为 PyTorch golden，非 GPU。 GPU-vs-NPU 逐 case 比对待有 GPU 的机器补。"
+}

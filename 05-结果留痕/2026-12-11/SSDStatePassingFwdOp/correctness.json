@@ -1,0 +1,5 @@
+{
+  "pass": true,
+  "cases": 6,
+  "detail": "verify_cases.py 6/6；pytest -k ssd_state_passing 8 passed"
+}

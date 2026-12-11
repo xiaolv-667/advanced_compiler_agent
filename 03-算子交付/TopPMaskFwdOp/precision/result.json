@@ -1,0 +1,9 @@
+{
+  "metric": "rel_err",
+  "threshold": 0.0001,
+  "worst": 0.0,
+  "pass": true,
+  "case_count": 9,
+  "reference": "PyTorch golden (workloads.*.ref_program)，非 GPU",
+  "note": "保留的 logits 逐位一致；nucleus 边界 1e-4 概率质量内掩码允许不同。参考为 PyTorch golden，非 GPU。 GPU-vs-NPU 逐 case 比对待有 GPU 的机器补。"
+}

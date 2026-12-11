@@ -1,0 +1,5 @@
+{
+  "pass": true,
+  "cases": 8,
+  "detail": "8/8 verify_manifest max 6.1e-5；test_gla.py -k gla_decode 24 passed"
+}

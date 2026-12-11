@@ -1,0 +1,5 @@
+{
+  "pass": true,
+  "cases": 5,
+  "detail": "21 个仓库测试通过；5 个 benchmark case 对 causal_conv1d_ref 比较输出与 conv_state"
+}

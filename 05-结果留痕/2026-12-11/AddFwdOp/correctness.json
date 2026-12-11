@@ -1,0 +1,5 @@
+{
+  "pass": true,
+  "cases": 12,
+  "detail": "12/12 bit-exact；test_binary_arith.py 180 passed"
+}

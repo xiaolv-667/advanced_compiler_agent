@@ -1,0 +1,22 @@
+op: PagedKVCacheGatherFwdOp
+owner: guoyihua
+category: other
+source_commit: 10f335b
+kernel_commit: 4230fb7
+correctness:
+  pass: true
+  cases: 7
+  detail: 7/7 manifest case 逐位一致；FP8 以 CPU 参考补验
+precision:
+  pass: true
+  metric: rel_err
+  threshold: 0.01
+  worst: 0.0
+perf:
+  mfu: 0.0017
+  mbu: 0.6111
+  target: 0.9
+  met: false
+verdict: failed
+reason: 纯搬运/反量化，MFU 仅来自 2 个 FP8 case；MBU 61.1%，decode 为 launch 地板。
+report: 验收报告.md

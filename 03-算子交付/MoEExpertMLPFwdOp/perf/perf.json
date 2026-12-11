@@ -1,0 +1,9 @@
+{
+  "mfu": 0.2788,
+  "mbu": 0.8148,
+  "target": 0.9,
+  "met": false,
+  "source": "reports/11算子-管理层汇报-20261204/00-总览.md (2026-12-08)",
+  "caliber": "按 case 分母聚合: MFU=ΣFLOPs/(ΣT×分母), MBU=ΣBytes/(ΣT×1.6T)",
+  "note": "单次生产报告；非 3 次中位；本机无 GPU，未做 GPU 持平"
+}

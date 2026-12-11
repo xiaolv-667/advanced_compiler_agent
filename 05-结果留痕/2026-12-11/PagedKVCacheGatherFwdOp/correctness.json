@@ -1,0 +1,5 @@
+{
+  "pass": true,
+  "cases": 7,
+  "detail": "7/7 manifest case 逐位一致；FP8 以 CPU 参考补验"
+}

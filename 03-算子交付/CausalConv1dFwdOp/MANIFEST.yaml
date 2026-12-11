@@ -1,0 +1,22 @@
+op: CausalConv1dFwdOp
+owner: guoyihua
+category: other
+source_commit: 10f335b
+kernel_commit: 4230fb7
+correctness:
+  pass: true
+  cases: 5
+  detail: 21 个仓库测试通过；5 个 benchmark case 对 causal_conv1d_ref 比较输出与 conv_state
+precision:
+  pass: true
+  metric: rel_err
+  threshold: 0.01
+  worst: 0.0078125
+perf:
+  mfu: 0.0368
+  mbu: 0.5449
+  target: 0.9
+  met: false
+verdict: failed
+reason: 已到顶，MBU 54.5%，剩余 <3%；MFU 3.68% 未达 90%。
+report: 验收报告.md

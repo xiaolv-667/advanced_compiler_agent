@@ -1,0 +1,9 @@
+{
+  "metric": "rel_err",
+  "threshold": 0.01,
+  "worst": 0.0,
+  "pass": true,
+  "case_count": 7,
+  "reference": "PyTorch golden (workloads.*.ref_program)，非 GPU",
+  "note": "7/7 manifest case 逐位一致，容差未放宽。参考为 PyTorch golden，非 GPU。 GPU-vs-NPU 逐 case 比对待有 GPU 的机器补。"
+}

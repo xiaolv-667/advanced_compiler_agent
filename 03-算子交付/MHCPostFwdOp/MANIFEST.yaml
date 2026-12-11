@@ -1,0 +1,22 @@
+op: MHCPostFwdOp
+owner: guoyihua
+category: other
+source_commit: 10f335b
+kernel_commit: 4230fb7
+correctness:
+  pass: true
+  cases: 3
+  detail: 3/3 A/B bytes_equal 逐位一致；test_mhc.py 通过
+precision:
+  pass: true
+  metric: rel_err
+  threshold: 0.01
+  worst: 0.0
+perf:
+  mfu: 0.0006
+  mbu: 0.0397
+  target: 0.9
+  met: false
+verdict: failed
+reason: kernel 内部已关闭（5 个候选均未达门槛），4.3 µs 为 launch-bound；MFU 0.06%，MFU 不是适用指标。
+report: 验收报告.md

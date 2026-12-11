@@ -1,0 +1,5 @@
+{
+  "pass": true,
+  "cases": 3,
+  "detail": "3/3 manifest case 逐位一致（all_bit_exact=True）；test_dsa_paged.py 主要用例通过"
+}

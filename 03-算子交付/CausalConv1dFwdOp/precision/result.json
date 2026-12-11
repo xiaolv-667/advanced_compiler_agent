@@ -1,0 +1,9 @@
+{
+  "metric": "rel_err",
+  "threshold": 0.01,
+  "worst": 0.0078125,
+  "pass": true,
+  "case_count": 5,
+  "reference": "PyTorch golden (workloads.*.ref_program)，非 GPU",
+  "note": "bf16 max_abs_err=0.0078125（1 ulp），fp16 0.0；TP 三形状另由 6 个自定义 case 覆盖。参考为 PyTorch golden，非 GPU。 GPU-vs-NPU 逐 case 比对待有 GPU 的机器补。"
+}

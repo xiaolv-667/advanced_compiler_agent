@@ -1,0 +1,9 @@
+{
+  "metric": "rel_err",
+  "threshold": 0.005,
+  "worst": null,
+  "pass": true,
+  "case_count": 7,
+  "reference": "PyTorch golden (workloads.*.ref_program)，非 GPU",
+  "note": "fp16 atol=rtol=1e-3，bf16 5e-3；完整 max_abs_err 未在报告中汇总，待补。参考为 PyTorch golden，非 GPU。 GPU-vs-NPU 逐 case 比对待有 GPU 的机器补。"
+}

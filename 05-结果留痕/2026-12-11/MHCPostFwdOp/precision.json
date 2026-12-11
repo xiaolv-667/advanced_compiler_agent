@@ -1,0 +1,9 @@
+{
+  "metric": "rel_err",
+  "threshold": 0.01,
+  "worst": 0.0,
+  "pass": true,
+  "case_count": 3,
+  "reference": "PyTorch golden (workloads.*.ref_program)，非 GPU",
+  "note": "生产版 A/B 逐位一致；bf16 候选曾出现 hidden-2560 tol_pass=False，已被拒绝。参考为 PyTorch golden，非 GPU。 GPU-vs-NPU 逐 case 比对待有 GPU 的机器补。"
+}

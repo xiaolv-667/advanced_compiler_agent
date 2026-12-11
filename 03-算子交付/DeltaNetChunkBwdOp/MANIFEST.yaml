@@ -1,0 +1,22 @@
+op: DeltaNetChunkBwdOp
+owner: guoyihua
+category: other
+source_commit: 10f335b
+kernel_commit: 4230fb7
+correctness:
+  pass: true
+  cases: 9
+  detail: A/B dq/dk/dv/dbeta 逐位一致（8/8）；autograd 9/9（含 128×128）
+precision:
+  pass: true
+  metric: rel_err
+  threshold: 0.01
+  worst: 0.0
+perf:
+  mfu: 0.0381
+  mbu: 0.1248
+  target: 0.9
+  met: false
+verdict: failed
+reason: 反向算子受 L0A/L0B 单版本 operand 与 dQ store-atomic 放大；MFU 3.8%，理论 33–45% 当前不可达。
+report: 验收报告.md

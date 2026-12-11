@@ -1,0 +1,5 @@
+{
+  "pass": true,
+  "cases": 11,
+  "detail": "11/11 manifest case 逐位一致（all_bit_exact=True）；smoke 38 passed / 1 预存在失败 / 8 skipped"
+}

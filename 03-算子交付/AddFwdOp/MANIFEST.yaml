@@ -1,0 +1,22 @@
+op: AddFwdOp
+owner: guoyihua
+category: other
+source_commit: 10f335b
+kernel_commit: 4230fb7
+correctness:
+  pass: true
+  cases: 12
+  detail: 12/12 bit-exact；test_binary_arith.py 180 passed
+precision:
+  pass: true
+  metric: rel_err
+  threshold: 0.01
+  worst: 0.0
+perf:
+  mfu: 0.0036
+  mbu: 0.5353
+  target: 0.9
+  met: false
+verdict: failed
+reason: 纯 elementwise，MBU 53.5%，MFU 0.36% 是定义问题；已到顶。
+report: 验收报告.md

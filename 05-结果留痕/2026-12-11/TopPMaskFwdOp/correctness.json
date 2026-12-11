@@ -1,0 +1,5 @@
+{
+  "pass": true,
+  "cases": 9,
+  "detail": "pytest -k top_p 17 passed / 1 与基线同败；含 1e-4 nucleus 边界用例"
+}

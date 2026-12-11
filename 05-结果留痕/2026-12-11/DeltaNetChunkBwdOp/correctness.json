@@ -1,0 +1,5 @@
+{
+  "pass": true,
+  "cases": 9,
+  "detail": "A/B dq/dk/dv/dbeta 逐位一致（8/8）；autograd 9/9（含 128×128）"
+}

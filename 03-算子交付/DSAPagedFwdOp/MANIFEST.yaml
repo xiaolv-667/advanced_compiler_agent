@@ -1,0 +1,22 @@
+op: DSAPagedFwdOp
+owner: guoyihua
+category: other
+source_commit: 10f335b
+kernel_commit: 4230fb7
+correctness:
+  pass: true
+  cases: 3
+  detail: 3/3 manifest case 逐位一致（all_bit_exact=True）；test_dsa_paged.py 主要用例通过
+precision:
+  pass: true
+  metric: rel_err
+  threshold: 0.016
+  worst: 0.0
+perf:
+  mfu: 0.1145
+  mbu: 0.0851
+  target: 0.9
+  met: false
+verdict: failed
+reason: 3-Kernel 已落地，Cube 接近上限；剩余约 8–10% 需工具链或高风险改造；MFU 11.45% 未达 90%。
+report: 验收报告.md

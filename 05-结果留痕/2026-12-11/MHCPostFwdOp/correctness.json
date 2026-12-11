@@ -1,0 +1,5 @@
+{
+  "pass": true,
+  "cases": 3,
+  "detail": "3/3 A/B bytes_equal 逐位一致；test_mhc.py 通过"
+}
