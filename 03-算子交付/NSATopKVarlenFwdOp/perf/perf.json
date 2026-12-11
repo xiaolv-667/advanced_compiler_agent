@@ -1,0 +1,15 @@
+{
+  "events_us": {
+    "prefill-long-context": 1570.1,
+    "prefill-ragged": 383.2,
+    "prefill-wide-gqa": 568.4,
+    "prefill-8x1k": 512.1,
+    "prefill-4x1k": 266.6
+  },
+  "mfu_events_pct": 3.314,
+  "mfu_cont_pct": 4.087,
+  "mbu_events_pct": 7.32,
+  "mbu_cont_pct": 9.81,
+  "cases": 10,
+  "source": "ascend950-eval/11ops-指标表-20261126.md（5 次重复）+ NSATopKVarlenFwdOp-MFU90%-评估-20261204"
+}

@@ -1,0 +1,27 @@
+# 算子交付清单（MANIFEST）
+op: NSATopKVarlenFwdOp
+owner: duanyingjun
+category: other
+source_commit: "TileOPs 库内 Ascend 参考实现（移植基线）"
+kernel_commit: "TileOPs-ascend950-v010 仓库 HEAD（delivery branch feat/op-NSATopKVarlenFwdOp）"
+
+correctness:
+  pass: true
+  cases: 10
+  detail: "tests/ops/test_nsa_ascend.py → 34 passed（2026-12-10）；bench 10/10 verified"
+
+precision:
+  pass: true
+  metric: rel_err
+  threshold: 0.01
+  worst: 0.0
+
+perf:
+  mfu: 0.03314
+  mbu: 0.0732
+  target: 0.90
+  met: false
+
+verdict: exempt
+reason: "roofline 随用例 16.6%–100%；long-context 7.31%（22.1 TFLOP/s）距 90% 11.6×，属实现差距；库内无同口径 GPU 基线，按豁免路径提交并标注待补。"
+report: 验收报告.md

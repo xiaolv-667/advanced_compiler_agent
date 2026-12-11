@@ -1,0 +1,14 @@
+{
+  "metric": "rel_err",
+  "threshold": 0.01,
+  "worst": 0.0,
+  "detail": "输出与参考逐 bit 相同（prefill-4x1k / prefill-ragged 两例 exact=True）；本机无 GPU，GPU-vs-NPU 比对待补",
+  "cases": {
+    "prefill-4x1k-float16": {
+      "exact": true
+    },
+    "prefill-ragged-float16": {
+      "exact": true
+    }
+  }
+}
