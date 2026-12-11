@@ -1,0 +1,824 @@
+[
+  {
+    "case": "qwen3-235b-dec-b64-down",
+    "seed": 121064492,
+    "params": {
+      "a": [
+        [
+          16,
+          64,
+          1536
+        ],
+        "float8_e4m3fn"
+      ],
+      "a_scale": [
+        [
+          16,
+          64,
+          12
+        ],
+        "float32"
+      ],
+      "b": [
+        [
+          16,
+          4096,
+          1536
+        ],
+        "float8_e4m3fn"
+      ],
+      "b_scale": [
+        [
+          16,
+          32,
+          12
+        ],
+        "float32"
+      ],
+      "layout_metadata": [
+        [
+          16
+        ],
+        "int32"
+      ],
+      "output": [
+        [
+          16,
+          64,
+          4096
+        ],
+        "bfloat16"
+      ],
+      "layout": {
+        "masked": {
+          "max_m": 64
+        }
+      }
+    },
+    "valid_rows": 64,
+    "active_experts": 16,
+    "flops": 805306368,
+    "logical_bytes_for_roofline_only": 101313600,
+    "compute_peak_flops": 756940800000000.0,
+    "bandwidth_reference_B_s": 1600000000000.0,
+    "cold_weight_only_mfu_upper": 0.01691017316017316,
+    "implementations": {
+      "baseline": {
+        "protocol": "moe-fp8-site-profiler-platform-clock-v1",
+        "warmup": 3,
+        "repeats": 15,
+        "cache_eviction_bytes": 1073741824,
+        "timer": "repository FFTS device-interval union",
+        "clock_policy": "platform-default",
+        "formal_locked_protocol": false,
+        "samples_ms": [
+          0.073249,
+          0.079127,
+          0.072907,
+          0.073858,
+          0.072655,
+          0.074254,
+          0.074451,
+          0.074572,
+          0.074398,
+          0.072797,
+          0.073278,
+          0.073861,
+          0.076923,
+          0.073582,
+          0.073625
+        ],
+        "median_ms": 0.073858,
+        "latency_ms": 0.0742358,
+        "min_ms": 0.072655,
+        "max_ms": 0.079127,
+        "records": [
+          {
+            "latency_ms": 0.073249,
+            "kernel_span_ms": 0.073249,
+            "profile_kernel_us": 146.474,
+            "profile_kernel_count": 2.0,
+            "profile_aic_cycles": 3272366.0,
+            "profile_aiv_cycles": 6555241.0,
+            "profile_excluded_kernel_count": 0.0,
+            "profile_excluded_kernel_us": 0.0,
+            "clocks": [
+              {
+                "rc": 0,
+                "rated_mhz": 1650,
+                "current_mhz": 1650
+              },
+              {
+                "rc": 0,
+                "rated_mhz": 1650,
+                "current_mhz": 1650
+              }
+            ],
+            "profile_path": "/home/db/moe-grouped-gemm-fp8-team-20261209/newrepo-20261210/perf-qwen-repeat-01/profiles/qwen3-235b-dec-b64-down/baseline/repeat-00/profiling_data/l00970450_2980182_20261210182416815_ascend_pt"
+          },
+          {
+            "latency_ms": 0.079127,
+            "kernel_span_ms": 0.079127,
+            "profile_kernel_us": 158.23,
+            "profile_kernel_count": 2.0,
+            "profile_aic_cycles": 3304610.0,
+            "profile_aiv_cycles": 6619239.0,
+            "profile_excluded_kernel_count": 0.0,
+            "profile_excluded_kernel_us": 0.0,
+            "clocks": [
+              {
+                "rc": 0,
+                "rated_mhz": 1650,
+                "current_mhz": 1650
+              },
+              {
+                "rc": 0,
+                "rated_mhz": 1650,
+                "current_mhz": 1650
+              }
+            ],
+            "profile_path": "/home/db/moe-grouped-gemm-fp8-team-20261209/newrepo-20261210/perf-qwen-repeat-01/profiles/qwen3-235b-dec-b64-down/baseline/repeat-01/profiling_data/l00970450_2980182_20261210182417479_ascend_pt"
+          },
+          {
+            "latency_ms": 0.072907,
+            "kernel_span_ms": 0.072907,
+            "profile_kernel_us": 145.789,
+            "profile_kernel_count": 2.0,
+            "profile_aic_cycles": 3261489.0,
+            "profile_aiv_cycles": 6533254.0,
+            "profile_excluded_kernel_count": 0.0,
+            "profile_excluded_kernel_us": 0.0,
+            "clocks": [
+              {
+                "rc": 0,
+                "rated_mhz": 1650,
+                "current_mhz": 1650
+              },
+              {
+                "rc": 0,
+                "rated_mhz": 1650,
+                "current_mhz": 1650
+              }
+            ],
+            "profile_path": "/home/db/moe-grouped-gemm-fp8-team-20261209/newrepo-20261210/perf-qwen-repeat-01/profiles/qwen3-235b-dec-b64-down/baseline/repeat-02/profiling_data/l00970450_2980182_20261210182417961_ascend_pt"
+          },
+          {
+            "latency_ms": 0.073858,
+            "kernel_span_ms": 0.073858,
+            "profile_kernel_us": 147.692,
+            "profile_kernel_count": 2.0,
+            "profile_aic_cycles": 3296503.0,
+            "profile_aiv_cycles": 6603254.0,
+            "profile_excluded_kernel_count": 0.0,
+            "profile_excluded_kernel_us": 0.0,
+            "clocks": [
+              {
+                "rc": 0,
+                "rated_mhz": 1650,
+                "current_mhz": 1650
+              },
+              {
+                "rc": 0,
+                "rated_mhz": 1650,
+                "current_mhz": 1650
+              }
+            ],
+            "profile_path": "/home/db/moe-grouped-gemm-fp8-team-20261209/newrepo-20261210/perf-qwen-repeat-01/profiles/qwen3-235b-dec-b64-down/baseline/repeat-03/profiling_data/l00970450_2980182_20261210182418532_ascend_pt"
+          },
+          {
+            "latency_ms": 0.072655,
+            "kernel_span_ms": 0.072655,
+            "profile_kernel_us": 145.285,
+            "profile_kernel_count": 2.0,
+            "profile_aic_cycles": 3264737.0,
+            "profile_aiv_cycles": 6540565.0,
+            "profile_excluded_kernel_count": 0.0,
+            "profile_excluded_kernel_us": 0.0,
+            "clocks": [
+              {
+                "rc": 0,
+                "rated_mhz": 1650,
+                "current_mhz": 1650
+              },
+              {
+                "rc": 0,
+                "rated_mhz": 1650,
+                "current_mhz": 1650
+              }
+            ],
+            "profile_path": "/home/db/moe-grouped-gemm-fp8-team-20261209/newrepo-20261210/perf-qwen-repeat-01/profiles/qwen3-235b-dec-b64-down/baseline/repeat-04/profiling_data/l00970450_2980182_20261210182419038_ascend_pt"
+          },
+          {
+            "latency_ms": 0.074254,
+            "kernel_span_ms": 0.074254,
+            "profile_kernel_us": 148.484,
+            "profile_kernel_count": 2.0,
+            "profile_aic_cycles": 3250963.0,
+            "profile_aiv_cycles": 6512186.0,
+            "profile_excluded_kernel_count": 0.0,
+            "profile_excluded_kernel_us": 0.0,
+            "clocks": [
+              {
+                "rc": 0,
+                "rated_mhz": 1650,
+                "current_mhz": 1650
+              },
+              {
+                "rc": 0,
+                "rated_mhz": 1650,
+                "current_mhz": 1650
+              }
+            ],
+            "profile_path": "/home/db/moe-grouped-gemm-fp8-team-20261209/newrepo-20261210/perf-qwen-repeat-01/profiles/qwen3-235b-dec-b64-down/baseline/repeat-05/profiling_data/l00970450_2980182_20261210182419622_ascend_pt"
+          },
+          {
+            "latency_ms": 0.074451,
+            "kernel_span_ms": 0.074451,
+            "profile_kernel_us": 148.878,
+            "profile_kernel_count": 2.0,
+            "profile_aic_cycles": 3308371.0,
+            "profile_aiv_cycles": 6626756.0,
+            "profile_excluded_kernel_count": 0.0,
+            "profile_excluded_kernel_us": 0.0,
+            "clocks": [
+              {
+                "rc": 0,
+                "rated_mhz": 1650,
+                "current_mhz": 1650
+              },
+              {
+                "rc": 0,
+                "rated_mhz": 1650,
+                "current_mhz": 1650
+              }
+            ],
+            "profile_path": "/home/db/moe-grouped-gemm-fp8-team-20261209/newrepo-20261210/perf-qwen-repeat-01/profiles/qwen3-235b-dec-b64-down/baseline/repeat-06/profiling_data/l00970450_2980182_20261210182420306_ascend_pt"
+          },
+          {
+            "latency_ms": 0.074572,
+            "kernel_span_ms": 0.074572,
+            "profile_kernel_us": 149.12,
+            "profile_kernel_count": 2.0,
+            "profile_aic_cycles": 3306206.0,
+            "profile_aiv_cycles": 6622736.0,
+            "profile_excluded_kernel_count": 0.0,
+            "profile_excluded_kernel_us": 0.0,
+            "clocks": [
+              {
+                "rc": 0,
+                "rated_mhz": 1650,
+                "current_mhz": 1650
+              },
+              {
+                "rc": 0,
+                "rated_mhz": 1650,
+                "current_mhz": 1650
+              }
+            ],
+            "profile_path": "/home/db/moe-grouped-gemm-fp8-team-20261209/newrepo-20261210/perf-qwen-repeat-01/profiles/qwen3-235b-dec-b64-down/baseline/repeat-07/profiling_data/l00970450_2980182_20261210182420928_ascend_pt"
+          },
+          {
+            "latency_ms": 0.074398,
+            "kernel_span_ms": 0.074398,
+            "profile_kernel_us": 148.772,
+            "profile_kernel_count": 2.0,
+            "profile_aic_cycles": 3316776.0,
+            "profile_aiv_cycles": 6643580.0,
+            "profile_excluded_kernel_count": 0.0,
+            "profile_excluded_kernel_us": 0.0,
+            "clocks": [
+              {
+                "rc": 0,
+                "rated_mhz": 1650,
+                "current_mhz": 1650
+              },
+              {
+                "rc": 0,
+                "rated_mhz": 1650,
+                "current_mhz": 1650
+              }
+            ],
+            "profile_path": "/home/db/moe-grouped-gemm-fp8-team-20261209/newrepo-20261210/perf-qwen-repeat-01/profiles/qwen3-235b-dec-b64-down/baseline/repeat-08/profiling_data/l00970450_2980182_20261210182421518_ascend_pt"
+          },
+          {
+            "latency_ms": 0.072797,
+            "kernel_span_ms": 0.072797,
+            "profile_kernel_us": 145.57,
+            "profile_kernel_count": 2.0,
+            "profile_aic_cycles": 3267122.0,
+            "profile_aiv_cycles": 6544237.0,
+            "profile_excluded_kernel_count": 0.0,
+            "profile_excluded_kernel_us": 0.0,
+            "clocks": [
+              {
+                "rc": 0,
+                "rated_mhz": 1650,
+                "current_mhz": 1650
+              },
+              {
+                "rc": 0,
+                "rated_mhz": 1650,
+                "current_mhz": 1650
+              }
+            ],
+            "profile_path": "/home/db/moe-grouped-gemm-fp8-team-20261209/newrepo-20261210/perf-qwen-repeat-01/profiles/qwen3-235b-dec-b64-down/baseline/repeat-09/profiling_data/l00970450_2980182_20261210182422125_ascend_pt"
+          },
+          {
+            "latency_ms": 0.073278,
+            "kernel_span_ms": 0.073278,
+            "profile_kernel_us": 146.532,
+            "profile_kernel_count": 2.0,
+            "profile_aic_cycles": 3296466.0,
+            "profile_aiv_cycles": 6602957.0,
+            "profile_excluded_kernel_count": 0.0,
+            "profile_excluded_kernel_us": 0.0,
+            "clocks": [
+              {
+                "rc": 0,
+                "rated_mhz": 1650,
+                "current_mhz": 1650
+              },
+              {
+                "rc": 0,
+                "rated_mhz": 1650,
+                "current_mhz": 1650
+              }
+            ],
+            "profile_path": "/home/db/moe-grouped-gemm-fp8-team-20261209/newrepo-20261210/perf-qwen-repeat-01/profiles/qwen3-235b-dec-b64-down/baseline/repeat-10/profiling_data/l00970450_2980182_20261210182422673_ascend_pt"
+          },
+          {
+            "latency_ms": 0.073861,
+            "kernel_span_ms": 0.073861,
+            "profile_kernel_us": 147.698,
+            "profile_kernel_count": 2.0,
+            "profile_aic_cycles": 3305174.0,
+            "profile_aiv_cycles": 6621022.0,
+            "profile_excluded_kernel_count": 0.0,
+            "profile_excluded_kernel_us": 0.0,
+            "clocks": [
+              {
+                "rc": 0,
+                "rated_mhz": 1650,
+                "current_mhz": 1650
+              },
+              {
+                "rc": 0,
+                "rated_mhz": 1650,
+                "current_mhz": 1650
+              }
+            ],
+            "profile_path": "/home/db/moe-grouped-gemm-fp8-team-20261209/newrepo-20261210/perf-qwen-repeat-01/profiles/qwen3-235b-dec-b64-down/baseline/repeat-11/profiling_data/l00970450_2980182_20261210182423293_ascend_pt"
+          },
+          {
+            "latency_ms": 0.076923,
+            "kernel_span_ms": 0.076923,
+            "profile_kernel_us": 153.822,
+            "profile_kernel_count": 2.0,
+            "profile_aic_cycles": 3369728.0,
+            "profile_aiv_cycles": 6749561.0,
+            "profile_excluded_kernel_count": 0.0,
+            "profile_excluded_kernel_us": 0.0,
+            "clocks": [
+              {
+                "rc": 0,
+                "rated_mhz": 1650,
+                "current_mhz": 1650
+              },
+              {
+                "rc": 0,
+                "rated_mhz": 1650,
+                "current_mhz": 1650
+              }
+            ],
+            "profile_path": "/home/db/moe-grouped-gemm-fp8-team-20261209/newrepo-20261210/perf-qwen-repeat-01/profiles/qwen3-235b-dec-b64-down/baseline/repeat-12/profiling_data/l00970450_2980182_20261210182423826_ascend_pt"
+          },
+          {
+            "latency_ms": 0.073582,
+            "kernel_span_ms": 0.073582,
+            "profile_kernel_us": 147.14,
+            "profile_kernel_count": 2.0,
+            "profile_aic_cycles": 3315874.0,
+            "profile_aiv_cycles": 6641823.0,
+            "profile_excluded_kernel_count": 0.0,
+            "profile_excluded_kernel_us": 0.0,
+            "clocks": [
+              {
+                "rc": 0,
+                "rated_mhz": 1650,
+                "current_mhz": 1650
+              },
+              {
+                "rc": 0,
+                "rated_mhz": 1650,
+                "current_mhz": 1650
+              }
+            ],
+            "profile_path": "/home/db/moe-grouped-gemm-fp8-team-20261209/newrepo-20261210/perf-qwen-repeat-01/profiles/qwen3-235b-dec-b64-down/baseline/repeat-13/profiling_data/l00970450_2980182_20261210182424624_ascend_pt"
+          },
+          {
+            "latency_ms": 0.073625,
+            "kernel_span_ms": 0.073625,
+            "profile_kernel_us": 147.225,
+            "profile_kernel_count": 2.0,
+            "profile_aic_cycles": 3270580.0,
+            "profile_aiv_cycles": 6551970.0,
+            "profile_excluded_kernel_count": 0.0,
+            "profile_excluded_kernel_us": 0.0,
+            "clocks": [
+              {
+                "rc": 0,
+                "rated_mhz": 1650,
+                "current_mhz": 1650
+              },
+              {
+                "rc": 0,
+                "rated_mhz": 1650,
+                "current_mhz": 1650
+              }
+            ],
+            "profile_path": "/home/db/moe-grouped-gemm-fp8-team-20261209/newrepo-20261210/perf-qwen-repeat-01/profiles/qwen3-235b-dec-b64-down/baseline/repeat-14/profiling_data/l00970450_2980182_20261210182425293_ascend_pt"
+          }
+        ],
+        "mfu": 0.014404615666496572
+      },
+      "C12": {
+        "protocol": "moe-fp8-site-profiler-platform-clock-v1",
+        "warmup": 3,
+        "repeats": 15,
+        "cache_eviction_bytes": 1073741824,
+        "timer": "repository FFTS device-interval union",
+        "clock_policy": "platform-default",
+        "formal_locked_protocol": false,
+        "samples_ms": [
+          0.06946,
+          0.123247,
+          0.070925,
+          0.085337,
+          0.082643,
+          0.069863,
+          0.070825,
+          0.070176,
+          0.078747,
+          0.115166,
+          0.07209,
+          0.073532,
+          0.123098,
+          0.071095,
+          0.069679
+        ],
+        "median_ms": 0.07209,
+        "latency_ms": 0.08305886666666666,
+        "min_ms": 0.06946,
+        "max_ms": 0.123247,
+        "records": [
+          {
+            "latency_ms": 0.06946,
+            "kernel_span_ms": 0.06946,
+            "profile_kernel_us": 138.896,
+            "profile_kernel_count": 2.0,
+            "profile_aic_cycles": 2994253.0,
+            "profile_aiv_cycles": 6009012.0,
+            "profile_excluded_kernel_count": 0.0,
+            "profile_excluded_kernel_us": 0.0,
+            "clocks": [
+              {
+                "rc": 0,
+                "rated_mhz": 1650,
+                "current_mhz": 1650
+              },
+              {
+                "rc": 0,
+                "rated_mhz": 1650,
+                "current_mhz": 1650
+              }
+            ],
+            "profile_path": "/home/db/moe-grouped-gemm-fp8-team-20261209/newrepo-20261210/perf-qwen-repeat-01/profiles/qwen3-235b-dec-b64-down/C12/repeat-00/profiling_data/l00970450_2980182_20261210182425918_ascend_pt"
+          },
+          {
+            "latency_ms": 0.123247,
+            "kernel_span_ms": 0.123247,
+            "profile_kernel_us": 246.47,
+            "profile_kernel_count": 2.0,
+            "profile_aic_cycles": 5400809.0,
+            "profile_aiv_cycles": 10824398.0,
+            "profile_excluded_kernel_count": 0.0,
+            "profile_excluded_kernel_us": 0.0,
+            "clocks": [
+              {
+                "rc": 0,
+                "rated_mhz": 1650,
+                "current_mhz": 1650
+              },
+              {
+                "rc": 0,
+                "rated_mhz": 1650,
+                "current_mhz": 1650
+              }
+            ],
+            "profile_path": "/home/db/moe-grouped-gemm-fp8-team-20261209/newrepo-20261210/perf-qwen-repeat-01/profiles/qwen3-235b-dec-b64-down/C12/repeat-01/profiling_data/l00970450_2980182_20261210182426490_ascend_pt"
+          },
+          {
+            "latency_ms": 0.070925,
+            "kernel_span_ms": 0.070925,
+            "profile_kernel_us": 141.826,
+            "profile_kernel_count": 2.0,
+            "profile_aic_cycles": 2981707.0,
+            "profile_aiv_cycles": 5984000.0,
+            "profile_excluded_kernel_count": 0.0,
+            "profile_excluded_kernel_us": 0.0,
+            "clocks": [
+              {
+                "rc": 0,
+                "rated_mhz": 1650,
+                "current_mhz": 1650
+              },
+              {
+                "rc": 0,
+                "rated_mhz": 1650,
+                "current_mhz": 1650
+              }
+            ],
+            "profile_path": "/home/db/moe-grouped-gemm-fp8-team-20261209/newrepo-20261210/perf-qwen-repeat-01/profiles/qwen3-235b-dec-b64-down/C12/repeat-02/profiling_data/l00970450_2980182_20261210182427009_ascend_pt"
+          },
+          {
+            "latency_ms": 0.085337,
+            "kernel_span_ms": 0.085337,
+            "profile_kernel_us": 170.649,
+            "profile_kernel_count": 2.0,
+            "profile_aic_cycles": 3708514.0,
+            "profile_aiv_cycles": 7437810.0,
+            "profile_excluded_kernel_count": 0.0,
+            "profile_excluded_kernel_us": 0.0,
+            "clocks": [
+              {
+                "rc": 0,
+                "rated_mhz": 1650,
+                "current_mhz": 1650
+              },
+              {
+                "rc": 0,
+                "rated_mhz": 1650,
+                "current_mhz": 1650
+              }
+            ],
+            "profile_path": "/home/db/moe-grouped-gemm-fp8-team-20261209/newrepo-20261210/perf-qwen-repeat-01/profiles/qwen3-235b-dec-b64-down/C12/repeat-03/profiling_data/l00970450_2980182_20261210182427581_ascend_pt"
+          },
+          {
+            "latency_ms": 0.082643,
+            "kernel_span_ms": 0.082643,
+            "profile_kernel_us": 165.262,
+            "profile_kernel_count": 2.0,
+            "profile_aic_cycles": 3588231.0,
+            "profile_aiv_cycles": 7197144.0,
+            "profile_excluded_kernel_count": 0.0,
+            "profile_excluded_kernel_us": 0.0,
+            "clocks": [
+              {
+                "rc": 0,
+                "rated_mhz": 1650,
+                "current_mhz": 1650
+              },
+              {
+                "rc": 0,
+                "rated_mhz": 1650,
+                "current_mhz": 1650
+              }
+            ],
+            "profile_path": "/home/db/moe-grouped-gemm-fp8-team-20261209/newrepo-20261210/perf-qwen-repeat-01/profiles/qwen3-235b-dec-b64-down/C12/repeat-04/profiling_data/l00970450_2980182_20261210182428108_ascend_pt"
+          },
+          {
+            "latency_ms": 0.069863,
+            "kernel_span_ms": 0.069863,
+            "profile_kernel_us": 139.702,
+            "profile_kernel_count": 2.0,
+            "profile_aic_cycles": 3023190.0,
+            "profile_aiv_cycles": 6067019.0,
+            "profile_excluded_kernel_count": 0.0,
+            "profile_excluded_kernel_us": 0.0,
+            "clocks": [
+              {
+                "rc": 0,
+                "rated_mhz": 1650,
+                "current_mhz": 1650
+              },
+              {
+                "rc": 0,
+                "rated_mhz": 1650,
+                "current_mhz": 1650
+              }
+            ],
+            "profile_path": "/home/db/moe-grouped-gemm-fp8-team-20261209/newrepo-20261210/perf-qwen-repeat-01/profiles/qwen3-235b-dec-b64-down/C12/repeat-05/profiling_data/l00970450_2980182_20261210182428716_ascend_pt"
+          },
+          {
+            "latency_ms": 0.070825,
+            "kernel_span_ms": 0.070825,
+            "profile_kernel_us": 141.626,
+            "profile_kernel_count": 2.0,
+            "profile_aic_cycles": 2976687.0,
+            "profile_aiv_cycles": 5973921.0,
+            "profile_excluded_kernel_count": 0.0,
+            "profile_excluded_kernel_us": 0.0,
+            "clocks": [
+              {
+                "rc": 0,
+                "rated_mhz": 1650,
+                "current_mhz": 1650
+              },
+              {
+                "rc": 0,
+                "rated_mhz": 1650,
+                "current_mhz": 1650
+              }
+            ],
+            "profile_path": "/home/db/moe-grouped-gemm-fp8-team-20261209/newrepo-20261210/perf-qwen-repeat-01/profiles/qwen3-235b-dec-b64-down/C12/repeat-06/profiling_data/l00970450_2980182_20261210182429344_ascend_pt"
+          },
+          {
+            "latency_ms": 0.070176,
+            "kernel_span_ms": 0.070176,
+            "profile_kernel_us": 140.328,
+            "profile_kernel_count": 2.0,
+            "profile_aic_cycles": 2992885.0,
+            "profile_aiv_cycles": 6006301.0,
+            "profile_excluded_kernel_count": 0.0,
+            "profile_excluded_kernel_us": 0.0,
+            "clocks": [
+              {
+                "rc": 0,
+                "rated_mhz": 1650,
+                "current_mhz": 1650
+              },
+              {
+                "rc": 0,
+                "rated_mhz": 1650,
+                "current_mhz": 1650
+              }
+            ],
+            "profile_path": "/home/db/moe-grouped-gemm-fp8-team-20261209/newrepo-20261210/perf-qwen-repeat-01/profiles/qwen3-235b-dec-b64-down/C12/repeat-07/profiling_data/l00970450_2980182_20261210182429918_ascend_pt"
+          },
+          {
+            "latency_ms": 0.078747,
+            "kernel_span_ms": 0.078747,
+            "profile_kernel_us": 157.47,
+            "profile_kernel_count": 2.0,
+            "profile_aic_cycles": 3452379.0,
+            "profile_aiv_cycles": 6925271.0,
+            "profile_excluded_kernel_count": 0.0,
+            "profile_excluded_kernel_us": 0.0,
+            "clocks": [
+              {
+                "rc": 0,
+                "rated_mhz": 1650,
+                "current_mhz": 1650
+              },
+              {
+                "rc": 0,
+                "rated_mhz": 1650,
+                "current_mhz": 1650
+              }
+            ],
+            "profile_path": "/home/db/moe-grouped-gemm-fp8-team-20261209/newrepo-20261210/perf-qwen-repeat-01/profiles/qwen3-235b-dec-b64-down/C12/repeat-08/profiling_data/l00970450_2980182_20261210182430489_ascend_pt"
+          },
+          {
+            "latency_ms": 0.115166,
+            "kernel_span_ms": 0.115166,
+            "profile_kernel_us": 230.307,
+            "profile_kernel_count": 2.0,
+            "profile_aic_cycles": 4095676.0,
+            "profile_aiv_cycles": 8212436.0,
+            "profile_excluded_kernel_count": 0.0,
+            "profile_excluded_kernel_us": 0.0,
+            "clocks": [
+              {
+                "rc": 0,
+                "rated_mhz": 1650,
+                "current_mhz": 1650
+              },
+              {
+                "rc": 0,
+                "rated_mhz": 1650,
+                "current_mhz": 1650
+              }
+            ],
+            "profile_path": "/home/db/moe-grouped-gemm-fp8-team-20261209/newrepo-20261210/perf-qwen-repeat-01/profiles/qwen3-235b-dec-b64-down/C12/repeat-09/profiling_data/l00970450_2980182_20261210182431020_ascend_pt"
+          },
+          {
+            "latency_ms": 0.07209,
+            "kernel_span_ms": 0.07209,
+            "profile_kernel_us": 144.156,
+            "profile_kernel_count": 2.0,
+            "profile_aic_cycles": 3060109.0,
+            "profile_aiv_cycles": 6149670.0,
+            "profile_excluded_kernel_count": 0.0,
+            "profile_excluded_kernel_us": 0.0,
+            "clocks": [
+              {
+                "rc": 0,
+                "rated_mhz": 1650,
+                "current_mhz": 1650
+              },
+              {
+                "rc": 0,
+                "rated_mhz": 1650,
+                "current_mhz": 1650
+              }
+            ],
+            "profile_path": "/home/db/moe-grouped-gemm-fp8-team-20261209/newrepo-20261210/perf-qwen-repeat-01/profiles/qwen3-235b-dec-b64-down/C12/repeat-10/profiling_data/l00970450_2980182_20261210182431515_ascend_pt"
+          },
+          {
+            "latency_ms": 0.073532,
+            "kernel_span_ms": 0.073532,
+            "profile_kernel_us": 147.04,
+            "profile_kernel_count": 2.0,
+            "profile_aic_cycles": 3073631.0,
+            "profile_aiv_cycles": 6178074.0,
+            "profile_excluded_kernel_count": 0.0,
+            "profile_excluded_kernel_us": 0.0,
+            "clocks": [
+              {
+                "rc": 0,
+                "rated_mhz": 1650,
+                "current_mhz": 1650
+              },
+              {
+                "rc": 0,
+                "rated_mhz": 1650,
+                "current_mhz": 1650
+              }
+            ],
+            "profile_path": "/home/db/moe-grouped-gemm-fp8-team-20261209/newrepo-20261210/perf-qwen-repeat-01/profiles/qwen3-235b-dec-b64-down/C12/repeat-11/profiling_data/l00970450_2980182_20261210182432040_ascend_pt"
+          },
+          {
+            "latency_ms": 0.123098,
+            "kernel_span_ms": 0.123098,
+            "profile_kernel_us": 246.172,
+            "profile_kernel_count": 2.0,
+            "profile_aic_cycles": 5425759.0,
+            "profile_aiv_cycles": 10872236.0,
+            "profile_excluded_kernel_count": 0.0,
+            "profile_excluded_kernel_us": 0.0,
+            "clocks": [
+              {
+                "rc": 0,
+                "rated_mhz": 1650,
+                "current_mhz": 1650
+              },
+              {
+                "rc": 0,
+                "rated_mhz": 1650,
+                "current_mhz": 1650
+              }
+            ],
+            "profile_path": "/home/db/moe-grouped-gemm-fp8-team-20261209/newrepo-20261210/perf-qwen-repeat-01/profiles/qwen3-235b-dec-b64-down/C12/repeat-12/profiling_data/l00970450_2980182_20261210182432733_ascend_pt"
+          },
+          {
+            "latency_ms": 0.071095,
+            "kernel_span_ms": 0.071095,
+            "profile_kernel_us": 142.166,
+            "profile_kernel_count": 2.0,
+            "profile_aic_cycles": 3006813.0,
+            "profile_aiv_cycles": 6034247.0,
+            "profile_excluded_kernel_count": 0.0,
+            "profile_excluded_kernel_us": 0.0,
+            "clocks": [
+              {
+                "rc": 0,
+                "rated_mhz": 1650,
+                "current_mhz": 1650
+              },
+              {
+                "rc": 0,
+                "rated_mhz": 1650,
+                "current_mhz": 1650
+              }
+            ],
+            "profile_path": "/home/db/moe-grouped-gemm-fp8-team-20261209/newrepo-20261210/perf-qwen-repeat-01/profiles/qwen3-235b-dec-b64-down/C12/repeat-13/profiling_data/l00970450_2980182_20261210182433316_ascend_pt"
+          },
+          {
+            "latency_ms": 0.069679,
+            "kernel_span_ms": 0.069679,
+            "profile_kernel_us": 139.334,
+            "profile_kernel_count": 2.0,
+            "profile_aic_cycles": 2982398.0,
+            "profile_aiv_cycles": 5985309.0,
+            "profile_excluded_kernel_count": 0.0,
+            "profile_excluded_kernel_us": 0.0,
+            "clocks": [
+              {
+                "rc": 0,
+                "rated_mhz": 1650,
+                "current_mhz": 1650
+              },
+              {
+                "rc": 0,
+                "rated_mhz": 1650,
+                "current_mhz": 1650
+              }
+            ],
+            "profile_path": "/home/db/moe-grouped-gemm-fp8-team-20261209/newrepo-20261210/perf-qwen-repeat-01/profiles/qwen3-235b-dec-b64-down/C12/repeat-14/profiling_data/l00970450_2980182_20261210182433933_ascend_pt"
+          }
+        ],
+        "mfu": 0.014757887417063447
+      }
+    }
+  }
+]

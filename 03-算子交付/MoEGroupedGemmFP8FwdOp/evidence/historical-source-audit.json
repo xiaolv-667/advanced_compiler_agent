@@ -1,0 +1,23 @@
+{
+  "compute_functions_preserved": {
+    "baseline": {
+      "sha256": "e5ccc355ef9c516e769cf549cccf7764eb44843950486da830e68a5b98a91ff1",
+      "functions": [
+        "tile_m_for",
+        "make_grouped_gemm_fp8",
+        "_compile"
+      ]
+    },
+    "c12": {
+      "sha256": "57a2a77039c6c7933fd25143e16980889319dce99b2d96890e42d42fc9ba6aaf",
+      "functions": [
+        "tile_m_for",
+        "make_grouped_gemm_fp8",
+        "_compile"
+      ]
+    }
+  },
+  "old_workload_definitions_preserved": true,
+  "old_moe_exports_preserved": true,
+  "base_commit": "d074263041b42b572fd44c96c751752e17d12399"
+}

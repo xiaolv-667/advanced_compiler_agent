@@ -1,0 +1,10 @@
+{
+  "attempt": "perf-paired-01",
+  "physical_device": 0,
+  "status": "failed_before_first_sample",
+  "reason": "torch_npu.profiler emitted no ffts_profile records",
+  "used_in_statistics": false,
+  "raw_directory": "/home/db/moe-grouped-gemm-fp8-team-20261209/newrepo-20261210/perf-paired-01",
+  "log": "/home/db/moe-grouped-gemm-fp8-team-20261209/newrepo-20261210/logs/perf-paired-01.log",
+  "next_attempt": "perf-paired-02 on physical card 1"
+}

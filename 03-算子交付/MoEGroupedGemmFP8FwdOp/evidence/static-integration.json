@@ -1,0 +1,76 @@
+{
+  "public_registration": "AscendMoEGroupedGemmFP8Kernel",
+  "manifest_cases": [
+    {
+      "case": "ds-v3-e8-up-masked",
+      "status": "IR_constructed",
+      "sha256": "66481196bc54914f8f3fd02186c612a53f6f47da6d1c9bfe4a9739cfa0b80aa1"
+    },
+    {
+      "case": "ds-v3-e8-down-masked",
+      "status": "IR_constructed",
+      "sha256": "a475621acdc9bf7863281874b586c38cfa5b7134fd9fabd9a9818878b9289d10"
+    },
+    {
+      "case": "ds-v3-dec-b64-up",
+      "status": "IR_constructed",
+      "sha256": "e5a13b6434b7074ec97eb08d47722eeb1cbd7af95c421dfa12a0c3a5a9afc913"
+    },
+    {
+      "case": "ds-v3-dec-b64-down",
+      "status": "IR_constructed",
+      "sha256": "2b4147c44c8c2c6296e9bc365c9d21aef703aa405e66a1d5cd3a8e552531d617"
+    },
+    {
+      "case": "ds-v3-dec-b256-up",
+      "status": "IR_constructed",
+      "sha256": "e78b9e0f87e1603296b1ca00480a4972424e73ed94a33e390d2aff83fe365664"
+    },
+    {
+      "case": "ds-v3-dec-b256-down",
+      "status": "IR_constructed",
+      "sha256": "81cee719f408af5c0b59f7972f43ce962956a1d79a133677279821d94245e8cb"
+    },
+    {
+      "case": "qwen3-235b-dec-b64-up",
+      "status": "IR_constructed",
+      "sha256": "d53c00676374887b70cdd3f26e307ac83d27b1da9e17c070bb0fc9c3370cae66"
+    },
+    {
+      "case": "qwen3-235b-dec-b64-down",
+      "status": "IR_constructed",
+      "sha256": "43524e4072fa508a3042dfb347a741fd4831c442444595b415b947d6ddd20501"
+    },
+    {
+      "case": "qwen3-235b-dec-b256-up",
+      "status": "IR_constructed",
+      "sha256": "23c1edb65b82246d86e7903ad0456668b0664773b4dc48bbe679976128f4d898"
+    },
+    {
+      "case": "qwen3-235b-dec-b256-down",
+      "status": "IR_constructed",
+      "sha256": "bbb73374b85f0272c7f3de8097ff0f94d04360aa313f9a1368a13f9f2ef94ca0"
+    },
+    {
+      "case": "kimi-k2-dec-b64-up",
+      "status": "IR_constructed",
+      "sha256": "82096be215c04d6572d04fd44ea842d3ca6badf2db61541e9585b31f99680a89"
+    },
+    {
+      "case": "kimi-k2-dec-b64-down",
+      "status": "IR_constructed",
+      "sha256": "14a67ff05458c2c9469f471ddbeb149aa6e1740c6a17d89a7ecbfab103d5839d"
+    },
+    {
+      "case": "kimi-k2-dec-b256-up",
+      "status": "IR_constructed",
+      "sha256": "fe103d3920947df2d1955fa2a41bbc44fa3d597979c7c60da9bc515515d41676"
+    },
+    {
+      "case": "kimi-k2-dec-b256-down",
+      "status": "IR_constructed",
+      "sha256": "46186c2ae7d8eff431d51d2a0afef35c79b10bab99174f65a9dda6dbc15df6da"
+    }
+  ],
+  "numerical_tests": "not_run_at_user_request"
+}

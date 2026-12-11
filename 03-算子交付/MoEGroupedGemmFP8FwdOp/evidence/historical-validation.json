@@ -1,0 +1,15 @@
+{
+  "report_dir": "/home/db/tilelang-ascend-npu-ops-moe-grouped-gemm-fp8-liqianrui/examples/TileOPs/reports/tileops/20261209_113351_616199_MoEGroupedGEMMFP8FwdOp",
+  "correctness_tests": 18,
+  "baseline_tests": 14,
+  "benchmark_tests": 14,
+  "max_abs_err": 0.125,
+  "event_mfu_range": [
+    0.6834970190963171,
+    29.066639715281223
+  ],
+  "historical_mfu_range": [
+    0.25302015319110116,
+    33.433548272032034
+  ]
+}

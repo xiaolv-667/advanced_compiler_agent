@@ -1,0 +1,62 @@
+{
+  "original_source": "/home/db/tilelang-ascend-npu-ops-moe-grouped-gemm-fp8-liqianrui/examples/TileOPs/tileops/kernels/moe/moe_grouped_gemm_fp8/moe_grouped_gemm_fp8_kernel/perf_opt/_moe_grouped_gemm_fp8_kernel.py",
+  "original_sha256": "57a2a77039c6c7933fd25143e16980889319dce99b2d96890e42d42fc9ba6aaf",
+  "cases": [
+    {
+      "case": "ds-v3-e8-up-masked",
+      "same_kernel_IR": true
+    },
+    {
+      "case": "ds-v3-e8-down-masked",
+      "same_kernel_IR": true
+    },
+    {
+      "case": "ds-v3-dec-b64-up",
+      "same_kernel_IR": true
+    },
+    {
+      "case": "ds-v3-dec-b64-down",
+      "same_kernel_IR": true
+    },
+    {
+      "case": "ds-v3-dec-b256-up",
+      "same_kernel_IR": true
+    },
+    {
+      "case": "ds-v3-dec-b256-down",
+      "same_kernel_IR": true
+    },
+    {
+      "case": "qwen3-235b-dec-b64-up",
+      "same_kernel_IR": true
+    },
+    {
+      "case": "qwen3-235b-dec-b64-down",
+      "same_kernel_IR": true
+    },
+    {
+      "case": "qwen3-235b-dec-b256-up",
+      "same_kernel_IR": true
+    },
+    {
+      "case": "qwen3-235b-dec-b256-down",
+      "same_kernel_IR": true
+    },
+    {
+      "case": "kimi-k2-dec-b64-up",
+      "same_kernel_IR": true
+    },
+    {
+      "case": "kimi-k2-dec-b64-down",
+      "same_kernel_IR": true
+    },
+    {
+      "case": "kimi-k2-dec-b256-up",
+      "same_kernel_IR": true
+    },
+    {
+      "case": "kimi-k2-dec-b256-down",
+      "same_kernel_IR": true
+    }
+  ]
+}

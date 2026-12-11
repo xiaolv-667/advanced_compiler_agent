@@ -1,0 +1,1134 @@
+{
+  "physical_device": 1,
+  "kernel_sha256": "15d442ac0ea9d4f6ff1a11a11bb1933c7afc71257a472f8c52e227066a596d26",
+  "baseline_sha256": "e5ccc355ef9c516e769cf549cccf7764eb44843950486da830e68a5b98a91ff1",
+  "metric": "whole-device physical HBM read plus write; no background subtraction",
+  "numerical_validation": "not_run_at_user_request",
+  "device_before": {
+    "time": "2026-12-10T09:48:53.345165+00:00",
+    "device": 1,
+    "errors": [],
+    "utilization": {
+      "aicore": {
+        "rc": 0,
+        "value": 0
+      },
+      "hbm_bw": {
+        "rc": 0,
+        "value": 0
+      },
+      "vector": {
+        "rc": 0,
+        "value": 0
+      },
+      "npu": {
+        "rc": 0,
+        "value": 0
+      },
+      "cube": {
+        "rc": 0,
+        "value": 0
+      }
+    },
+    "pid_query_rc": 0,
+    "pids": [
+      {
+        "pid": 976997,
+        "start_ticks": null,
+        "uid": null
+      }
+    ],
+    "health": {
+      "rc": 0,
+      "value": 0
+    },
+    "memory": {
+      "rc": 0,
+      "total_mib": 131072.0,
+      "used_mib": 5350.23046875
+    },
+    "core_frequency": [
+      {
+        "rc": 0,
+        "mhz": 1650
+      },
+      {
+        "rc": 0,
+        "mhz": 1650
+      }
+    ],
+    "power": {
+      "rc": 0,
+      "watts": 278.8
+    },
+    "fd_candidates": [],
+    "unreadable_proc_pids": [],
+    "state": "busy",
+    "reasons": [
+      "driver reports NPU processes",
+      "cooperative reservation is held"
+    ],
+    "reservation": {
+      "locked": true,
+      "metadata": {
+        "pid": 2328890,
+        "start_ticks": 19837641,
+        "uid": 0,
+        "boot_id": "f59cfbc7-4db7-4300-ab69-710cc544fe4b",
+        "owner": "liqianrui/moe-fp8-hbm-delivery",
+        "device": 1,
+        "command": "python",
+        "phase": "running",
+        "allow_shared": true,
+        "requested_at": "2026-12-10T09:45:49.774252+00:00",
+        "acquired_at": "2026-12-10T09:48:34.319872+00:00",
+        "updated_at": "2026-12-10T09:48:38.982172+00:00",
+        "initial_sample": {
+          "time": "2026-12-10T09:48:38.584214+00:00",
+          "device": 1,
+          "errors": [],
+          "utilization": {
+            "aicore": {
+              "rc": 0,
+              "value": 0
+            },
+            "hbm_bw": {
+              "rc": 0,
+              "value": 0
+            },
+            "vector": {
+              "rc": 0,
+              "value": 0
+            },
+            "npu": {
+              "rc": 0,
+              "value": 0
+            },
+            "cube": {
+              "rc": 0,
+              "value": 0
+            }
+          },
+          "pid_query_rc": 0,
+          "pids": [],
+          "health": {
+            "rc": 0,
+            "value": 0
+          },
+          "memory": {
+            "rc": 0,
+            "total_mib": 131072.0,
+            "used_mib": 5266.4375
+          },
+          "core_frequency": [
+            {
+              "rc": 0,
+              "mhz": 100
+            },
+            {
+              "rc": 0,
+              "mhz": 100
+            }
+          ],
+          "power": {
+            "rc": 0,
+            "watts": 235.1
+          },
+          "fd_candidates": [],
+          "unreadable_proc_pids": [],
+          "state": "idle",
+          "reasons": [
+            "no driver processes or Ascend FD candidates in this sample"
+          ]
+        },
+        "child": {
+          "pid": 2366233,
+          "start_ticks": 19854566,
+          "uid": 0
+        }
+      }
+    }
+  },
+  "capture_directories": [
+    "/home/db/moe-grouped-gemm-fp8-team-20261209/newrepo-20261210/hbm-paired-01",
+    "/home/db/moe-grouped-gemm-fp8-team-20261209/newrepo-20261210/hbm-retry-ds-v3-e8-down-masked--C12",
+    "/home/db/moe-grouped-gemm-fp8-team-20261209/newrepo-20261210/hbm-retry-ds-v3-dec-b64-up--baseline",
+    "/home/db/moe-grouped-gemm-fp8-team-20261209/newrepo-20261210/hbm-retry-kimi-k2-dec-b64-up--baseline",
+    "/home/db/moe-grouped-gemm-fp8-team-20261209/newrepo-20261210/hbm-retry-kimi-k2-dec-b256-down--baseline",
+    "/home/db/moe-grouped-gemm-fp8-team-20261209/newrepo-20261210/hbm-retry-kimi-k2-dec-b256-down--C12"
+  ],
+  "environments": [
+    {
+      "physical_device": 1,
+      "kernel_sha256": "15d442ac0ea9d4f6ff1a11a11bb1933c7afc71257a472f8c52e227066a596d26",
+      "baseline_sha256": "e5ccc355ef9c516e769cf549cccf7764eb44843950486da830e68a5b98a91ff1",
+      "metric": "whole-device physical HBM read plus write; no background subtraction",
+      "numerical_validation": "not_run_at_user_request",
+      "device_before": {
+        "time": "2026-12-10T09:48:53.345165+00:00",
+        "device": 1,
+        "errors": [],
+        "utilization": {
+          "aicore": {
+            "rc": 0,
+            "value": 0
+          },
+          "hbm_bw": {
+            "rc": 0,
+            "value": 0
+          },
+          "vector": {
+            "rc": 0,
+            "value": 0
+          },
+          "npu": {
+            "rc": 0,
+            "value": 0
+          },
+          "cube": {
+            "rc": 0,
+            "value": 0
+          }
+        },
+        "pid_query_rc": 0,
+        "pids": [
+          {
+            "pid": 976997,
+            "start_ticks": null,
+            "uid": null
+          }
+        ],
+        "health": {
+          "rc": 0,
+          "value": 0
+        },
+        "memory": {
+          "rc": 0,
+          "total_mib": 131072.0,
+          "used_mib": 5350.23046875
+        },
+        "core_frequency": [
+          {
+            "rc": 0,
+            "mhz": 1650
+          },
+          {
+            "rc": 0,
+            "mhz": 1650
+          }
+        ],
+        "power": {
+          "rc": 0,
+          "watts": 278.8
+        },
+        "fd_candidates": [],
+        "unreadable_proc_pids": [],
+        "state": "busy",
+        "reasons": [
+          "driver reports NPU processes",
+          "cooperative reservation is held"
+        ],
+        "reservation": {
+          "locked": true,
+          "metadata": {
+            "pid": 2328890,
+            "start_ticks": 19837641,
+            "uid": 0,
+            "boot_id": "f59cfbc7-4db7-4300-ab69-710cc544fe4b",
+            "owner": "liqianrui/moe-fp8-hbm-delivery",
+            "device": 1,
+            "command": "python",
+            "phase": "running",
+            "allow_shared": true,
+            "requested_at": "2026-12-10T09:45:49.774252+00:00",
+            "acquired_at": "2026-12-10T09:48:34.319872+00:00",
+            "updated_at": "2026-12-10T09:48:38.982172+00:00",
+            "initial_sample": {
+              "time": "2026-12-10T09:48:38.584214+00:00",
+              "device": 1,
+              "errors": [],
+              "utilization": {
+                "aicore": {
+                  "rc": 0,
+                  "value": 0
+                },
+                "hbm_bw": {
+                  "rc": 0,
+                  "value": 0
+                },
+                "vector": {
+                  "rc": 0,
+                  "value": 0
+                },
+                "npu": {
+                  "rc": 0,
+                  "value": 0
+                },
+                "cube": {
+                  "rc": 0,
+                  "value": 0
+                }
+              },
+              "pid_query_rc": 0,
+              "pids": [],
+              "health": {
+                "rc": 0,
+                "value": 0
+              },
+              "memory": {
+                "rc": 0,
+                "total_mib": 131072.0,
+                "used_mib": 5266.4375
+              },
+              "core_frequency": [
+                {
+                  "rc": 0,
+                  "mhz": 100
+                },
+                {
+                  "rc": 0,
+                  "mhz": 100
+                }
+              ],
+              "power": {
+                "rc": 0,
+                "watts": 235.1
+              },
+              "fd_candidates": [],
+              "unreadable_proc_pids": [],
+              "state": "idle",
+              "reasons": [
+                "no driver processes or Ascend FD candidates in this sample"
+              ]
+            },
+            "child": {
+              "pid": 2366233,
+              "start_ticks": 19854566,
+              "uid": 0
+            }
+          }
+        }
+      }
+    },
+    {
+      "physical_device": 1,
+      "kernel_sha256": "15d442ac0ea9d4f6ff1a11a11bb1933c7afc71257a472f8c52e227066a596d26",
+      "baseline_sha256": "e5ccc355ef9c516e769cf549cccf7764eb44843950486da830e68a5b98a91ff1",
+      "metric": "whole-device physical HBM read plus write; no background subtraction",
+      "numerical_validation": "not_run_at_user_request",
+      "device_before": {
+        "time": "2026-12-10T10:18:50.230376+00:00",
+        "device": 1,
+        "errors": [],
+        "utilization": {
+          "aicore": {
+            "rc": 0,
+            "value": 0
+          },
+          "hbm_bw": {
+            "rc": 0,
+            "value": 0
+          },
+          "vector": {
+            "rc": 0,
+            "value": 0
+          },
+          "npu": {
+            "rc": 0,
+            "value": 0
+          },
+          "cube": {
+            "rc": 0,
+            "value": 0
+          }
+        },
+        "pid_query_rc": 0,
+        "pids": [
+          {
+            "pid": 2364883,
+            "start_ticks": null,
+            "uid": null
+          },
+          {
+            "pid": 2361388,
+            "start_ticks": null,
+            "uid": null
+          }
+        ],
+        "health": {
+          "rc": 0,
+          "value": 0
+        },
+        "memory": {
+          "rc": 0,
+          "total_mib": 131072.0,
+          "used_mib": 5757.60546875
+        },
+        "core_frequency": [
+          {
+            "rc": 0,
+            "mhz": 1650
+          },
+          {
+            "rc": 0,
+            "mhz": 1650
+          }
+        ],
+        "power": {
+          "rc": 0,
+          "watts": 307.1
+        },
+        "fd_candidates": [],
+        "unreadable_proc_pids": [],
+        "state": "busy",
+        "reasons": [
+          "driver reports NPU processes",
+          "cooperative reservation is held"
+        ],
+        "reservation": {
+          "locked": true,
+          "metadata": {
+            "pid": 2794687,
+            "start_ticks": 19991946,
+            "uid": 0,
+            "boot_id": "f59cfbc7-4db7-4300-ab69-710cc544fe4b",
+            "owner": "liqianrui/moe-fp8-hbm-retry",
+            "device": 1,
+            "command": "python",
+            "phase": "running",
+            "allow_shared": true,
+            "requested_at": "2026-12-10T10:11:32.836222+00:00",
+            "acquired_at": "2026-12-10T10:18:31.605875+00:00",
+            "updated_at": "2026-12-10T10:18:36.276106+00:00",
+            "initial_sample": {
+              "time": "2026-12-10T10:18:35.886262+00:00",
+              "device": 1,
+              "errors": [],
+              "utilization": {
+                "aicore": {
+                  "rc": 0,
+                  "value": 74
+                },
+                "hbm_bw": {
+                  "rc": 0,
+                  "value": 54
+                },
+                "vector": {
+                  "rc": 0,
+                  "value": 81
+                },
+                "npu": {
+                  "rc": 0,
+                  "value": 84
+                },
+                "cube": {
+                  "rc": 0,
+                  "value": 25
+                }
+              },
+              "pid_query_rc": 0,
+              "pids": [
+                {
+                  "pid": 2339890,
+                  "start_ticks": null,
+                  "uid": null
+                }
+              ],
+              "health": {
+                "rc": 0,
+                "value": 0
+              },
+              "memory": {
+                "rc": 0,
+                "total_mib": 131072.0,
+                "used_mib": 8584.109375
+              },
+              "core_frequency": [
+                {
+                  "rc": 0,
+                  "mhz": 1650
+                },
+                {
+                  "rc": 0,
+                  "mhz": 1650
+                }
+              ],
+              "power": {
+                "rc": 0,
+                "watts": 509.0
+              },
+              "fd_candidates": [],
+              "unreadable_proc_pids": [],
+              "state": "busy",
+              "reasons": [
+                "driver reports NPU processes",
+                "driver reports positive utilization"
+              ]
+            },
+            "child": {
+              "pid": 2934920,
+              "start_ticks": 20034295,
+              "uid": 0
+            }
+          }
+        }
+      }
+    },
+    {
+      "physical_device": 1,
+      "kernel_sha256": "15d442ac0ea9d4f6ff1a11a11bb1933c7afc71257a472f8c52e227066a596d26",
+      "baseline_sha256": "e5ccc355ef9c516e769cf549cccf7764eb44843950486da830e68a5b98a91ff1",
+      "metric": "whole-device physical HBM read plus write; no background subtraction",
+      "numerical_validation": "not_run_at_user_request",
+      "device_before": {
+        "time": "2026-12-10T10:19:41.684898+00:00",
+        "device": 1,
+        "errors": [],
+        "utilization": {
+          "aicore": {
+            "rc": 0,
+            "value": 0
+          },
+          "hbm_bw": {
+            "rc": 0,
+            "value": 0
+          },
+          "vector": {
+            "rc": 0,
+            "value": 0
+          },
+          "npu": {
+            "rc": 0,
+            "value": 0
+          },
+          "cube": {
+            "rc": 0,
+            "value": 0
+          }
+        },
+        "pid_query_rc": 0,
+        "pids": [
+          {
+            "pid": 2386807,
+            "start_ticks": null,
+            "uid": null
+          },
+          {
+            "pid": 2388000,
+            "start_ticks": null,
+            "uid": null
+          }
+        ],
+        "health": {
+          "rc": 0,
+          "value": 0
+        },
+        "memory": {
+          "rc": 0,
+          "total_mib": 131072.0,
+          "used_mib": 5622.4140625
+        },
+        "core_frequency": [
+          {
+            "rc": 0,
+            "mhz": 1650
+          },
+          {
+            "rc": 0,
+            "mhz": 1650
+          }
+        ],
+        "power": {
+          "rc": 0,
+          "watts": 310.9
+        },
+        "fd_candidates": [],
+        "unreadable_proc_pids": [],
+        "state": "busy",
+        "reasons": [
+          "driver reports NPU processes",
+          "cooperative reservation is held"
+        ],
+        "reservation": {
+          "locked": true,
+          "metadata": {
+            "pid": 2794687,
+            "start_ticks": 19991946,
+            "uid": 0,
+            "boot_id": "f59cfbc7-4db7-4300-ab69-710cc544fe4b",
+            "owner": "liqianrui/moe-fp8-hbm-retry",
+            "device": 1,
+            "command": "python",
+            "phase": "running",
+            "allow_shared": true,
+            "requested_at": "2026-12-10T10:11:32.836222+00:00",
+            "acquired_at": "2026-12-10T10:18:31.605875+00:00",
+            "updated_at": "2026-12-10T10:18:36.276106+00:00",
+            "initial_sample": {
+              "time": "2026-12-10T10:18:35.886262+00:00",
+              "device": 1,
+              "errors": [],
+              "utilization": {
+                "aicore": {
+                  "rc": 0,
+                  "value": 74
+                },
+                "hbm_bw": {
+                  "rc": 0,
+                  "value": 54
+                },
+                "vector": {
+                  "rc": 0,
+                  "value": 81
+                },
+                "npu": {
+                  "rc": 0,
+                  "value": 84
+                },
+                "cube": {
+                  "rc": 0,
+                  "value": 25
+                }
+              },
+              "pid_query_rc": 0,
+              "pids": [
+                {
+                  "pid": 2339890,
+                  "start_ticks": null,
+                  "uid": null
+                }
+              ],
+              "health": {
+                "rc": 0,
+                "value": 0
+              },
+              "memory": {
+                "rc": 0,
+                "total_mib": 131072.0,
+                "used_mib": 8584.109375
+              },
+              "core_frequency": [
+                {
+                  "rc": 0,
+                  "mhz": 1650
+                },
+                {
+                  "rc": 0,
+                  "mhz": 1650
+                }
+              ],
+              "power": {
+                "rc": 0,
+                "watts": 509.0
+              },
+              "fd_candidates": [],
+              "unreadable_proc_pids": [],
+              "state": "busy",
+              "reasons": [
+                "driver reports NPU processes",
+                "driver reports positive utilization"
+              ]
+            },
+            "child": {
+              "pid": 2934920,
+              "start_ticks": 20034295,
+              "uid": 0
+            }
+          }
+        }
+      }
+    },
+    {
+      "physical_device": 1,
+      "kernel_sha256": "15d442ac0ea9d4f6ff1a11a11bb1933c7afc71257a472f8c52e227066a596d26",
+      "baseline_sha256": "e5ccc355ef9c516e769cf549cccf7764eb44843950486da830e68a5b98a91ff1",
+      "metric": "whole-device physical HBM read plus write; no background subtraction",
+      "numerical_validation": "not_run_at_user_request",
+      "device_before": {
+        "time": "2026-12-10T10:20:36.055276+00:00",
+        "device": 1,
+        "errors": [],
+        "utilization": {
+          "aicore": {
+            "rc": 0,
+            "value": 0
+          },
+          "hbm_bw": {
+            "rc": 0,
+            "value": 0
+          },
+          "vector": {
+            "rc": 0,
+            "value": 0
+          },
+          "npu": {
+            "rc": 0,
+            "value": 0
+          },
+          "cube": {
+            "rc": 0,
+            "value": 0
+          }
+        },
+        "pid_query_rc": 0,
+        "pids": [
+          {
+            "pid": 2416958,
+            "start_ticks": null,
+            "uid": null
+          },
+          {
+            "pid": 2407447,
+            "start_ticks": null,
+            "uid": null
+          }
+        ],
+        "health": {
+          "rc": 0,
+          "value": 0
+        },
+        "memory": {
+          "rc": 0,
+          "total_mib": 131072.0,
+          "used_mib": 10914.265625
+        },
+        "core_frequency": [
+          {
+            "rc": 0,
+            "mhz": 1650
+          },
+          {
+            "rc": 0,
+            "mhz": 1650
+          }
+        ],
+        "power": {
+          "rc": 0,
+          "watts": 314.3
+        },
+        "fd_candidates": [],
+        "unreadable_proc_pids": [],
+        "state": "busy",
+        "reasons": [
+          "driver reports NPU processes",
+          "cooperative reservation is held"
+        ],
+        "reservation": {
+          "locked": true,
+          "metadata": {
+            "pid": 2794687,
+            "start_ticks": 19991946,
+            "uid": 0,
+            "boot_id": "f59cfbc7-4db7-4300-ab69-710cc544fe4b",
+            "owner": "liqianrui/moe-fp8-hbm-retry",
+            "device": 1,
+            "command": "python",
+            "phase": "running",
+            "allow_shared": true,
+            "requested_at": "2026-12-10T10:11:32.836222+00:00",
+            "acquired_at": "2026-12-10T10:18:31.605875+00:00",
+            "updated_at": "2026-12-10T10:18:36.276106+00:00",
+            "initial_sample": {
+              "time": "2026-12-10T10:18:35.886262+00:00",
+              "device": 1,
+              "errors": [],
+              "utilization": {
+                "aicore": {
+                  "rc": 0,
+                  "value": 74
+                },
+                "hbm_bw": {
+                  "rc": 0,
+                  "value": 54
+                },
+                "vector": {
+                  "rc": 0,
+                  "value": 81
+                },
+                "npu": {
+                  "rc": 0,
+                  "value": 84
+                },
+                "cube": {
+                  "rc": 0,
+                  "value": 25
+                }
+              },
+              "pid_query_rc": 0,
+              "pids": [
+                {
+                  "pid": 2339890,
+                  "start_ticks": null,
+                  "uid": null
+                }
+              ],
+              "health": {
+                "rc": 0,
+                "value": 0
+              },
+              "memory": {
+                "rc": 0,
+                "total_mib": 131072.0,
+                "used_mib": 8584.109375
+              },
+              "core_frequency": [
+                {
+                  "rc": 0,
+                  "mhz": 1650
+                },
+                {
+                  "rc": 0,
+                  "mhz": 1650
+                }
+              ],
+              "power": {
+                "rc": 0,
+                "watts": 509.0
+              },
+              "fd_candidates": [],
+              "unreadable_proc_pids": [],
+              "state": "busy",
+              "reasons": [
+                "driver reports NPU processes",
+                "driver reports positive utilization"
+              ]
+            },
+            "child": {
+              "pid": 2934920,
+              "start_ticks": 20034295,
+              "uid": 0
+            }
+          }
+        }
+      }
+    },
+    {
+      "physical_device": 1,
+      "kernel_sha256": "15d442ac0ea9d4f6ff1a11a11bb1933c7afc71257a472f8c52e227066a596d26",
+      "baseline_sha256": "e5ccc355ef9c516e769cf549cccf7764eb44843950486da830e68a5b98a91ff1",
+      "metric": "whole-device physical HBM read plus write; no background subtraction",
+      "numerical_validation": "not_run_at_user_request",
+      "device_before": {
+        "time": "2026-12-10T10:21:29.943635+00:00",
+        "device": 1,
+        "errors": [],
+        "utilization": {
+          "aicore": {
+            "rc": 0,
+            "value": 0
+          },
+          "hbm_bw": {
+            "rc": 0,
+            "value": 0
+          },
+          "vector": {
+            "rc": 0,
+            "value": 0
+          },
+          "npu": {
+            "rc": 0,
+            "value": 0
+          },
+          "cube": {
+            "rc": 0,
+            "value": 0
+          }
+        },
+        "pid_query_rc": 0,
+        "pids": [
+          {
+            "pid": 2449645,
+            "start_ticks": null,
+            "uid": null
+          },
+          {
+            "pid": 2452758,
+            "start_ticks": null,
+            "uid": null
+          }
+        ],
+        "health": {
+          "rc": 0,
+          "value": 0
+        },
+        "memory": {
+          "rc": 0,
+          "total_mib": 131072.0,
+          "used_mib": 5522.65234375
+        },
+        "core_frequency": [
+          {
+            "rc": 0,
+            "mhz": 1650
+          },
+          {
+            "rc": 0,
+            "mhz": 1650
+          }
+        ],
+        "power": {
+          "rc": 0,
+          "watts": 315.0
+        },
+        "fd_candidates": [],
+        "unreadable_proc_pids": [],
+        "state": "busy",
+        "reasons": [
+          "driver reports NPU processes",
+          "cooperative reservation is held"
+        ],
+        "reservation": {
+          "locked": true,
+          "metadata": {
+            "pid": 2794687,
+            "start_ticks": 19991946,
+            "uid": 0,
+            "boot_id": "f59cfbc7-4db7-4300-ab69-710cc544fe4b",
+            "owner": "liqianrui/moe-fp8-hbm-retry",
+            "device": 1,
+            "command": "python",
+            "phase": "running",
+            "allow_shared": true,
+            "requested_at": "2026-12-10T10:11:32.836222+00:00",
+            "acquired_at": "2026-12-10T10:18:31.605875+00:00",
+            "updated_at": "2026-12-10T10:18:36.276106+00:00",
+            "initial_sample": {
+              "time": "2026-12-10T10:18:35.886262+00:00",
+              "device": 1,
+              "errors": [],
+              "utilization": {
+                "aicore": {
+                  "rc": 0,
+                  "value": 74
+                },
+                "hbm_bw": {
+                  "rc": 0,
+                  "value": 54
+                },
+                "vector": {
+                  "rc": 0,
+                  "value": 81
+                },
+                "npu": {
+                  "rc": 0,
+                  "value": 84
+                },
+                "cube": {
+                  "rc": 0,
+                  "value": 25
+                }
+              },
+              "pid_query_rc": 0,
+              "pids": [
+                {
+                  "pid": 2339890,
+                  "start_ticks": null,
+                  "uid": null
+                }
+              ],
+              "health": {
+                "rc": 0,
+                "value": 0
+              },
+              "memory": {
+                "rc": 0,
+                "total_mib": 131072.0,
+                "used_mib": 8584.109375
+              },
+              "core_frequency": [
+                {
+                  "rc": 0,
+                  "mhz": 1650
+                },
+                {
+                  "rc": 0,
+                  "mhz": 1650
+                }
+              ],
+              "power": {
+                "rc": 0,
+                "watts": 509.0
+              },
+              "fd_candidates": [],
+              "unreadable_proc_pids": [],
+              "state": "busy",
+              "reasons": [
+                "driver reports NPU processes",
+                "driver reports positive utilization"
+              ]
+            },
+            "child": {
+              "pid": 2934920,
+              "start_ticks": 20034295,
+              "uid": 0
+            }
+          }
+        }
+      }
+    },
+    {
+      "physical_device": 1,
+      "kernel_sha256": "15d442ac0ea9d4f6ff1a11a11bb1933c7afc71257a472f8c52e227066a596d26",
+      "baseline_sha256": "e5ccc355ef9c516e769cf549cccf7764eb44843950486da830e68a5b98a91ff1",
+      "metric": "whole-device physical HBM read plus write; no background subtraction",
+      "numerical_validation": "not_run_at_user_request",
+      "device_before": {
+        "time": "2026-12-10T10:22:25.474218+00:00",
+        "device": 1,
+        "errors": [],
+        "utilization": {
+          "aicore": {
+            "rc": 0,
+            "value": 0
+          },
+          "hbm_bw": {
+            "rc": 0,
+            "value": 0
+          },
+          "vector": {
+            "rc": 0,
+            "value": 0
+          },
+          "npu": {
+            "rc": 0,
+            "value": 0
+          },
+          "cube": {
+            "rc": 0,
+            "value": 0
+          }
+        },
+        "pid_query_rc": 0,
+        "pids": [
+          {
+            "pid": 2477650,
+            "start_ticks": null,
+            "uid": null
+          },
+          {
+            "pid": 2475872,
+            "start_ticks": null,
+            "uid": null
+          }
+        ],
+        "health": {
+          "rc": 0,
+          "value": 0
+        },
+        "memory": {
+          "rc": 0,
+          "total_mib": 131072.0,
+          "used_mib": 5829.1796875
+        },
+        "core_frequency": [
+          {
+            "rc": 0,
+            "mhz": 1650
+          },
+          {
+            "rc": 0,
+            "mhz": 1650
+          }
+        ],
+        "power": {
+          "rc": 0,
+          "watts": 315.8
+        },
+        "fd_candidates": [],
+        "unreadable_proc_pids": [],
+        "state": "busy",
+        "reasons": [
+          "driver reports NPU processes",
+          "cooperative reservation is held"
+        ],
+        "reservation": {
+          "locked": true,
+          "metadata": {
+            "pid": 2794687,
+            "start_ticks": 19991946,
+            "uid": 0,
+            "boot_id": "f59cfbc7-4db7-4300-ab69-710cc544fe4b",
+            "owner": "liqianrui/moe-fp8-hbm-retry",
+            "device": 1,
+            "command": "python",
+            "phase": "running",
+            "allow_shared": true,
+            "requested_at": "2026-12-10T10:11:32.836222+00:00",
+            "acquired_at": "2026-12-10T10:18:31.605875+00:00",
+            "updated_at": "2026-12-10T10:18:36.276106+00:00",
+            "initial_sample": {
+              "time": "2026-12-10T10:18:35.886262+00:00",
+              "device": 1,
+              "errors": [],
+              "utilization": {
+                "aicore": {
+                  "rc": 0,
+                  "value": 74
+                },
+                "hbm_bw": {
+                  "rc": 0,
+                  "value": 54
+                },
+                "vector": {
+                  "rc": 0,
+                  "value": 81
+                },
+                "npu": {
+                  "rc": 0,
+                  "value": 84
+                },
+                "cube": {
+                  "rc": 0,
+                  "value": 25
+                }
+              },
+              "pid_query_rc": 0,
+              "pids": [
+                {
+                  "pid": 2339890,
+                  "start_ticks": null,
+                  "uid": null
+                }
+              ],
+              "health": {
+                "rc": 0,
+                "value": 0
+              },
+              "memory": {
+                "rc": 0,
+                "total_mib": 131072.0,
+                "used_mib": 8584.109375
+              },
+              "core_frequency": [
+                {
+                  "rc": 0,
+                  "mhz": 1650
+                },
+                {
+                  "rc": 0,
+                  "mhz": 1650
+                }
+              ],
+              "power": {
+                "rc": 0,
+                "watts": 509.0
+              },
+              "fd_candidates": [],
+              "unreadable_proc_pids": [],
+              "state": "busy",
+              "reasons": [
+                "driver reports NPU processes",
+                "driver reports positive utilization"
+              ]
+            },
+            "child": {
+              "pid": 2934920,
+              "start_ticks": 20034295,
+              "uid": 0
+            }
+          }
+        }
+      }
+    }
+  ]
+}

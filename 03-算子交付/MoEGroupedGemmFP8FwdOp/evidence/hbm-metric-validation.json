@@ -1,0 +1,22 @@
+{
+  "status": "physical_HBM_channel_validated_with_invalid_intervals_flagged",
+  "source_channel": "hbm.data -> HBMOriginalData; independent from AI-core PMU main_mem events",
+  "counter_bytes": 32,
+  "counter_unit_source": "installed CANN hbm_model.py SCALE=256/8/1024^2",
+  "memory_units": 8,
+  "sample_interval_observed_s": 0.02,
+  "large_copy_clean_phase": {
+    "name": "stream256MiB_repeat",
+    "counter_read_GB_s": 707.1641442208395,
+    "counter_write_GB_s": 707.088023095415,
+    "copy_reference_GB_s": 1420.124088255322,
+    "ratio": 0.9958652057326334
+  },
+  "small_cache_phase": {
+    "valid_sample_median_GB_s": 0.48719158005551555,
+    "logical_copy_GB_s": 1867.3201078614932
+  },
+  "invalid_counter_behavior": "Rare counts near 2^35 and physically impossible bandwidth spikes; cannot recover missing traffic. Keep raw records and mark affected intervals invalid, never replace by logical bytes.",
+  "collection_scope": "whole-device physical HBM; steady repeated-op windows with idle baselines; shared-device attribution is assessed separately",
+  "device0_probe": "no device data delivered in application or system capture; device1 supported"
+}

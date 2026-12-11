@@ -1,0 +1,28 @@
+op: MoEGroupedGemmFP8FwdOp
+owner: liqianrui
+category: other
+source_commit: 34d165d82822d370f329b82c41bd3d33e7bf10cb
+kernel_commit: a1dc874480507f2247e3db2012c5feb5a646ac8b
+correctness:
+  pass: true
+  cases: 32
+  status: passed
+  detail: 新仓公开 Op 对照仓库 PyTorch CPU FP32 reference；14 正式用例及 18 边界/接口检查通过
+  evidence: evidence/correctness-result.json
+precision:
+  pass: false
+  metric: rel_err
+  threshold: null
+  worst: null
+  status: not_run_at_user_request
+perf:
+  mfu: 0.007184000655259435
+  mbu: 0.8067166164380876
+  target: 0.9
+  met: false
+  representative_case: kimi-k2-dec-b64-down
+  aggregation: lowest per-case MFU; each latency is the median of 15 samples
+  mbu_basis: new migrated C12; median of 3 qualified HBM windows
+verdict: failed
+reason: 正确性验证通过；有效 token 稀疏及分组缩放限制 MFU，未达 90%；GPU–NPU 精度对照按要求未执行
+report: 验收报告.md

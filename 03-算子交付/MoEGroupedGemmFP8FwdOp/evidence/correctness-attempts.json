@@ -1,0 +1,31 @@
+{
+  "first_run": {
+    "status": "failed",
+    "passed": 27,
+    "failed": 5,
+    "failed_cases": [
+      "overlap-a",
+      "overlap-b",
+      "adjacent-a",
+      "adjacent-b",
+      "reject-e5m2"
+    ],
+    "failure_stage": "test input construction, before operator invocation",
+    "cause": "native FP8 DLPack import and E4M3-to-E5M2 device conversion unsupported by installed runtime",
+    "raw_result": "/home/db/moe-grouped-gemm-fp8-team-20261209/newrepo-20261210/correctness-01/result.json",
+    "raw_result_sha256": "6d6c8b5e48d286b0f70ada44ceb2f0ce96e22e3bf60d655ea020aae407d9e605"
+  },
+  "interrupted_run": {
+    "directory": "/home/db/moe-grouped-gemm-fp8-team-20261209/newrepo-20261210/correctness-02",
+    "status": "cancelled",
+    "reason": "unchanged runner was started before the input-construction edit applied; no acceptance conclusion"
+  },
+  "final_run": {
+    "directory": "/home/db/moe-grouped-gemm-fp8-team-20261209/newrepo-20261210/correctness-03",
+    "status": "passed",
+    "passed": 32,
+    "failed": 0
+  },
+  "test_adaptation": "DLPack crosses uint8 storage before viewing operand dtype; rejected dtype is constructed by a byte view, without device conversion",
+  "production_kernel_changed": false
+}

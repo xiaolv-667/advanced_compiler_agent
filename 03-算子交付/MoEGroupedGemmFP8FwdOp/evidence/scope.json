@@ -1,0 +1,16 @@
+{
+  "date": "2026-12-10",
+  "owner": "liqianrui",
+  "operator": "MoEGroupedGemmFP8FwdOp",
+  "user_requested_scope": "migrate, validate NPU operator correctness against FP32 reference, commit, push; no PR",
+  "numerical_validation": "passed; 32 checks including 14 manifest cases",
+  "gpu_comparison": "official TileOPs H200 nightly performance reference only; no new same-input GPU run",
+  "intermediate_directory": "/home/db/moe-grouped-gemm-fp8-team-20261209/newrepo-20261210",
+  "authorized_physical_cards": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "gpu_npu_numerical_comparison": "not_run_at_user_request"
+}

@@ -1,0 +1,12 @@
+{
+  "op": "MoEGroupedGemmFP8FwdOp",
+  "kind": "evidence_integrity_not_numerical_validation",
+  "timing_cases": 14,
+  "implementations_per_case": 2,
+  "samples_per_implementation": 15,
+  "hbm_rows": 28,
+  "qualified_windows_per_row": 3,
+  "source_snapshot_identical": true,
+  "kernel_sha256": "15d442ac0ea9d4f6ff1a11a11bb1933c7afc71257a472f8c52e227066a596d26",
+  "status": "passed"
+}
