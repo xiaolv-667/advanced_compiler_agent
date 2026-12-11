@@ -1,0 +1,25 @@
+{
+  "op_seconds": {
+    "ds-v32-kv2k-float16": 22.08,
+    "ds-v32-kv2k-bfloat16": 20.84,
+    "ds-v32-kv4k-float16": 7.83,
+    "ds-v32-kv4k-bfloat16": 7.82,
+    "mla-d576-h128-kv8k-bfloat16": 72.47,
+    "mla-d576-h128-kv32k-bfloat16": 72.49,
+    "mla-d576-h128-kv64k-bfloat16": 72.87,
+    "mla-d576-h128-kv96k-bfloat16": 72.96,
+    "mla-d576-h128-kv128k-bfloat16": 72.98,
+    "mla-d512-h64-kv8k-bfloat16": 7.76,
+    "mla-d512-h64-kv32k-bfloat16": 13.38,
+    "mla-d512-h64-kv48k-bfloat16": 11.61,
+    "mla-d512-h64-kv64k-bfloat16": 11.46,
+    "mla-d512-h128-kv8k-bfloat16": 34.69,
+    "mla-d512-h128-kv32k-bfloat16": 34.45,
+    "mla-d512-h128-kv48k-bfloat16": 34.4,
+    "mla-d512-h128-kv64k-bfloat16": 34.76
+  },
+  "mfu_pct_fallback": 6.64e-05,
+  "mbu_pct_fallback": 0.00844,
+  "measured_case": "ds-v32-kv2k-float16（flops 4.390e11，bytes 2.960e8，22.1 s）",
+  "source": "本机标量兜底实测；dense Cube 路径因 507015 未计入"
+}

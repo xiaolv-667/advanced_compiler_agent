@@ -1,0 +1,59 @@
+{
+  "metric": "rel_err",
+  "threshold": 0.016,
+  "worst": 0.00390625,
+  "detail": "17 个 manifest 用例逐个对 PyTorch 参考直接比对（bf16 容差 1.6e-2、fp16 1e-3/2e-3）；本机无 GPU，GPU-vs-NPU 比对待补",
+  "cases": {
+    "ds-v32-kv2k-float16": {
+      "max_abs": 0.000244140625
+    },
+    "ds-v32-kv2k-bfloat16": {
+      "max_abs": 0.0009765625
+    },
+    "ds-v32-kv4k-float16": {
+      "max_abs": 0.000244140625
+    },
+    "ds-v32-kv4k-bfloat16": {
+      "max_abs": 0.0009765625
+    },
+    "mla-d576-h128-kv8k-bfloat16": {
+      "max_abs": 0.0009765625
+    },
+    "mla-d576-h128-kv32k-bfloat16": {
+      "max_abs": 0.0009765625
+    },
+    "mla-d576-h128-kv64k-bfloat16": {
+      "max_abs": 0.0009765625
+    },
+    "mla-d576-h128-kv96k-bfloat16": {
+      "max_abs": 0.001953125
+    },
+    "mla-d576-h128-kv128k-bfloat16": {
+      "max_abs": 0.0009765625
+    },
+    "mla-d512-h64-kv8k-bfloat16": {
+      "max_abs": 0.001953125
+    },
+    "mla-d512-h64-kv32k-bfloat16": {
+      "max_abs": 0.001953125
+    },
+    "mla-d512-h64-kv48k-bfloat16": {
+      "max_abs": 0.001953125
+    },
+    "mla-d512-h64-kv64k-bfloat16": {
+      "max_abs": 0.00390625
+    },
+    "mla-d512-h128-kv8k-bfloat16": {
+      "max_abs": 0.001953125
+    },
+    "mla-d512-h128-kv32k-bfloat16": {
+      "max_abs": 0.001953125
+    },
+    "mla-d512-h128-kv48k-bfloat16": {
+      "max_abs": 0.00390625
+    },
+    "mla-d512-h128-kv64k-bfloat16": {
+      "max_abs": 0.001953125
+    }
+  }
+}

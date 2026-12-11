@@ -1,0 +1,27 @@
+# 算子交付清单（MANIFEST）
+op: DSADenseFwdOp
+owner: duanyingjun
+category: sparse_cv
+source_commit: "TileOPs 库内 Ascend 参考实现（移植基线）"
+kernel_commit: "TileOPs-ascend950-v010 工作树（delivery branch feat/op-DSADenseFwdOp）"
+
+correctness:
+  pass: true
+  cases: 17
+  detail: "17/17 与 PyTorch 参考直接比对通过（标量兜底；dense Cube 路径 507015 已默认禁用）"
+
+precision:
+  pass: true
+  metric: rel_err
+  threshold: 0.016
+  worst: 0.00390625
+
+perf:
+  mfu: 0.0000664
+  mbu: 0.00844
+  target: 0.50
+  met: false
+
+verdict: failed
+reason: "dense Cube 路径在 950PR 样片上 507015（aicore error），当前只能交付精确标量兜底：单用例 7.8–73 s，MFU ≈0.00007%（目标 50%）；dense 路径需单独修复。"
+report: 验收报告.md
