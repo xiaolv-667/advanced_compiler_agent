@@ -1,0 +1,9 @@
+2026-12-10 device 0; new-repository profiling probe. No FFTS device records produced.
+[ERROR] DRV(2391579,python):2026-12-10-17:50:13.146.813 [prof_hdc_comm.c:330][ascend][curpid:2391579,2427064][drv][prof][prof_per_session_connect]Failed to invoke function [drvHdcSessionConnect]. (ret=35)
+[ERROR] DRV(2391579,python):2026-12-10-17:50:13.146.823 [prof_hdc_comm.c:493][ascend][curpid:2391579,2427064][drv][prof][prof_hdc_msg_send]Failed to connect the prof session. (ret=35, dev_id=0, chan_id=0)
+[ERROR] DRV(2391579,python):2026-12-10-17:50:13.146.825 [prof_hdc.c:198][ascend][curpid:2391579,2427064][drv][prof][prof_hdc_get_channels_msg_send]Failed to send message to device. (dev_id=0, ret=35)
+[ERROR] DRV(2391579,python):2026-12-10-17:50:13.146.827 [prof_adapt_hdc.c:23][ascend][curpid:2391579,2427064][drv][prof][prof_hdc_kernel_get_channels]Failed to get channels. (devid=0, ret=35)
+[ERROR] DRV(2391579,python):2026-12-10-17:50:13.146.829 [prof_chan_list.c:203][ascend][curpid:2391579,2427064][drv][prof][prof_update_chan_list]Failed to get channels from adapt. (dev_id=0, ret=35)
+[ERROR] DRV(2391579,python):2026-12-10-17:50:13.146.831 [prof_interface.c:128][ascend][curpid:2391579,2427064][drv][prof][prof_drv_get_channels]Failed to get channels. (dev_id=0, ret=35)
+[ERROR] PROFILING(2391579,python):2026-12-10-17:50:13.146.833 [ai_drv_prof_api.cpp:49] (tid:2427064) DrvGetChannels get channels failed, deviceId=0
+[ERROR] PROFILING(2391579,python):2026-12-10-17:50:13.146.834 [ai_drv_prof_api.cpp:92] (tid:2427064) DrvGetChannels failed, devId:0

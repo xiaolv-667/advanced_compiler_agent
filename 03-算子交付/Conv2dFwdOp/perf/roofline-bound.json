@@ -1,0 +1,6 @@
+{
+  "scope": "optimistic direct-convolution logical-traffic bound; assumes Cube peak for all cases; not a measured achievable limit",
+  "lower_bound_sum_us": 210.17842143533545,
+  "aggregate_mfu_upper_bound": 0.9273520366375549,
+  "aggregate_effective_mbu_upper_bound": 0.32292634026838896
+}

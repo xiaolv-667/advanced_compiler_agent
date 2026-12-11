@@ -1,0 +1,26 @@
+{
+  "method": "Python AST excluding top-level import statements; header byte equality",
+  "python_files": {
+    "__init__.py": true,
+    "downsample.py": true,
+    "packing.py": true,
+    "pipeline.py": true,
+    "native.py": true,
+    "pointwise.py": true,
+    "streamed.py": true,
+    "fused.py": true,
+    "forward.py": true,
+    "unfold.py": true,
+    "feature.py": true,
+    "chunked.py": true,
+    "perf_opt/packing.py": true,
+    "perf_opt/depthwise.py": true,
+    "perf_opt/native.py": true,
+    "perf_opt/pointwise.py": true,
+    "perf_opt/streamed.py": true,
+    "perf_opt/fused.py": true,
+    "perf_opt/blocked_native.py": true,
+    "perf_opt/forward.py": true
+  },
+  "header_identical": true
+}

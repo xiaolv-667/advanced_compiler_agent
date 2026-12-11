@@ -1,0 +1,63 @@
+{
+  "code_commit": "f947d5c7e0e6b602112ee18a04935b620d1ac27f",
+  "checks": [
+    {
+      "command": [
+        "python",
+        "04-一键验收/check_manifest.py",
+        "Conv2dFwdOp"
+      ],
+      "exit_code": 0,
+      "output": "[PASS] Conv2dFwdOp MANIFEST 与文件齐全，可提 PR。\n"
+    },
+    {
+      "command": [
+        "python",
+        "04-一键验收/generate_report.py"
+      ],
+      "exit_code": 0,
+      "output": "[SKIP] LANDING_POINTS.md 无 MANIFEST.yaml\n[SKIP] README.md 无 MANIFEST.yaml\n完成：共聚合 12 个算子 → 01-验收总览/ 已更新。\n"
+    },
+    {
+      "command": [
+        "git",
+        "diff",
+        "--check"
+      ],
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "command": [
+        "ruff",
+        "check",
+        "TileOPs-ascend950/src/tileops/kernels/ascend/convolution",
+        "TileOPs-ascend950/src/tileops/kernels/ascend/__init__.py",
+        "TileOPs-ascend950/tests/ops/test_conv2d_ascend.py"
+      ],
+      "exit_code": 0,
+      "output": "All checks passed!\n"
+    },
+    {
+      "command": [
+        "ruff",
+        "format",
+        "--check",
+        "TileOPs-ascend950/src/tileops/kernels/ascend/convolution",
+        "TileOPs-ascend950/tests/ops/test_conv2d_ascend.py"
+      ],
+      "exit_code": 0,
+      "output": "24 files already formatted\n"
+    },
+    {
+      "command": [
+        "git",
+        "diff",
+        "--cached",
+        "--check"
+      ],
+      "exit_code": 0,
+      "output": ""
+    }
+  ]
+}

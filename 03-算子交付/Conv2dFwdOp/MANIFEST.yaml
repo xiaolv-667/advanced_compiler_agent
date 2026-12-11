@@ -1,0 +1,33 @@
+op: Conv2dFwdOp
+owner: liqianrui
+category: cv
+source_commit: 34d165d82822d370f329b82c41bd3d33e7bf10cb
+kernel_commit: f947d5c7e0e6b602112ee18a04935b620d1ac27f
+correctness:
+  pass: true
+  cases: 76
+  detail: 76/76 baseline+optimized NPU tests vs CPU FP32 golden; GPU comparison waived
+    by requester
+precision:
+  pass: true
+  metric: rel_err
+  threshold: 0.001
+  worst: 1.1324513423666619e-09
+  definition: sum((actual-reference)^2)/sum(actual^2+reference^2), plus original atol/rtol
+    checks
+  reference: CPU FP32 golden cast to output dtype; GPU comparison waived
+  runs: 3
+perf:
+  mfu: 0.04825890986544791
+  mbu: 0.016804916075557185
+  target: 0.8
+  met: false
+  reference_only: true
+  timer: NPU Event stream elapsed time
+  shared_device: true
+  formal_device_time_available: false
+  mbu_basis: logical minimum bytes; not measured physical HBM traffic
+verdict: failed
+reason: 'Device profiling ret=35: formal device time unavailable; Event MFU is reference-only
+  and below 80%; H200 reference covers 27/31 cases with a different timing scope'
+report: 验收报告.md

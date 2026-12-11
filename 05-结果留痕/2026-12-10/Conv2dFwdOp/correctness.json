@@ -1,0 +1,390 @@
+{
+  "pass": true,
+  "cases": 76,
+  "passed": 76,
+  "reference": "independent CPU FP32 convolution, cast to output dtype",
+  "gpu_npu_comparison": "waived by requester",
+  "results": [
+    {
+      "name": "test_conv2d_manifest[resnet-3x3-float16-baseline]",
+      "pass": true,
+      "seconds": 1.422
+    },
+    {
+      "name": "test_conv2d_manifest[resnet-3x3-float16-optimized]",
+      "pass": true,
+      "seconds": 0.112
+    },
+    {
+      "name": "test_conv2d_manifest[resnet-3x3-bfloat16-baseline]",
+      "pass": true,
+      "seconds": 0.295
+    },
+    {
+      "name": "test_conv2d_manifest[resnet-3x3-bfloat16-optimized]",
+      "pass": true,
+      "seconds": 0.058
+    },
+    {
+      "name": "test_conv2d_manifest[stem-float16-baseline]",
+      "pass": true,
+      "seconds": 0.081
+    },
+    {
+      "name": "test_conv2d_manifest[stem-float16-optimized]",
+      "pass": true,
+      "seconds": 0.074
+    },
+    {
+      "name": "test_conv2d_manifest[stage-down-3x3-float16-baseline]",
+      "pass": true,
+      "seconds": 0.051
+    },
+    {
+      "name": "test_conv2d_manifest[stage-down-3x3-float16-optimized]",
+      "pass": true,
+      "seconds": 0.008
+    },
+    {
+      "name": "test_conv2d_manifest[highres-float16-baseline]",
+      "pass": true,
+      "seconds": 0.343
+    },
+    {
+      "name": "test_conv2d_manifest[highres-float16-optimized]",
+      "pass": true,
+      "seconds": 0.393
+    },
+    {
+      "name": "test_conv2d_manifest[midres-float16-baseline]",
+      "pass": true,
+      "seconds": 0.061
+    },
+    {
+      "name": "test_conv2d_manifest[midres-float16-optimized]",
+      "pass": true,
+      "seconds": 0.023
+    },
+    {
+      "name": "test_conv2d_manifest[stage-down-5x5-float16-baseline]",
+      "pass": true,
+      "seconds": 0.088
+    },
+    {
+      "name": "test_conv2d_manifest[stage-down-5x5-float16-optimized]",
+      "pass": true,
+      "seconds": 0.087
+    },
+    {
+      "name": "test_conv2d_manifest[stride2-bfloat16-baseline]",
+      "pass": true,
+      "seconds": 0.038
+    },
+    {
+      "name": "test_conv2d_manifest[stride2-bfloat16-optimized]",
+      "pass": true,
+      "seconds": 0.003
+    },
+    {
+      "name": "test_conv2d_manifest[resnet-1x1-float16-baseline]",
+      "pass": true,
+      "seconds": 0.058
+    },
+    {
+      "name": "test_conv2d_manifest[resnet-1x1-float16-optimized]",
+      "pass": true,
+      "seconds": 0.066
+    },
+    {
+      "name": "test_conv2d_manifest[resnet-1x1-bfloat16-baseline]",
+      "pass": true,
+      "seconds": 0.062
+    },
+    {
+      "name": "test_conv2d_manifest[resnet-1x1-bfloat16-optimized]",
+      "pass": true,
+      "seconds": 0.066
+    },
+    {
+      "name": "test_conv2d_manifest[bottleneck-expand-float16-baseline]",
+      "pass": true,
+      "seconds": 0.041
+    },
+    {
+      "name": "test_conv2d_manifest[bottleneck-expand-float16-optimized]",
+      "pass": true,
+      "seconds": 0.083
+    },
+    {
+      "name": "test_conv2d_manifest[bottleneck-reduce-float16-baseline]",
+      "pass": true,
+      "seconds": 0.031
+    },
+    {
+      "name": "test_conv2d_manifest[bottleneck-reduce-float16-optimized]",
+      "pass": true,
+      "seconds": 0.037
+    },
+    {
+      "name": "test_conv2d_manifest[late-stage-1x1-float16-baseline]",
+      "pass": true,
+      "seconds": 0.022
+    },
+    {
+      "name": "test_conv2d_manifest[late-stage-1x1-float16-optimized]",
+      "pass": true,
+      "seconds": 0.028
+    },
+    {
+      "name": "test_conv2d_manifest[classifier-1x1-float16-baseline]",
+      "pass": true,
+      "seconds": 0.029
+    },
+    {
+      "name": "test_conv2d_manifest[classifier-1x1-float16-optimized]",
+      "pass": true,
+      "seconds": 0.034
+    },
+    {
+      "name": "test_conv2d_manifest[deeplabv3-aspp-float16-baseline]",
+      "pass": true,
+      "seconds": 0.157
+    },
+    {
+      "name": "test_conv2d_manifest[deeplabv3-aspp-float16-optimized]",
+      "pass": true,
+      "seconds": 0.298
+    },
+    {
+      "name": "test_conv2d_manifest[mbv2-depthwise-float16-baseline]",
+      "pass": true,
+      "seconds": 0.021
+    },
+    {
+      "name": "test_conv2d_manifest[mbv2-depthwise-float16-optimized]",
+      "pass": true,
+      "seconds": 0.027
+    },
+    {
+      "name": "test_conv2d_manifest[resnext-grouped-3x3-float16-baseline]",
+      "pass": true,
+      "seconds": 0.075
+    },
+    {
+      "name": "test_conv2d_manifest[resnext-grouped-3x3-float16-optimized]",
+      "pass": true,
+      "seconds": 0.073
+    },
+    {
+      "name": "test_conv2d_manifest[resnet-3x3-bias-float16-baseline]",
+      "pass": true,
+      "seconds": 0.098
+    },
+    {
+      "name": "test_conv2d_manifest[resnet-3x3-bias-float16-optimized]",
+      "pass": true,
+      "seconds": 0.059
+    },
+    {
+      "name": "test_conv2d_manifest[resnet-3x3-bias-bfloat16-baseline]",
+      "pass": true,
+      "seconds": 0.058
+    },
+    {
+      "name": "test_conv2d_manifest[resnet-3x3-bias-bfloat16-optimized]",
+      "pass": true,
+      "seconds": 0.059
+    },
+    {
+      "name": "test_conv2d_manifest[stem-bias-float16-baseline]",
+      "pass": true,
+      "seconds": 0.08
+    },
+    {
+      "name": "test_conv2d_manifest[stem-bias-float16-optimized]",
+      "pass": true,
+      "seconds": 0.075
+    },
+    {
+      "name": "test_conv2d_manifest[stage-down-3x3-bias-float16-baseline]",
+      "pass": true,
+      "seconds": 0.05
+    },
+    {
+      "name": "test_conv2d_manifest[stage-down-3x3-bias-float16-optimized]",
+      "pass": true,
+      "seconds": 0.009
+    },
+    {
+      "name": "test_conv2d_manifest[highres-bias-float16-baseline]",
+      "pass": true,
+      "seconds": 0.34
+    },
+    {
+      "name": "test_conv2d_manifest[highres-bias-float16-optimized]",
+      "pass": true,
+      "seconds": 0.367
+    },
+    {
+      "name": "test_conv2d_manifest[midres-bias-float16-baseline]",
+      "pass": true,
+      "seconds": 0.047
+    },
+    {
+      "name": "test_conv2d_manifest[midres-bias-float16-optimized]",
+      "pass": true,
+      "seconds": 0.012
+    },
+    {
+      "name": "test_conv2d_manifest[stage-down-5x5-bias-float16-baseline]",
+      "pass": true,
+      "seconds": 0.099
+    },
+    {
+      "name": "test_conv2d_manifest[stage-down-5x5-bias-float16-optimized]",
+      "pass": true,
+      "seconds": 0.287
+    },
+    {
+      "name": "test_conv2d_manifest[stride2-bias-bfloat16-baseline]",
+      "pass": true,
+      "seconds": 0.039
+    },
+    {
+      "name": "test_conv2d_manifest[stride2-bias-bfloat16-optimized]",
+      "pass": true,
+      "seconds": 0.003
+    },
+    {
+      "name": "test_conv2d_manifest[resnet-1x1-bias-float16-baseline]",
+      "pass": true,
+      "seconds": 0.066
+    },
+    {
+      "name": "test_conv2d_manifest[resnet-1x1-bias-float16-optimized]",
+      "pass": true,
+      "seconds": 0.073
+    },
+    {
+      "name": "test_conv2d_manifest[resnet-1x1-bias-bfloat16-baseline]",
+      "pass": true,
+      "seconds": 0.075
+    },
+    {
+      "name": "test_conv2d_manifest[resnet-1x1-bias-bfloat16-optimized]",
+      "pass": true,
+      "seconds": 0.075
+    },
+    {
+      "name": "test_conv2d_manifest[bottleneck-expand-bias-float16-baseline]",
+      "pass": true,
+      "seconds": 0.085
+    },
+    {
+      "name": "test_conv2d_manifest[bottleneck-expand-bias-float16-optimized]",
+      "pass": true,
+      "seconds": 0.044
+    },
+    {
+      "name": "test_conv2d_manifest[bottleneck-reduce-bias-float16-baseline]",
+      "pass": true,
+      "seconds": 0.034
+    },
+    {
+      "name": "test_conv2d_manifest[bottleneck-reduce-bias-float16-optimized]",
+      "pass": true,
+      "seconds": 0.038
+    },
+    {
+      "name": "test_conv2d_manifest[late-stage-1x1-bias-float16-baseline]",
+      "pass": true,
+      "seconds": 0.022
+    },
+    {
+      "name": "test_conv2d_manifest[late-stage-1x1-bias-float16-optimized]",
+      "pass": true,
+      "seconds": 0.028
+    },
+    {
+      "name": "test_conv2d_manifest[classifier-1x1-bias-float16-baseline]",
+      "pass": true,
+      "seconds": 0.03
+    },
+    {
+      "name": "test_conv2d_manifest[classifier-1x1-bias-float16-optimized]",
+      "pass": true,
+      "seconds": 0.036
+    },
+    {
+      "name": "test_conv2d_boundaries_and_live_weights[same-even-baseline]",
+      "pass": true,
+      "seconds": 0.087
+    },
+    {
+      "name": "test_conv2d_boundaries_and_live_weights[same-even-optimized]",
+      "pass": true,
+      "seconds": 0.069
+    },
+    {
+      "name": "test_conv2d_boundaries_and_live_weights[dilated-group-baseline]",
+      "pass": true,
+      "seconds": 0.074
+    },
+    {
+      "name": "test_conv2d_boundaries_and_live_weights[dilated-group-optimized]",
+      "pass": true,
+      "seconds": 0.072
+    },
+    {
+      "name": "test_conv2d_boundaries_and_live_weights[pointwise-tails-baseline]",
+      "pass": true,
+      "seconds": 0.076
+    },
+    {
+      "name": "test_conv2d_boundaries_and_live_weights[pointwise-tails-optimized]",
+      "pass": true,
+      "seconds": 0.07
+    },
+    {
+      "name": "test_conv2d_boundaries_and_live_weights[depthwise-tails-baseline]",
+      "pass": true,
+      "seconds": 0.015
+    },
+    {
+      "name": "test_conv2d_boundaries_and_live_weights[depthwise-tails-optimized]",
+      "pass": true,
+      "seconds": 0.025
+    },
+    {
+      "name": "test_conv2d_boundaries_and_live_weights[float32-valid-baseline]",
+      "pass": true,
+      "seconds": 0.015
+    },
+    {
+      "name": "test_conv2d_boundaries_and_live_weights[float32-valid-optimized]",
+      "pass": true,
+      "seconds": 0.013
+    },
+    {
+      "name": "test_conv2d_boundaries_and_live_weights[feature-tails-baseline]",
+      "pass": true,
+      "seconds": 0.043
+    },
+    {
+      "name": "test_conv2d_boundaries_and_live_weights[feature-tails-optimized]",
+      "pass": true,
+      "seconds": 0.013
+    },
+    {
+      "name": "test_conv2d_boundaries_and_live_weights[fused-tails-baseline]",
+      "pass": true,
+      "seconds": 0.046
+    },
+    {
+      "name": "test_conv2d_boundaries_and_live_weights[fused-tails-optimized]",
+      "pass": true,
+      "seconds": 0.093
+    }
+  ],
+  "entry": "TileOPs-ascend950/tests/ops/test_conv2d_ascend.py --tileops-device npu"
+}

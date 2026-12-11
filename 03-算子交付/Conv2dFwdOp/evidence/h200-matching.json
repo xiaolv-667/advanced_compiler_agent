@@ -1,0 +1,1044 @@
+{
+  "source_url": "https://github.com/tile-ai/TileOPs-nightly/tree/29dd6aee1a1c925b2345e80f738db2555f8ea984",
+  "snapshot_commit": "29dd6aee1a1c925b2345e80f738db2555f8ea984",
+  "source_commit": "34d165d82822d370f329b82c41bd3d33e7bf10cb",
+  "workload_definitions_identical": true,
+  "same_input_values": "not reproduced; requester authorized published H200 results",
+  "matched": 27,
+  "total": 31,
+  "rows": [
+    {
+      "case_id": "resnet-3x3-float16",
+      "workload": {
+        "N": 2,
+        "C_in": 64,
+        "H": 56,
+        "W": 56,
+        "C_out": 64,
+        "kH": 3,
+        "kW": 3,
+        "stride": [
+          1,
+          1
+        ],
+        "padding": [
+          1,
+          1
+        ],
+        "dtype_cases": [
+          {
+            "T": "float16"
+          },
+          {
+            "T": "bfloat16"
+          }
+        ],
+        "label": "resnet-3x3"
+      },
+      "dtype": "float16",
+      "official_h200_available": false,
+      "h200_device_busy_ms": null,
+      "h200_latency_ms": null,
+      "n_samples": null
+    },
+    {
+      "case_id": "resnet-3x3-bfloat16",
+      "workload": {
+        "N": 2,
+        "C_in": 64,
+        "H": 56,
+        "W": 56,
+        "C_out": 64,
+        "kH": 3,
+        "kW": 3,
+        "stride": [
+          1,
+          1
+        ],
+        "padding": [
+          1,
+          1
+        ],
+        "dtype_cases": [
+          {
+            "T": "float16"
+          },
+          {
+            "T": "bfloat16"
+          }
+        ],
+        "label": "resnet-3x3"
+      },
+      "dtype": "bfloat16",
+      "official_h200_available": true,
+      "h200_device_busy_ms": 0.006977,
+      "h200_latency_ms": 0.008976,
+      "n_samples": 200
+    },
+    {
+      "case_id": "stem-float16",
+      "workload": {
+        "N": 1,
+        "C_in": 3,
+        "H": 112,
+        "W": 112,
+        "C_out": 64,
+        "kH": 3,
+        "kW": 3,
+        "stride": [
+          2,
+          2
+        ],
+        "padding": [
+          1,
+          1
+        ],
+        "dtype_cases": [
+          {
+            "T": "float16"
+          }
+        ],
+        "label": "stem"
+      },
+      "dtype": "float16",
+      "official_h200_available": true,
+      "h200_device_busy_ms": 0.003072,
+      "h200_latency_ms": 0.003072,
+      "n_samples": 200
+    },
+    {
+      "case_id": "stage-down-3x3-float16",
+      "workload": {
+        "N": 1,
+        "C_in": 128,
+        "H": 56,
+        "W": 56,
+        "C_out": 256,
+        "kH": 3,
+        "kW": 3,
+        "stride": [
+          2,
+          2
+        ],
+        "padding": [
+          1,
+          1
+        ],
+        "dtype_cases": [
+          {
+            "T": "float16"
+          }
+        ],
+        "label": "stage-down-3x3"
+      },
+      "dtype": "float16",
+      "official_h200_available": true,
+      "h200_device_busy_ms": 0.009073,
+      "h200_latency_ms": 0.0104,
+      "n_samples": 200
+    },
+    {
+      "case_id": "highres-float16",
+      "workload": {
+        "N": 1,
+        "C_in": 256,
+        "H": 112,
+        "W": 112,
+        "C_out": 512,
+        "kH": 3,
+        "kW": 3,
+        "stride": [
+          1,
+          1
+        ],
+        "padding": [
+          1,
+          1
+        ],
+        "dtype_cases": [
+          {
+            "T": "float16"
+          }
+        ],
+        "label": "highres"
+      },
+      "dtype": "float16",
+      "official_h200_available": true,
+      "h200_device_busy_ms": 0.063842,
+      "h200_latency_ms": 0.0655695,
+      "n_samples": 200
+    },
+    {
+      "case_id": "midres-float16",
+      "workload": {
+        "N": 1,
+        "C_in": 64,
+        "H": 56,
+        "W": 56,
+        "C_out": 128,
+        "kH": 5,
+        "kW": 5,
+        "stride": [
+          1,
+          1
+        ],
+        "padding": [
+          2,
+          2
+        ],
+        "dtype_cases": [
+          {
+            "T": "float16"
+          }
+        ],
+        "label": "midres"
+      },
+      "dtype": "float16",
+      "official_h200_available": true,
+      "h200_device_busy_ms": 0.010432,
+      "h200_latency_ms": 0.011776,
+      "n_samples": 200
+    },
+    {
+      "case_id": "stage-down-5x5-float16",
+      "workload": {
+        "N": 1,
+        "C_in": 128,
+        "H": 56,
+        "W": 56,
+        "C_out": 256,
+        "kH": 5,
+        "kW": 5,
+        "stride": [
+          2,
+          2
+        ],
+        "padding": [
+          2,
+          2
+        ],
+        "dtype_cases": [
+          {
+            "T": "float16"
+          }
+        ],
+        "label": "stage-down-5x5"
+      },
+      "dtype": "float16",
+      "official_h200_available": true,
+      "h200_device_busy_ms": 0.012063,
+      "h200_latency_ms": 0.0155685,
+      "n_samples": 200
+    },
+    {
+      "case_id": "stride2-bfloat16",
+      "workload": {
+        "N": 1,
+        "C_in": 128,
+        "H": 28,
+        "W": 28,
+        "C_out": 128,
+        "kH": 3,
+        "kW": 3,
+        "stride": [
+          2,
+          2
+        ],
+        "padding": [
+          1,
+          1
+        ],
+        "dtype_cases": [
+          {
+            "T": "bfloat16"
+          }
+        ],
+        "label": "stride2"
+      },
+      "dtype": "bfloat16",
+      "official_h200_available": true,
+      "h200_device_busy_ms": 0.006272,
+      "h200_latency_ms": 0.009728,
+      "n_samples": 200
+    },
+    {
+      "case_id": "resnet-1x1-float16",
+      "workload": {
+        "N": 2,
+        "C_in": 64,
+        "H": 56,
+        "W": 56,
+        "C_out": 256,
+        "kH": 1,
+        "kW": 1,
+        "stride": [
+          1,
+          1
+        ],
+        "padding": [
+          0,
+          0
+        ],
+        "dtype_cases": [
+          {
+            "T": "float16"
+          },
+          {
+            "T": "bfloat16"
+          }
+        ],
+        "label": "resnet-1x1"
+      },
+      "dtype": "float16",
+      "official_h200_available": false,
+      "h200_device_busy_ms": null,
+      "h200_latency_ms": null,
+      "n_samples": null
+    },
+    {
+      "case_id": "resnet-1x1-bfloat16",
+      "workload": {
+        "N": 2,
+        "C_in": 64,
+        "H": 56,
+        "W": 56,
+        "C_out": 256,
+        "kH": 1,
+        "kW": 1,
+        "stride": [
+          1,
+          1
+        ],
+        "padding": [
+          0,
+          0
+        ],
+        "dtype_cases": [
+          {
+            "T": "float16"
+          },
+          {
+            "T": "bfloat16"
+          }
+        ],
+        "label": "resnet-1x1"
+      },
+      "dtype": "bfloat16",
+      "official_h200_available": true,
+      "h200_device_busy_ms": 0.003808,
+      "h200_latency_ms": 0.003808,
+      "n_samples": 200
+    },
+    {
+      "case_id": "bottleneck-expand-float16",
+      "workload": {
+        "N": 2,
+        "C_in": 128,
+        "H": 28,
+        "W": 28,
+        "C_out": 512,
+        "kH": 1,
+        "kW": 1,
+        "stride": [
+          1,
+          1
+        ],
+        "padding": [
+          0,
+          0
+        ],
+        "dtype_cases": [
+          {
+            "T": "float16"
+          }
+        ],
+        "label": "bottleneck-expand"
+      },
+      "dtype": "float16",
+      "official_h200_available": true,
+      "h200_device_busy_ms": 0.003296,
+      "h200_latency_ms": 0.003296,
+      "n_samples": 200
+    },
+    {
+      "case_id": "bottleneck-reduce-float16",
+      "workload": {
+        "N": 2,
+        "C_in": 512,
+        "H": 28,
+        "W": 28,
+        "C_out": 128,
+        "kH": 1,
+        "kW": 1,
+        "stride": [
+          1,
+          1
+        ],
+        "padding": [
+          0,
+          0
+        ],
+        "dtype_cases": [
+          {
+            "T": "float16"
+          }
+        ],
+        "label": "bottleneck-reduce"
+      },
+      "dtype": "float16",
+      "official_h200_available": true,
+      "h200_device_busy_ms": 0.003456,
+      "h200_latency_ms": 0.003456,
+      "n_samples": 200
+    },
+    {
+      "case_id": "late-stage-1x1-float16",
+      "workload": {
+        "N": 1,
+        "C_in": 256,
+        "H": 14,
+        "W": 14,
+        "C_out": 1024,
+        "kH": 1,
+        "kW": 1,
+        "stride": [
+          1,
+          1
+        ],
+        "padding": [
+          0,
+          0
+        ],
+        "dtype_cases": [
+          {
+            "T": "float16"
+          }
+        ],
+        "label": "late-stage-1x1"
+      },
+      "dtype": "float16",
+      "official_h200_available": true,
+      "h200_device_busy_ms": 0.003936,
+      "h200_latency_ms": 0.003936,
+      "n_samples": 200
+    },
+    {
+      "case_id": "classifier-1x1-float16",
+      "workload": {
+        "N": 1,
+        "C_in": 512,
+        "H": 7,
+        "W": 7,
+        "C_out": 2048,
+        "kH": 1,
+        "kW": 1,
+        "stride": [
+          1,
+          1
+        ],
+        "padding": [
+          0,
+          0
+        ],
+        "dtype_cases": [
+          {
+            "T": "float16"
+          }
+        ],
+        "label": "classifier-1x1"
+      },
+      "dtype": "float16",
+      "official_h200_available": true,
+      "h200_device_busy_ms": 0.0064315,
+      "h200_latency_ms": 0.0064315,
+      "n_samples": 200
+    },
+    {
+      "case_id": "deeplabv3-aspp-float16",
+      "workload": {
+        "N": 1,
+        "C_in": 2048,
+        "H": 32,
+        "W": 32,
+        "C_out": 256,
+        "kH": 3,
+        "kW": 3,
+        "stride": [
+          1,
+          1
+        ],
+        "padding": [
+          12,
+          12
+        ],
+        "dilation": [
+          12,
+          12
+        ],
+        "dtype_cases": [
+          {
+            "T": "float16"
+          }
+        ],
+        "label": "deeplabv3-aspp"
+      },
+      "dtype": "float16",
+      "official_h200_available": true,
+      "h200_device_busy_ms": 0.038178,
+      "h200_latency_ms": 0.041809,
+      "n_samples": 200
+    },
+    {
+      "case_id": "mbv2-depthwise-float16",
+      "workload": {
+        "N": 1,
+        "C_in": 32,
+        "H": 56,
+        "W": 56,
+        "C_out": 32,
+        "kH": 3,
+        "kW": 3,
+        "stride": [
+          1,
+          1
+        ],
+        "padding": [
+          1,
+          1
+        ],
+        "groups": 32,
+        "dtype_cases": [
+          {
+            "T": "float16"
+          }
+        ],
+        "label": "mbv2-depthwise"
+      },
+      "dtype": "float16",
+      "official_h200_available": true,
+      "h200_device_busy_ms": 0.002016,
+      "h200_latency_ms": 0.002016,
+      "n_samples": 200
+    },
+    {
+      "case_id": "resnext-grouped-3x3-float16",
+      "workload": {
+        "N": 1,
+        "C_in": 128,
+        "H": 28,
+        "W": 28,
+        "C_out": 256,
+        "kH": 3,
+        "kW": 3,
+        "stride": [
+          1,
+          1
+        ],
+        "padding": [
+          1,
+          1
+        ],
+        "groups": 32,
+        "dtype_cases": [
+          {
+            "T": "float16"
+          }
+        ],
+        "label": "resnext-grouped-3x3"
+      },
+      "dtype": "float16",
+      "official_h200_available": true,
+      "h200_device_busy_ms": 0.003776,
+      "h200_latency_ms": 0.003776,
+      "n_samples": 200
+    },
+    {
+      "case_id": "resnet-3x3-bias-float16",
+      "workload": {
+        "N": 2,
+        "C_in": 64,
+        "H": 56,
+        "W": 56,
+        "C_out": 64,
+        "kH": 3,
+        "kW": 3,
+        "stride": [
+          1,
+          1
+        ],
+        "padding": [
+          1,
+          1
+        ],
+        "some": [
+          "bias"
+        ],
+        "dtype_cases": [
+          {
+            "T": "float16"
+          },
+          {
+            "T": "bfloat16"
+          }
+        ],
+        "label": "resnet-3x3-bias"
+      },
+      "dtype": "float16",
+      "official_h200_available": false,
+      "h200_device_busy_ms": null,
+      "h200_latency_ms": null,
+      "n_samples": null
+    },
+    {
+      "case_id": "resnet-3x3-bias-bfloat16",
+      "workload": {
+        "N": 2,
+        "C_in": 64,
+        "H": 56,
+        "W": 56,
+        "C_out": 64,
+        "kH": 3,
+        "kW": 3,
+        "stride": [
+          1,
+          1
+        ],
+        "padding": [
+          1,
+          1
+        ],
+        "some": [
+          "bias"
+        ],
+        "dtype_cases": [
+          {
+            "T": "float16"
+          },
+          {
+            "T": "bfloat16"
+          }
+        ],
+        "label": "resnet-3x3-bias"
+      },
+      "dtype": "bfloat16",
+      "official_h200_available": true,
+      "h200_device_busy_ms": 0.007328,
+      "h200_latency_ms": 0.009376,
+      "n_samples": 200
+    },
+    {
+      "case_id": "stem-bias-float16",
+      "workload": {
+        "N": 1,
+        "C_in": 3,
+        "H": 112,
+        "W": 112,
+        "C_out": 64,
+        "kH": 3,
+        "kW": 3,
+        "stride": [
+          2,
+          2
+        ],
+        "padding": [
+          1,
+          1
+        ],
+        "some": [
+          "bias"
+        ],
+        "dtype_cases": [
+          {
+            "T": "float16"
+          }
+        ],
+        "label": "stem-bias"
+      },
+      "dtype": "float16",
+      "official_h200_available": true,
+      "h200_device_busy_ms": 0.00352,
+      "h200_latency_ms": 0.00352,
+      "n_samples": 200
+    },
+    {
+      "case_id": "stage-down-3x3-bias-float16",
+      "workload": {
+        "N": 1,
+        "C_in": 128,
+        "H": 56,
+        "W": 56,
+        "C_out": 256,
+        "kH": 3,
+        "kW": 3,
+        "stride": [
+          2,
+          2
+        ],
+        "padding": [
+          1,
+          1
+        ],
+        "some": [
+          "bias"
+        ],
+        "dtype_cases": [
+          {
+            "T": "float16"
+          }
+        ],
+        "label": "stage-down-3x3-bias"
+      },
+      "dtype": "float16",
+      "official_h200_available": true,
+      "h200_device_busy_ms": 0.0094885,
+      "h200_latency_ms": 0.0127365,
+      "n_samples": 200
+    },
+    {
+      "case_id": "highres-bias-float16",
+      "workload": {
+        "N": 1,
+        "C_in": 256,
+        "H": 112,
+        "W": 112,
+        "C_out": 512,
+        "kH": 3,
+        "kW": 3,
+        "stride": [
+          1,
+          1
+        ],
+        "padding": [
+          1,
+          1
+        ],
+        "some": [
+          "bias"
+        ],
+        "dtype_cases": [
+          {
+            "T": "float16"
+          }
+        ],
+        "label": "highres-bias"
+      },
+      "dtype": "float16",
+      "official_h200_available": true,
+      "h200_device_busy_ms": 0.065602,
+      "h200_latency_ms": 0.06733,
+      "n_samples": 183
+    },
+    {
+      "case_id": "midres-bias-float16",
+      "workload": {
+        "N": 1,
+        "C_in": 64,
+        "H": 56,
+        "W": 56,
+        "C_out": 128,
+        "kH": 5,
+        "kW": 5,
+        "stride": [
+          1,
+          1
+        ],
+        "padding": [
+          2,
+          2
+        ],
+        "some": [
+          "bias"
+        ],
+        "dtype_cases": [
+          {
+            "T": "float16"
+          }
+        ],
+        "label": "midres-bias"
+      },
+      "dtype": "float16",
+      "official_h200_available": true,
+      "h200_device_busy_ms": 0.010912,
+      "h200_latency_ms": 0.012257,
+      "n_samples": 200
+    },
+    {
+      "case_id": "stage-down-5x5-bias-float16",
+      "workload": {
+        "N": 1,
+        "C_in": 128,
+        "H": 56,
+        "W": 56,
+        "C_out": 256,
+        "kH": 5,
+        "kW": 5,
+        "stride": [
+          2,
+          2
+        ],
+        "padding": [
+          2,
+          2
+        ],
+        "some": [
+          "bias"
+        ],
+        "dtype_cases": [
+          {
+            "T": "float16"
+          }
+        ],
+        "label": "stage-down-5x5-bias"
+      },
+      "dtype": "float16",
+      "official_h200_available": true,
+      "h200_device_busy_ms": 0.012128,
+      "h200_latency_ms": 0.015616,
+      "n_samples": 200
+    },
+    {
+      "case_id": "stride2-bias-bfloat16",
+      "workload": {
+        "N": 1,
+        "C_in": 128,
+        "H": 28,
+        "W": 28,
+        "C_out": 128,
+        "kH": 3,
+        "kW": 3,
+        "stride": [
+          2,
+          2
+        ],
+        "padding": [
+          1,
+          1
+        ],
+        "some": [
+          "bias"
+        ],
+        "dtype_cases": [
+          {
+            "T": "bfloat16"
+          }
+        ],
+        "label": "stride2-bias"
+      },
+      "dtype": "bfloat16",
+      "official_h200_available": true,
+      "h200_device_busy_ms": 0.006305,
+      "h200_latency_ms": 0.009792,
+      "n_samples": 162
+    },
+    {
+      "case_id": "resnet-1x1-bias-float16",
+      "workload": {
+        "N": 2,
+        "C_in": 64,
+        "H": 56,
+        "W": 56,
+        "C_out": 256,
+        "kH": 1,
+        "kW": 1,
+        "stride": [
+          1,
+          1
+        ],
+        "padding": [
+          0,
+          0
+        ],
+        "some": [
+          "bias"
+        ],
+        "dtype_cases": [
+          {
+            "T": "float16"
+          },
+          {
+            "T": "bfloat16"
+          }
+        ],
+        "label": "resnet-1x1-bias"
+      },
+      "dtype": "float16",
+      "official_h200_available": false,
+      "h200_device_busy_ms": null,
+      "h200_latency_ms": null,
+      "n_samples": null
+    },
+    {
+      "case_id": "resnet-1x1-bias-bfloat16",
+      "workload": {
+        "N": 2,
+        "C_in": 64,
+        "H": 56,
+        "W": 56,
+        "C_out": 256,
+        "kH": 1,
+        "kW": 1,
+        "stride": [
+          1,
+          1
+        ],
+        "padding": [
+          0,
+          0
+        ],
+        "some": [
+          "bias"
+        ],
+        "dtype_cases": [
+          {
+            "T": "float16"
+          },
+          {
+            "T": "bfloat16"
+          }
+        ],
+        "label": "resnet-1x1-bias"
+      },
+      "dtype": "bfloat16",
+      "official_h200_available": true,
+      "h200_device_busy_ms": 0.004033,
+      "h200_latency_ms": 0.004033,
+      "n_samples": 200
+    },
+    {
+      "case_id": "bottleneck-expand-bias-float16",
+      "workload": {
+        "N": 2,
+        "C_in": 128,
+        "H": 28,
+        "W": 28,
+        "C_out": 512,
+        "kH": 1,
+        "kW": 1,
+        "stride": [
+          1,
+          1
+        ],
+        "padding": [
+          0,
+          0
+        ],
+        "some": [
+          "bias"
+        ],
+        "dtype_cases": [
+          {
+            "T": "float16"
+          }
+        ],
+        "label": "bottleneck-expand-bias"
+      },
+      "dtype": "float16",
+      "official_h200_available": true,
+      "h200_device_busy_ms": 0.003552,
+      "h200_latency_ms": 0.003552,
+      "n_samples": 200
+    },
+    {
+      "case_id": "bottleneck-reduce-bias-float16",
+      "workload": {
+        "N": 2,
+        "C_in": 512,
+        "H": 28,
+        "W": 28,
+        "C_out": 128,
+        "kH": 1,
+        "kW": 1,
+        "stride": [
+          1,
+          1
+        ],
+        "padding": [
+          0,
+          0
+        ],
+        "some": [
+          "bias"
+        ],
+        "dtype_cases": [
+          {
+            "T": "float16"
+          }
+        ],
+        "label": "bottleneck-reduce-bias"
+      },
+      "dtype": "float16",
+      "official_h200_available": true,
+      "h200_device_busy_ms": 0.003584,
+      "h200_latency_ms": 0.003584,
+      "n_samples": 169
+    },
+    {
+      "case_id": "late-stage-1x1-bias-float16",
+      "workload": {
+        "N": 1,
+        "C_in": 256,
+        "H": 14,
+        "W": 14,
+        "C_out": 1024,
+        "kH": 1,
+        "kW": 1,
+        "stride": [
+          1,
+          1
+        ],
+        "padding": [
+          0,
+          0
+        ],
+        "some": [
+          "bias"
+        ],
+        "dtype_cases": [
+          {
+            "T": "float16"
+          }
+        ],
+        "label": "late-stage-1x1-bias"
+      },
+      "dtype": "float16",
+      "official_h200_available": true,
+      "h200_device_busy_ms": 0.004224,
+      "h200_latency_ms": 0.004224,
+      "n_samples": 200
+    },
+    {
+      "case_id": "classifier-1x1-bias-float16",
+      "workload": {
+        "N": 1,
+        "C_in": 512,
+        "H": 7,
+        "W": 7,
+        "C_out": 2048,
+        "kH": 1,
+        "kW": 1,
+        "stride": [
+          1,
+          1
+        ],
+        "padding": [
+          0,
+          0
+        ],
+        "some": [
+          "bias"
+        ],
+        "dtype_cases": [
+          {
+            "T": "float16"
+          }
+        ],
+        "label": "classifier-1x1-bias"
+      },
+      "dtype": "float16",
+      "official_h200_available": true,
+      "h200_device_busy_ms": 0.0070245,
+      "h200_latency_ms": 0.0070245,
+      "n_samples": 200
+    }
+  ]
+}

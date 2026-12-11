@@ -1,0 +1,27 @@
+{
+  "old_commit": "5bd52331b659aaf498bd080152d9e60f7de4da4b",
+  "base_commit": "7431a58ecb83f3101344b8627e7d99bb70cca160",
+  "source_sha256": {
+    "__init__.py": "111c2dc9034c9f3c4dd91826092385b337fef16ab9e96df8ab6279a17616171e",
+    "ascend_convolution.h": "c44a0a76db0f7e1f6a7af8ac618903f256033ca20fafec4bfba9c0ee63d1693f",
+    "chunked.py": "04f60d9849ab854307899fec520e77accce71811f65e5282345ff04d44e00ebe",
+    "downsample.py": "02c0ecc48457c5a9fa2645eb6b039c0a9445334258ceaf64ad01ae05cc8233d2",
+    "feature.py": "660aeb58ad09cd18fb3763926c77d98da184b36eda2202d838cb335304ed587d",
+    "forward.py": "1066955c50e9cf0aac5f89b100c1288d8b6096ca9e6c6b4b6b04c9655aa0894e",
+    "fused.py": "dd43b103ec9f81d20424b751d0c75f637408b6def8a7ac44b19c769da1345f45",
+    "native.py": "7b82fb03401b8f1a4ad1aa8d4d8163e60b2b2852e9206ece3ab5f55995100d1b",
+    "packing.py": "5e5262b0ac1594bead2d6ede372c94e1ef60805db43cba4289fff462f3f09960",
+    "perf_opt/blocked_native.py": "d61448c49311719c9bc4dad715da47b78cc668811dca144259fc28bc0e951728",
+    "perf_opt/depthwise.py": "48c72446dcc62decc26dc4bb981897620c5e10e18667fe1e760e4a338b723efa",
+    "perf_opt/forward.py": "950a497ac083c354a886ba5b747cf3b02c3d1d494689d4dfd9048d673eb19efc",
+    "perf_opt/fused.py": "ebf9d3726856bc8008fccc3ed4913441cb78e2ca9bc9165655c6f1ee42442915",
+    "perf_opt/native.py": "85de523391e13a7715746228a3e3c212e49f365cadc2307979424fb71b584587",
+    "perf_opt/packing.py": "871ab7f69b43c5f811f3ef8eabe6d3827d1473a231553acb1c97b0e1d159faa9",
+    "perf_opt/pointwise.py": "18893eaf61a5db76156022dbbbb530695ad7c750420fa4c7df82922c5ddd21b7",
+    "perf_opt/streamed.py": "2f0055a6feae464f4bebff41c6f408346683ba19930e7c7239672cdaf76778d0",
+    "pipeline.py": "582de95f8132a70dafeb7a08515cfce0af983a2fd306266ed4ef2b8ca334139d",
+    "pointwise.py": "9fd5147967030ebe73231001977d80c5ba18ae4966205a732da69d853aa8ef5a",
+    "streamed.py": "c755df916d36d05853a2676db0b988308350ca97e290dc80435c149892f220eb",
+    "unfold.py": "1ded13f1052a75899a03c90bb7cee10a1f91f7d62e4ed4661c5462caf8ed2f1e"
+  }
+}

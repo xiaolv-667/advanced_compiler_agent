@@ -1,0 +1,146 @@
+{
+  "reservation": {
+    "pid": 2488541,
+    "start_ticks": 19887216,
+    "uid": 0,
+    "boot_id": "f59cfbc7-4db7-4300-ab69-710cc544fe4b",
+    "owner": "liqianrui/conv2d-perf",
+    "device": 0,
+    "command": "python",
+    "phase": "running",
+    "allow_shared": true,
+    "requested_at": "2026-12-10T09:54:05.569362+00:00",
+    "acquired_at": "2026-12-10T09:54:28.574146+00:00",
+    "updated_at": "2026-12-10T09:54:33.316404+00:00",
+    "initial_sample": {
+      "time": "2026-12-10T09:54:32.921398+00:00",
+      "device": 0,
+      "errors": [],
+      "utilization": {
+        "aicore": {
+          "rc": 0,
+          "value": 0
+        },
+        "hbm_bw": {
+          "rc": 0,
+          "value": 0
+        },
+        "vector": {
+          "rc": 0,
+          "value": 0
+        },
+        "npu": {
+          "rc": 0,
+          "value": 0
+        },
+        "cube": {
+          "rc": 0,
+          "value": 0
+        }
+      },
+      "pid_query_rc": 0,
+      "pids": [
+        {
+          "pid": 1216658,
+          "start_ticks": null,
+          "uid": null
+        },
+        {
+          "pid": 2950970,
+          "start_ticks": null,
+          "uid": null
+        },
+        {
+          "pid": 1325478,
+          "start_ticks": null,
+          "uid": null
+        }
+      ],
+      "health": {
+        "rc": 0,
+        "value": 0
+      },
+      "memory": {
+        "rc": 0,
+        "total_mib": 131072.0,
+        "used_mib": 6331.125
+      },
+      "core_frequency": [
+        {
+          "rc": 0,
+          "mhz": 100
+        },
+        {
+          "rc": 0,
+          "mhz": 100
+        }
+      ],
+      "power": {
+        "rc": 0,
+        "watts": 234.5
+      },
+      "fd_candidates": [],
+      "unreadable_proc_pids": [],
+      "state": "busy",
+      "reasons": [
+        "driver reports NPU processes"
+      ]
+    },
+    "child": {
+      "pid": 2498403,
+      "start_ticks": 19889999,
+      "uid": 0
+    }
+  },
+  "shared_device_authorized": true,
+  "timer": "event",
+  "formal_locked_protocol": false,
+  "clock_policy": "platform-default",
+  "python": "3.12.15 (main, Nov  2 2026, 09:47:44) [GCC 13.3.0]",
+  "packages": {
+    "torch": "2.13.0+cpu",
+    "torch-npu": "2.13.0rc1",
+    "tilelang": "0.1.15"
+  },
+  "source_sha256": {
+    "src/tileops/kernels/ascend/convolution/__init__.py": "dbe46fd1f83b74aa17641dce67592917c5295e915762bee50a6038032b16f073",
+    "src/tileops/kernels/ascend/convolution/conv2d.py": "0bf1e0816eb6ced2cc052270d9dc6b4af6fcf90c00cdc9dc9eca47af7df1c3a9",
+    "src/tileops/kernels/ascend/convolution/conv2d_kernel/__init__.py": "111c2dc9034c9f3c4dd91826092385b337fef16ab9e96df8ab6279a17616171e",
+    "src/tileops/kernels/ascend/convolution/conv2d_kernel/ascend_convolution.h": "c44a0a76db0f7e1f6a7af8ac618903f256033ca20fafec4bfba9c0ee63d1693f",
+    "src/tileops/kernels/ascend/convolution/conv2d_kernel/chunked.py": "41521031272094d8124a537c4eaf0d1494dfe33d634b08b4be623dabc4201614",
+    "src/tileops/kernels/ascend/convolution/conv2d_kernel/downsample.py": "1d4dcc42b745a3b856b281e43d2e406b1cecbff19d6b78bcb12a490e6533ee54",
+    "src/tileops/kernels/ascend/convolution/conv2d_kernel/feature.py": "e0eaff1be39fa1e97e3c21a42af21f2324e00d81baeff30c6132f586cbe001fe",
+    "src/tileops/kernels/ascend/convolution/conv2d_kernel/forward.py": "d81e1175bbdd9c80f416da27c0d50ae8947d4dde05ef9d5d3563e0ad8fa5e835",
+    "src/tileops/kernels/ascend/convolution/conv2d_kernel/fused.py": "34465a6f7c14ad4b1cf2916c0b83b7d84b7be8b34762bad7c3b741c96b1b2702",
+    "src/tileops/kernels/ascend/convolution/conv2d_kernel/native.py": "92a8f81d0317f9eb89b043b60713e7c57c8709348732bb8364e58ed679db2295",
+    "src/tileops/kernels/ascend/convolution/conv2d_kernel/packing.py": "5e5262b0ac1594bead2d6ede372c94e1ef60805db43cba4289fff462f3f09960",
+    "src/tileops/kernels/ascend/convolution/conv2d_kernel/perf_opt/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "src/tileops/kernels/ascend/convolution/conv2d_kernel/perf_opt/blocked_native.py": "10e6ba1443758215501fb955e559a6ba707ff868f2d7898afc7efb9a4786e41b",
+    "src/tileops/kernels/ascend/convolution/conv2d_kernel/perf_opt/depthwise.py": "48c72446dcc62decc26dc4bb981897620c5e10e18667fe1e760e4a338b723efa",
+    "src/tileops/kernels/ascend/convolution/conv2d_kernel/perf_opt/forward.py": "f4bba8ea8266fc8309d65e7777763dcc9d16f5d008f4302c5c3aeb80778fbf77",
+    "src/tileops/kernels/ascend/convolution/conv2d_kernel/perf_opt/fused.py": "fa337295c640d610024046035bf3d258467ebf0e940870fb351d38e77f514d53",
+    "src/tileops/kernels/ascend/convolution/conv2d_kernel/perf_opt/native.py": "ad3eb48755cb83d479c9c0c8cf9ab40f25c737e8a63e8d76ba6c892c1d78ec71",
+    "src/tileops/kernels/ascend/convolution/conv2d_kernel/perf_opt/packing.py": "871ab7f69b43c5f811f3ef8eabe6d3827d1473a231553acb1c97b0e1d159faa9",
+    "src/tileops/kernels/ascend/convolution/conv2d_kernel/perf_opt/pointwise.py": "9acde754f43c17dea67cea21708c8cb2088720f3e6e8ee26118c4845ff323cfc",
+    "src/tileops/kernels/ascend/convolution/conv2d_kernel/perf_opt/streamed.py": "2c93a6a882f162cae0d7293d076c107ae6ffa534de4d2d2db988ae5184add222",
+    "src/tileops/kernels/ascend/convolution/conv2d_kernel/pipeline.py": "d5657aee537df18b544eda0e197ffbd2ead8c5813f5f99602fb18aa5e682e732",
+    "src/tileops/kernels/ascend/convolution/conv2d_kernel/pointwise.py": "d2e6ac51251ae4a7af7e6be3a346e5b8b1a818eea498b750d8cfca73ca79a811",
+    "src/tileops/kernels/ascend/convolution/conv2d_kernel/streamed.py": "3da2174c5d66f46155475c5689111d821d35c8db2fa48329f996e7148b12f2a0",
+    "src/tileops/kernels/ascend/convolution/conv2d_kernel/unfold.py": "1ded13f1052a75899a03c90bb7cee10a1f91f7d62e4ed4661c5462caf8ed2f1e"
+  },
+  "clocks_before": [
+    {
+      "rc": 0,
+      "rated_mhz": 1650,
+      "current_mhz": 1650
+    },
+    {
+      "rc": 0,
+      "rated_mhz": 1650,
+      "current_mhz": 1650
+    }
+  ],
+  "npu_smi_before": "+------------------------------------------------------------------------------------------------------------------+\n| npu-smi 26.2.rc1                                 Version: 26.2.rc1                                               |\n+--------+------------------+---------------+----------------------------------------------------------------------+\n| NPU ID | Name             | Health        | Power(W)              Temp(C)                  Hugepages-Usage(page) |\n|        |                  | Bus-Id        | NPU Util(%)           Memory-Usage(MB)         HBM-Usage(MB)         |\n+========+==================+===============+======================================================================+\n| 0      | Ascend950PR      | OK            | 292.1                 69                       0     / 0             |\n|        |                  | 0000:0D:00.0  | 0                     0     / 0                6597  / 131072        |\n+===========================+===============+======================================================================+\n| 1      | Ascend950PR      | OK            | 319.4                 81                       0     / 0             |\n|        |                  | 0000:0E:00.0  | 0                     0     / 0                7986  / 131072        |\n+===========================+===============+======================================================================+\n| 2      | Ascend950PR      | Alarm         | 220.1                 61                       0     / 0             |\n|        |                  | 0000:57:00.0  | 100                   0     / 0                5663  / 131072        |\n+===========================+===============+======================================================================+\n| 3      | Ascend950PR      | OK            | 288.0                 73                       0     / 0             |\n|        |                  | 0000:55:00.0  | 0                     0     / 0                18497 / 131072        |\n+===========================+===============+======================================================================+\n| 4      | Ascend950PR      | Alarm         | 224.3                 62                       0     / 0             |\n|        |                  | 0000:D4:00.0  | 0                     0     / 0                5237  / 131072        |\n+===========================+===============+======================================================================+\n| 5      | Ascend950PR      | Alarm         | 224.4                 59                       0     / 0             |\n|        |                  | 0000:8C:00.0  | 0                     0     / 0                5239  / 131072        |\n+===========================+===============+======================================================================+\n| 6      | Ascend950PR      | Alarm         | 226.0                 62                       0     / 0             |\n|        |                  | 0000:8B:00.0  | 0                     0     / 0                5245  / 131072        |\n+===========================+===============+======================================================================+\n+---------------------------+---------------+----------------------------------------------------------------------+\n| NPU ID                    | Process id    | Process name       | Process memory(MB)    | Process id in container |\n+===========================+===============+======================================================================+\n| 0                         | 1216658       | <INVALID>          | 388                   | 1216658                 |\n| 0                         | 2950970       | python             | 65                    | 2038721                 |\n| 0                         | 1325478       | python             | 308                   | 2497800                 |\n| 0                         | 1259653       | python             | 314                   | 1713002                 |\n+===========================+===============+======================================================================+\n| 1                         | 976997        | python             | 2614                  | 2366233                 |\n+===========================+===============+======================================================================+\n| 2                         | 1662572       | pytest             | 288                   | 61621                   |\n+===========================+===============+======================================================================+\n| 3                         | 3591058       | <INVALID>          | 828                   | 3591058                 |\n| 3                         | 899476        | python3            | 2020                  | 2335036                 |\n| 3                         | 1220429       | python             | 6356                  | 2481811                 |\n| 3                         | 3597507       | <INVALID>          | 828                   | 3597507                 |\n| 3                         | 1165765       | python             | 1006                  | 2015056                 |\n| 3                         | 504646        | <INVALID>          | 1136                  | 504646                  |\n| 3                         | 1240348       | python3            | 1106                  | 2488845                 |\n+===========================+===============+======================================================================+\n| No running processes found in NPU 4                                                                              |\n+===========================+===============+======================================================================+\n| No running processes found in NPU 5                                                                              |\n+===========================+===============+======================================================================+\n| No running processes found in NPU 6                                                                              |\n+===========================+===============+======================================================================+\n",
+  "compute_peak_flops": 378470400000000.0,
+  "hbm_peak_bytes_s": 1638400000000.0
+}

@@ -2,6 +2,7 @@
 
 from tileops.kernels.ascend import (
     attention,
+    convolution,
     elementwise,
     gemm,
     linear_attention,
@@ -20,6 +21,7 @@ from tileops.kernels.ascend import (
 
 __all__ = [
     "attention",
+    "convolution",
     "elementwise",
     "gemm",
     "linear_attention",

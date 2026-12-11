@@ -1,0 +1,11 @@
+{
+  "library_pytest_passed": 76,
+  "delivery_test_snapshot_matches": true,
+  "kernel_snapshot_matches": true,
+  "formal_workloads": 31,
+  "samples_per_implementation": 15,
+  "all_event_samples_positive": true,
+  "precision_three_runs_passed": true,
+  "formal_profiling_available": false,
+  "gpu_precision_waived": true
+}
