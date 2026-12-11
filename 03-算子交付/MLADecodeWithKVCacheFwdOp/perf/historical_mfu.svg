@@ -1,0 +1,138 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="1060" viewBox="0 0 1100 1060">
+<rect width="100%" height="100%" fill="white"/>
+<g font-family="sans-serif" fill="#17212c">
+<text x="20" y="30" font-size="21">Historical MLA MFU (2026-12-09 samples; recalculated FLOPs)</text>
+<text x="20" y="55" font-size="14">Blue: baseline   Green: C101   Dashed: new repository 90% target. Not a new locked-clock run.</text>
+<text x="12" y="106" font-size="13">ds-v2-4k-float16</text>
+<rect x="320" y="92" width="184.48" height="11" fill="#4678aa"/>
+<text x="509.48" y="102" font-size="11">24.6%</text>
+<rect x="320" y="106" width="372.26" height="11" fill="#2a9478"/>
+<text x="697.26" y="116" font-size="11">49.6%</text>
+<text x="12" y="141" font-size="13">ds-v2-4k-bfloat16</text>
+<rect x="320" y="127" width="182.94" height="11" fill="#4678aa"/>
+<text x="507.94" y="137" font-size="11">24.4%</text>
+<rect x="320" y="141" width="379.31" height="11" fill="#2a9478"/>
+<text x="704.31" y="151" font-size="11">50.6%</text>
+<text x="12" y="176" font-size="13">ds-v2-32k-float16</text>
+<rect x="320" y="162" width="213.59" height="11" fill="#4678aa"/>
+<text x="538.59" y="172" font-size="11">28.5%</text>
+<rect x="320" y="176" width="530.15" height="11" fill="#2a9478"/>
+<text x="855.15" y="186" font-size="11">70.7%</text>
+<text x="12" y="211" font-size="13">ds-v2-32k-bfloat16</text>
+<rect x="320" y="197" width="210.98" height="11" fill="#4678aa"/>
+<text x="535.98" y="207" font-size="11">28.1%</text>
+<rect x="320" y="211" width="543.12" height="11" fill="#2a9478"/>
+<text x="868.12" y="221" font-size="11">72.4%</text>
+<text x="12" y="246" font-size="13">ds-v3-4k-bfloat16</text>
+<rect x="320" y="232" width="137.62" height="11" fill="#4678aa"/>
+<text x="462.62" y="242" font-size="11">18.3%</text>
+<rect x="320" y="246" width="345.47" height="11" fill="#2a9478"/>
+<text x="670.47" y="256" font-size="11">46.1%</text>
+<text x="12" y="281" font-size="13">ds-v3-32k-bfloat16</text>
+<rect x="320" y="267" width="193.85" height="11" fill="#4678aa"/>
+<text x="518.85" y="277" font-size="11">25.8%</text>
+<rect x="320" y="281" width="416.33" height="11" fill="#2a9478"/>
+<text x="741.33" y="291" font-size="11">55.5%</text>
+<text x="12" y="316" font-size="13">ds-v3-single-request-float16</text>
+<rect x="320" y="302" width="33.34" height="11" fill="#4678aa"/>
+<text x="358.34" y="312" font-size="11">4.4%</text>
+<rect x="320" y="316" width="146.30" height="11" fill="#2a9478"/>
+<text x="471.30" y="326" font-size="11">19.5%</text>
+<text x="12" y="351" font-size="13">ds-v3-single-request-bfloat16</text>
+<rect x="320" y="337" width="33.24" height="11" fill="#4678aa"/>
+<text x="358.24" y="347" font-size="11">4.4%</text>
+<rect x="320" y="351" width="147.39" height="11" fill="#2a9478"/>
+<text x="472.39" y="361" font-size="11">19.7%</text>
+<text x="12" y="386" font-size="13">ds-v3-serving-batch-float16</text>
+<rect x="320" y="372" width="177.81" height="11" fill="#4678aa"/>
+<text x="502.81" y="382" font-size="11">23.7%</text>
+<rect x="320" y="386" width="489.07" height="11" fill="#2a9478"/>
+<text x="814.07" y="396" font-size="11">65.2%</text>
+<text x="12" y="421" font-size="13">ds-v3-serving-batch-bfloat16</text>
+<rect x="320" y="407" width="175.44" height="11" fill="#4678aa"/>
+<text x="500.44" y="417" font-size="11">23.4%</text>
+<rect x="320" y="421" width="512.87" height="11" fill="#2a9478"/>
+<text x="837.87" y="431" font-size="11">68.4%</text>
+<text x="12" y="456" font-size="13">mla-b128-4096-float16</text>
+<rect x="320" y="442" width="223.11" height="11" fill="#4678aa"/>
+<text x="548.11" y="452" font-size="11">29.7%</text>
+<rect x="320" y="456" width="547.12" height="11" fill="#2a9478"/>
+<text x="872.12" y="466" font-size="11">72.9%</text>
+<text x="12" y="491" font-size="13">mla-b128-4096-bfloat16</text>
+<rect x="320" y="477" width="222.86" height="11" fill="#4678aa"/>
+<text x="547.86" y="487" font-size="11">29.7%</text>
+<rect x="320" y="491" width="548.25" height="11" fill="#2a9478"/>
+<text x="873.25" y="501" font-size="11">73.1%</text>
+<text x="12" y="526" font-size="13">mla-b128-8192-float16</text>
+<rect x="320" y="512" width="227.59" height="11" fill="#4678aa"/>
+<text x="552.59" y="522" font-size="11">30.3%</text>
+<rect x="320" y="526" width="557.11" height="11" fill="#2a9478"/>
+<text x="882.11" y="536" font-size="11">74.3%</text>
+<text x="12" y="561" font-size="13">mla-b128-8192-bfloat16</text>
+<rect x="320" y="547" width="227.97" height="11" fill="#4678aa"/>
+<text x="552.97" y="557" font-size="11">30.4%</text>
+<rect x="320" y="561" width="570.34" height="11" fill="#2a9478"/>
+<text x="895.34" y="571" font-size="11">76.0%</text>
+<text x="12" y="596" font-size="13">mla-b128-16384-float16</text>
+<rect x="320" y="582" width="231.35" height="11" fill="#4678aa"/>
+<text x="556.35" y="592" font-size="11">30.8%</text>
+<rect x="320" y="596" width="504.50" height="11" fill="#2a9478"/>
+<text x="829.50" y="606" font-size="11">67.3%</text>
+<text x="12" y="631" font-size="13">mla-b128-16384-bfloat16</text>
+<rect x="320" y="617" width="231.30" height="11" fill="#4678aa"/>
+<text x="556.30" y="627" font-size="11">30.8%</text>
+<rect x="320" y="631" width="516.83" height="11" fill="#2a9478"/>
+<text x="841.83" y="641" font-size="11">68.9%</text>
+<text x="12" y="666" font-size="13">mla-b128-32768-float16</text>
+<rect x="320" y="652" width="215.99" height="11" fill="#4678aa"/>
+<text x="540.99" y="662" font-size="11">28.8%</text>
+<rect x="320" y="666" width="360.07" height="11" fill="#2a9478"/>
+<text x="685.07" y="676" font-size="11">48.0%</text>
+<text x="12" y="701" font-size="13">mla-b128-32768-bfloat16</text>
+<rect x="320" y="687" width="232.83" height="11" fill="#4678aa"/>
+<text x="557.83" y="697" font-size="11">31.0%</text>
+<rect x="320" y="701" width="495.07" height="11" fill="#2a9478"/>
+<text x="820.07" y="711" font-size="11">66.0%</text>
+<text x="12" y="736" font-size="13">mla-tp-b1-float16</text>
+<rect x="320" y="722" width="28.90" height="11" fill="#4678aa"/>
+<text x="353.90" y="732" font-size="11">3.9%</text>
+<rect x="320" y="736" width="83.41" height="11" fill="#2a9478"/>
+<text x="408.41" y="746" font-size="11">11.1%</text>
+<text x="12" y="771" font-size="13">mla-tp-b1-bfloat16</text>
+<rect x="320" y="757" width="28.69" height="11" fill="#4678aa"/>
+<text x="353.69" y="767" font-size="11">3.8%</text>
+<rect x="320" y="771" width="79.55" height="11" fill="#2a9478"/>
+<text x="404.55" y="781" font-size="11">10.6%</text>
+<text x="12" y="806" font-size="13">mla-tp-b2-float16</text>
+<rect x="320" y="792" width="33.03" height="11" fill="#4678aa"/>
+<text x="358.03" y="802" font-size="11">4.4%</text>
+<rect x="320" y="806" width="137.56" height="11" fill="#2a9478"/>
+<text x="462.56" y="816" font-size="11">18.3%</text>
+<text x="12" y="841" font-size="13">mla-tp-b2-bfloat16</text>
+<rect x="320" y="827" width="33.11" height="11" fill="#4678aa"/>
+<text x="358.11" y="837" font-size="11">4.4%</text>
+<rect x="320" y="841" width="136.36" height="11" fill="#2a9478"/>
+<text x="461.36" y="851" font-size="11">18.2%</text>
+<text x="12" y="876" font-size="13">mla-tp-b6-float16</text>
+<rect x="320" y="862" width="75.04" height="11" fill="#4678aa"/>
+<text x="400.04" y="872" font-size="11">10.0%</text>
+<rect x="320" y="876" width="233.32" height="11" fill="#2a9478"/>
+<text x="558.32" y="886" font-size="11">31.1%</text>
+<text x="12" y="911" font-size="13">mla-tp-b6-bfloat16</text>
+<rect x="320" y="897" width="75.15" height="11" fill="#4678aa"/>
+<text x="400.15" y="907" font-size="11">10.0%</text>
+<rect x="320" y="911" width="229.89" height="11" fill="#2a9478"/>
+<text x="554.89" y="921" font-size="11">30.7%</text>
+<text x="12" y="946" font-size="13">mla-tp-b64-float16</text>
+<rect x="320" y="932" width="180.51" height="11" fill="#4678aa"/>
+<text x="505.51" y="942" font-size="11">24.1%</text>
+<rect x="320" y="946" width="324.82" height="11" fill="#2a9478"/>
+<text x="649.82" y="956" font-size="11">43.3%</text>
+<text x="12" y="981" font-size="13">mla-tp-b64-bfloat16</text>
+<rect x="320" y="967" width="177.64" height="11" fill="#4678aa"/>
+<text x="502.64" y="977" font-size="11">23.7%</text>
+<rect x="320" y="981" width="315.15" height="11" fill="#2a9478"/>
+<text x="640.15" y="991" font-size="11">42.0%</text>
+<line x1="995.0" y1="75" x2="995.0" y2="1000" stroke="#af4a39" stroke-dasharray="5 4"/>
+<text x="20" y="1040" font-size="13">Peak normalization: 28 Cube x 1650 MHz x 4096 MAC/cycle x 2 = 378.4704 TFLOP/s</text>
+</g></svg>

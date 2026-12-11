@@ -1,0 +1,18 @@
+{
+  "old_commit": "63012cef63c6d98364c3463b0f80df01def453da",
+  "old_sha256": "a3c40a091fbabe314c50061d4abc4a2a9315713c45aff97bd102e0e7ef482328",
+  "new_sha256": "c4ec2360a9a9aed55d534baf1ac3761d88ce6a154ddbc5fa5f3700f9c71f4287",
+  "compute_function_ast_equal": {
+    "_partials": true,
+    "_dense_partials": true,
+    "_finish": true,
+    "_qpack": true,
+    "_dense_partials_direct": true,
+    "_dense_finish_heads": true,
+    "_dense_finish_tiled": true
+  },
+  "forward_ast_equal": true,
+  "baseline_byte_identical": true,
+  "baseline_sha256": "6e8c3dbe15adf540230541712e1d4f43dea59525187e6d65a51205ae72877b68",
+  "adapter_sha256": "ef6d8c6d2fa29dc0ae80bbd950b833c9c141403d9fa42840c04efe116f4a159c"
+}

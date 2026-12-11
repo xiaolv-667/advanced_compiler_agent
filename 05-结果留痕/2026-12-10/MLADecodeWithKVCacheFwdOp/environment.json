@@ -1,0 +1,120 @@
+{
+  "tilelang": "0.1.15",
+  "torch": "2.13.0+cpu",
+  "torch_npu": "2.13.0.rc1",
+  "cann_components": {
+    "CANN": "9.2.0",
+    "RUNTIME": "9.2.0",
+    "COMPILER": "9.2.0",
+    "DRIVER": "26.2.rc1",
+    "TOOLKIT": "9.2.0",
+    "OPP": ""
+  },
+  "python": "3.12.15 (main, Nov  2 2026, 09:47:44) [GCC 13.3.0]",
+  "device": "Ascend950PR_9579",
+  "reservation": {
+    "pid": 3184153,
+    "start_ticks": 20240028,
+    "uid": 0,
+    "boot_id": "f59cfbc7-4db7-4300-ab69-710cc544fe4b",
+    "owner": "liqianrui/mla-correctness",
+    "device": 3,
+    "command": "python",
+    "phase": "running",
+    "allow_shared": false,
+    "record_conflicts": true,
+    "requested_at": "2026-12-10T10:52:53.633882+00:00",
+    "acquired_at": "2026-12-10T10:52:53.633955+00:00",
+    "updated_at": "2026-12-10T10:53:11.021917+00:00",
+    "initial_sample": {
+      "time": "2026-12-10T10:53:08.927551+00:00",
+      "device": 3,
+      "errors": [],
+      "utilization": {
+        "aicore": {
+          "rc": 0,
+          "value": 0
+        },
+        "hbm_bw": {
+          "rc": 0,
+          "value": 0
+        },
+        "vector": {
+          "rc": 0,
+          "value": 0
+        },
+        "npu": {
+          "rc": 0,
+          "value": 0
+        },
+        "cube": {
+          "rc": 0,
+          "value": 0
+        }
+      },
+      "pid_query_rc": 0,
+      "pids": [],
+      "health": {
+        "rc": 0,
+        "value": 0
+      },
+      "memory": {
+        "rc": 0,
+        "total_mib": 131072.0,
+        "used_mib": 8200.32421875
+      },
+      "core_frequency": [
+        {
+          "rc": 0,
+          "mhz": 1650
+        },
+        {
+          "rc": 0,
+          "mhz": 1650
+        }
+      ],
+      "power": {
+        "rc": 0,
+        "watts": 283.5
+      },
+      "fd_candidates": [],
+      "unreadable_proc_pids": [],
+      "reported_pids": [
+        {
+          "pid": 3591058,
+          "start_ticks": null,
+          "uid": null
+        },
+        {
+          "pid": 3597507,
+          "start_ticks": null,
+          "uid": null
+        },
+        {
+          "pid": 504646,
+          "start_ticks": null,
+          "uid": null
+        }
+      ],
+      "stale_driver_pids": [
+        3591058,
+        3597507,
+        504646
+      ],
+      "state": "idle",
+      "reasons": [
+        "no driver processes or Ascend FD candidates in this sample"
+      ]
+    },
+    "child": {
+      "pid": 3186535,
+      "start_ticks": 20241770,
+      "uid": 0
+    }
+  },
+  "ops": [
+    "MLADecodeWithKVCacheFwdOp"
+  ],
+  "verify_only": true,
+  "clock_policy": null
+}

@@ -1,0 +1,30 @@
+{
+  "manifest_schema": "passed",
+  "generated_overview": "passed",
+  "production_ruff": "passed",
+  "production_ruff_format": "passed",
+  "applicable_local_lints": "passed",
+  "op_naming": "passed",
+  "delivery_python_ast_and_shell_syntax": "passed",
+  "source_snapshot_byte_identity": "passed",
+  "full_precommit": {
+    "status": "incomplete",
+    "exit_codes": [
+      124,
+      124
+    ],
+    "phase": "dependency environment installation"
+  },
+  "npu_correctness": "passed: C101 26 manifest + 18 boundary + 8 strided; baseline 26 manifest; 78 implementation checks",
+  "formal_performance": "blocked: no verified site clock policy",
+  "gpu_cross_precision": "not_run_per_user_instruction",
+  "validation_device_selection": "requested physical device preserved across shared environment activation",
+  "correctness_guard_ruff": "passed",
+  "correctness_guard_process_filter": {
+    "stale_record_filter": "passed",
+    "live_process_filter": "passed",
+    "device_scope": "passed",
+    "health_gate": "passed"
+  },
+  "correctness_entry_shell_syntax": "passed"
+}

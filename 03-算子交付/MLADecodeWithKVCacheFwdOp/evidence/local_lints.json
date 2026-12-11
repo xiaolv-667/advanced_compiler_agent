@@ -1,0 +1,48 @@
+[
+  {
+    "check": "shipped_refs_lint",
+    "exit": 0,
+    "output": ""
+  },
+  {
+    "check": "tilelang_idioms_lint",
+    "exit": 0,
+    "output": ""
+  },
+  {
+    "check": "device_literal_lint",
+    "exit": 0,
+    "output": ""
+  },
+  {
+    "check": "interface_names_lint",
+    "exit": 0,
+    "output": ""
+  },
+  {
+    "check": "module_constant_lint",
+    "exit": 0,
+    "output": ""
+  },
+  {
+    "check": "comment_narration_lint",
+    "exit": 0,
+    "output": ""
+  },
+  {
+    "check": "comment_code_ref_lint",
+    "exit": 0,
+    "output": ""
+  },
+  {
+    "check": "file_set_lint",
+    "exit": 0,
+    "output": ""
+  },
+  {
+    "check": "test_placement_lint",
+    "exit": 0,
+    "output": "",
+    "scope": "tests/ops/ only, as in pre-commit file filter"
+  }
+]

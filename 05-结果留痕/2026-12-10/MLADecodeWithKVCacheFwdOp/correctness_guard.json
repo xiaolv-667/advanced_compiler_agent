@@ -1,0 +1,19 @@
+{
+  "exit_code": 0,
+  "messages": [
+    "[npu-guard] waiting for device 3 reservation for liqianrui/mla-correctness",
+    "[npu-guard] device busy: driver reports NPU processes; pids=[3386203, 3383740]",
+    "[npu-guard] device busy: driver reports NPU processes; pids=[3383740]",
+    "[npu-guard] device busy: driver reports NPU processes; pids=[3394337, 3383740]",
+    "[npu-guard] acquired device 3 for liqianrui/mla-correctness; allow_shared=False",
+    "[npu-guard] external Ascend users appeared: [3399732]; recording overlap for correctness",
+    "[npu-guard] external Ascend users appeared: [3399732, 3400312]; recording overlap for correctness",
+    "[npu-guard] external Ascend users appeared: [3413547]; recording overlap for correctness",
+    "[npu-guard] external Ascend users appeared: [3413547, 3415530]; recording overlap for correctness",
+    "[npu-guard] external Ascend users appeared: [3428295]; recording overlap for correctness",
+    "[npu-guard] external Ascend users appeared: [3428295, 3432668]; recording overlap for correctness",
+    "[npu-guard] external Ascend users appeared: [504646, 3428295, 3432668]; recording overlap for correctness",
+    "[npu-guard] external Ascend users appeared: [3456697]; recording overlap for correctness",
+    "[npu-guard] external Ascend users appeared: [3476435, 3486677]; recording overlap for correctness"
+  ]
+}

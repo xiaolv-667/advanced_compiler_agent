@@ -1,0 +1,5 @@
+{
+  "exit": 1,
+  "stdout": "",
+  "stderr": "/home/db/advanced_compiler_agent-mla-dense-decode-liqianrui/03-\u7b97\u5b50\u4ea4\u4ed8/MLADecodeWithKVCacheFwdOp/perf/run.sh: line 8: MLA_CLOCK_CONFIG: Set the verified site clock policy JSON for physical card 0\n"
+}

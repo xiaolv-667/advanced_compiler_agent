@@ -1,0 +1,171 @@
+MLADenseDecodeFwdOp:
+  family: attention
+  status: implemented
+  ref_api: flashinfer.mla.BatchMLAPagedAttentionWrapper.run
+  signature:
+    forall:
+      B: Dim
+      H: Dim
+      H_kv: Dim
+      N_kv: Dim
+      D: Dim
+      PE: Dim
+      T: DType[float16 | bfloat16]
+    inputs:
+      q:
+        dtype: T
+        shape: '[B, H, D]'
+      q_pe:
+        dtype: T
+        shape: '[B, H, PE]'
+      k:
+        dtype: T
+        shape: '[B, N_kv, H_kv, D]'
+      k_pe:
+        dtype: T
+        shape: '[B, N_kv, H_kv, PE]'
+    outputs:
+      o:
+        dtype: T
+        shape: '[B, H, D]'
+  workloads:
+  - B: 32
+    H: 128
+    H_kv: 1
+    N_kv: 4096
+    D: 512
+    PE: 64
+    dtype_cases:
+    - T: float16
+    - T: bfloat16
+    label: ds-v2-4k
+  - B: 8
+    H: 128
+    H_kv: 1
+    N_kv: 32768
+    D: 512
+    PE: 64
+    dtype_cases:
+    - T: float16
+    - T: bfloat16
+    label: ds-v2-32k
+  - B: 16
+    H: 128
+    H_kv: 1
+    N_kv: 4096
+    D: 512
+    PE: 64
+    dtype_cases:
+    - T: bfloat16
+    label: ds-v3-4k
+  - B: 4
+    H: 128
+    H_kv: 1
+    N_kv: 32768
+    D: 512
+    PE: 64
+    dtype_cases:
+    - T: bfloat16
+    label: ds-v3-32k
+  - B: 1
+    H: 128
+    H_kv: 1
+    N_kv: 4096
+    D: 512
+    PE: 64
+    dtype_cases:
+    - T: float16
+    - T: bfloat16
+    label: ds-v3-single-request
+  - B: 12
+    H: 128
+    H_kv: 1
+    N_kv: 6144
+    D: 512
+    PE: 64
+    dtype_cases:
+    - T: float16
+    - T: bfloat16
+    label: ds-v3-serving-batch
+  - B: 128
+    H: 128
+    H_kv: 1
+    N_kv: 4096
+    D: 512
+    PE: 64
+    dtype_cases:
+    - T: float16
+    - T: bfloat16
+    label: mla-b128-4096
+  - B: 128
+    H: 128
+    H_kv: 1
+    N_kv: 8192
+    D: 512
+    PE: 64
+    dtype_cases:
+    - T: float16
+    - T: bfloat16
+    label: mla-b128-8192
+  - B: 128
+    H: 128
+    H_kv: 1
+    N_kv: 16384
+    D: 512
+    PE: 64
+    dtype_cases:
+    - T: float16
+    - T: bfloat16
+    label: mla-b128-16384
+  - B: 128
+    H: 128
+    H_kv: 1
+    N_kv: 32768
+    D: 512
+    PE: 64
+    dtype_cases:
+    - T: float16
+    - T: bfloat16
+    label: mla-b128-32768
+  - B: 1
+    H: 64
+    H_kv: 1
+    N_kv: 4096
+    D: 512
+    PE: 64
+    dtype_cases:
+    - T: float16
+    - T: bfloat16
+    label: mla-tp-b1
+  - B: 2
+    H: 64
+    H_kv: 1
+    N_kv: 4096
+    D: 512
+    PE: 64
+    dtype_cases:
+    - T: float16
+    - T: bfloat16
+    label: mla-tp-b2
+  - B: 6
+    H: 64
+    H_kv: 1
+    N_kv: 4096
+    D: 512
+    PE: 64
+    dtype_cases:
+    - T: float16
+    - T: bfloat16
+    label: mla-tp-b6
+  - B: 64
+    H: 64
+    H_kv: 1
+    N_kv: 4096
+    D: 512
+    PE: 64
+    dtype_cases:
+    - T: float16
+    - T: bfloat16
+    label: mla-tp-b64
+  roofline:
+    flops: B * H * (N_kv * (2 * (D + PE) + 2 * D + 5) + D)

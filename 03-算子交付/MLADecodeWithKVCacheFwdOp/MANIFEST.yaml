@@ -1,0 +1,32 @@
+op: MLADecodeWithKVCacheFwdOp
+owner: liqianrui
+category: other
+source_commit: 34d165d82822d370f329b82c41bd3d33e7bf10cb
+kernel_commit: b96604c94d9bbd6d430b1b97132d44fe65944009
+correctness:
+  pass: true
+  cases: 52
+  status: passed
+  manifest_c101: 26
+  manifest_baseline: 26
+  boundary_c101: 18
+  strided_c101: 8
+  detail: C101 52/52; baseline 26/26. Physical device 3; 启动时空闲，运行中有锁外并发；仅用于正确性; no
+    performance measurement.
+precision:
+  pass: false
+  metric: rel_err
+  threshold: null
+  worst: null
+  status: not_run_per_user_instruction
+perf:
+  mfu: 0.48828826229520195
+  mbu: 0.570848254785858
+  target: 0.9
+  met: false
+  status: historical_only_not_formal
+  detail: Historical 2026-12-09 samples recalculated with new FLOPs; no new locked-clock
+    run; useful IO MBU estimate.
+verdict: failed
+reason: NPU 正确性已通过；历史 MFU 48.83%（非正式复测）未达 90%，锁频条件缺失；GPU 精度按用户要求未执行。
+report: 验收报告.md

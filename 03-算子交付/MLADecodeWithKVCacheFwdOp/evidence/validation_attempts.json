@@ -1,0 +1,152 @@
+[
+  {
+    "run": "boundaries-r1",
+    "exit_code": 75,
+    "guard_messages": [
+      "[npu-guard] wait deadline reached; no workload launched"
+    ]
+  },
+  {
+    "run": "complete-verify-r1",
+    "exit_code": -15,
+    "guard_messages": []
+  },
+  {
+    "run": "complete-verify-r2",
+    "exit_code": 76,
+    "guard_messages": [
+      "[npu-guard] acquired device 1 for liqianrui/mla-complete-verify-blocking; allow_shared=False",
+      "[npu-guard] external Ascend users appeared: [2510361]; stopping this workload"
+    ]
+  },
+  {
+    "run": "verify-manifest-r1",
+    "exit_code": 76,
+    "guard_messages": [
+      "[npu-guard] acquired device 1 for liqianrui/mla-newrepo-verify; allow_shared=False",
+      "[npu-guard] external Ascend users appeared: [798450]; stopping this workload"
+    ]
+  },
+  {
+    "run": "verify-manifest-r2",
+    "exit_code": 76,
+    "guard_messages": [
+      "[npu-guard] acquired device 1 for liqianrui/mla-newrepo-verify; allow_shared=False",
+      "[npu-guard] external Ascend users appeared: [961507]; stopping this workload"
+    ]
+  },
+  {
+    "run": "verify-manifest-r3",
+    "exit_code": 75,
+    "guard_messages": [
+      "[npu-guard] wait deadline reached; no workload launched"
+    ]
+  },
+  {
+    "run": "correctness-followup-01",
+    "exit_code": 78,
+    "guard_messages": [
+      "[npu-guard] waiting for device 1 reservation for liqianrui/mla-correctness",
+      "[npu-guard] device busy: driver reports NPU processes; pids=[2954969]",
+      "[npu-guard] device busy: driver reports NPU processes; driver reports positive utilization; pids=[2954969]",
+      "[npu-guard] device busy: driver reports NPU processes; driver reports positive utilization; pids=[2967068, 2954969]",
+      "[npu-guard] device busy: driver reports NPU processes; driver reports positive utilization; pids=[2967068, 2954969]",
+      "[npu-guard] device busy: driver reports NPU processes; driver reports positive utilization; pids=[2967068, 2954969]",
+      "[npu-guard] device busy: driver reports NPU processes; driver reports positive utilization; pids=[2954969]",
+      "[npu-guard] device busy: driver reports NPU processes; driver reports positive utilization"
+    ]
+  },
+  {
+    "run": "correctness-followup-02",
+    "exit_code": 143,
+    "guard_messages": [
+      "[npu-guard] waiting for device 3 reservation for liqianrui/mla-correctness",
+      "[npu-guard] device busy: driver reports NPU processes; driver reports positive utilization; pids=[3591058, 3597507, 504646, 3032536, 3034581, 3026031]",
+      "[npu-guard] device busy: driver reports NPU processes; driver reports positive utilization; pids=[3591058, 3597507, 504646, 3032536, 3034581, 3026031]",
+      "[npu-guard] device busy: driver reports NPU processes; driver reports positive utilization; pids=[3591058, 3597507, 504646, 3032536, 3034581, 3026031]",
+      "[npu-guard] device busy: driver reports NPU processes; driver reports positive utilization; pids=[3591058, 3059032, 3597507, 504646, 3032536, 3034581, 3026031]",
+      "[npu-guard] device busy: driver reports NPU processes; pids=[3591058, 3059032, 3597507, 504646, 3032536, 3034581, 3026031]",
+      "[npu-guard] device busy: driver reports NPU processes; pids=[3591058, 3597507, 504646, 3032536, 3034581, 3026031]",
+      "[npu-guard] device busy: driver reports NPU processes; pids=[3591058, 3597507, 504646, 3032536, 3026031]",
+      "[npu-guard] device busy: driver reports NPU processes; pids=[3591058, 3597507, 504646, 3032536]",
+      "[npu-guard] device busy: driver reports NPU processes; pids=[3591058, 3597507, 504646]",
+      "[npu-guard] device busy: driver reports NPU processes; pids=[3591058, 3597507, 504646, 3079355]",
+      "[npu-guard] device busy: driver reports NPU processes; pids=[3591058, 3597507, 504646]",
+      "[npu-guard] device busy: driver reports NPU processes; pids=[3591058, 3597507, 504646, 3094974]",
+      "[npu-guard] device busy: driver reports NPU processes; pids=[3591058, 3597507, 504646, 3109323, 3094974]",
+      "[npu-guard] device busy: driver reports NPU processes; pids=[3591058, 3597507, 504646, 3094974]",
+      "[npu-guard] device busy: driver reports NPU processes; pids=[3591058, 3597507, 504646]",
+      "[npu-guard] device busy: driver reports NPU processes; pids=[3591058, 3597507, 504646, 3122843]",
+      "[npu-guard] device busy: driver reports NPU processes; pids=[3591058, 3597507, 504646, 3123722, 3122843]",
+      "[npu-guard] device busy: driver reports NPU processes; pids=[3127459, 3591058, 3597507, 504646, 3123722]",
+      "[npu-guard] device busy: driver reports NPU processes; pids=[3127459, 3591058, 3597507, 504646]",
+      "[npu-guard] device busy: driver reports NPU processes; pids=[3127459, 3591058, 3597507, 504646, 3129398]",
+      "[npu-guard] device busy: driver reports NPU processes; driver reports positive utilization; pids=[3127459, 3591058, 3597507, 504646, 3129398]",
+      "[npu-guard] device busy: driver reports NPU processes; pids=[3127459, 3591058, 3597507, 504646, 3129398]",
+      "[npu-guard] device busy: driver reports NPU processes; pids=[3591058, 3597507, 504646, 3129398]",
+      "[npu-guard] device busy: driver reports NPU processes; pids=[3591058, 3141047, 3597507, 504646, 3129398]",
+      "[npu-guard] device busy: driver reports NPU processes; pids=[3591058, 3597507, 504646, 3129398]",
+      "[npu-guard] device busy: driver reports NPU processes; pids=[3591058, 3597507, 504646, 3129398, 3161760]",
+      "[npu-guard] device busy: driver reports NPU processes; pids=[3591058, 3597507, 504646, 3161760]",
+      "[npu-guard] device busy: driver reports NPU processes; pids=[3591058, 3597507, 504646, 3168229, 3161760]",
+      "[npu-guard] device busy: driver reports NPU processes; pids=[3591058, 3597507, 504646, 3168229]",
+      "[npu-guard] device busy: driver reports NPU processes; pids=[3175631, 3591058, 3597507, 504646, 3168229]",
+      "[npu-guard] device busy: driver reports NPU processes; pids=[3175631, 3591058, 3597507, 504646]",
+      "[npu-guard] device busy: driver reports NPU processes; pids=[3591058, 3597507, 504646]",
+      "[npu-guard] device busy: driver reports NPU processes; pids=[3591058, 3192295, 3597507, 504646]",
+      "[npu-guard] device busy: driver reports NPU processes; driver reports positive utilization; pids=[3591058, 3192295, 3597507, 504646]",
+      "[npu-guard] device busy: driver reports NPU processes; pids=[3591058, 3192295, 3597507, 504646]",
+      "[npu-guard] device busy: driver reports NPU processes; pids=[3192295, 3198056]",
+      "[npu-guard] device busy: driver reports NPU processes; pids=[3192295]",
+      "[npu-guard] device idle: no driver processes or Ascend FD candidates in this sample",
+      "[npu-guard] device busy: driver reports NPU processes; pids=[504646]",
+      "[npu-guard] device busy: driver reports NPU processes; pids=[3208991]",
+      "[npu-guard] device busy: driver reports NPU processes; pids=[3216389, 3208991]",
+      "[npu-guard] device busy: driver reports NPU processes; pids=[3208991]",
+      "[npu-guard] device busy: driver reports NPU processes; pids=[3218889, 3208991]",
+      "[npu-guard] device busy: driver reports NPU processes; pids=[3218889]",
+      "[npu-guard] device busy: driver reports NPU processes; pids=[3218889, 3229212]",
+      "[npu-guard] device busy: driver reports NPU processes; driver reports positive utilization; pids=[3218889, 3229212]",
+      "[npu-guard] device busy: driver reports NPU processes; pids=[3218889, 3229212]",
+      "[npu-guard] device busy: driver reports NPU processes; pids=[3229212, 3229859]",
+      "[npu-guard] device busy: driver reports NPU processes; pids=[3229212]",
+      "[npu-guard] device idle: no driver processes or Ascend FD candidates in this sample",
+      "[npu-guard] device busy: driver reports NPU processes; pids=[3243120]",
+      "[npu-guard] device busy: driver reports NPU processes; pids=[3244826, 3243120]",
+      "[npu-guard] device busy: driver reports NPU processes; pids=[3244826]",
+      "[npu-guard] device busy: driver reports NPU processes; pids=[3259513]",
+      "[npu-guard] device busy: driver reports NPU processes; pids=[3263789]"
+    ]
+  },
+  {
+    "run": "correctness-followup-03",
+    "exit_code": 76,
+    "guard_messages": [
+      "[npu-guard] waiting for device 3 reservation for liqianrui/mla-correctness",
+      "[npu-guard] device busy: driver reports NPU processes; pids=[504646, 3296212]",
+      "[npu-guard] device busy: driver reports NPU processes; pids=[3296212]",
+      "[npu-guard] acquired device 3 for liqianrui/mla-correctness; allow_shared=False",
+      "[npu-guard] external Ascend users appeared: [3331683]; stopping this workload"
+    ]
+  },
+  {
+    "run": "correctness-followup-04",
+    "exit_code": 0,
+    "guard_messages": [
+      "[npu-guard] waiting for device 3 reservation for liqianrui/mla-correctness",
+      "[npu-guard] device busy: driver reports NPU processes; pids=[3386203, 3383740]",
+      "[npu-guard] device busy: driver reports NPU processes; pids=[3383740]",
+      "[npu-guard] device busy: driver reports NPU processes; pids=[3394337, 3383740]",
+      "[npu-guard] acquired device 3 for liqianrui/mla-correctness; allow_shared=False",
+      "[npu-guard] external Ascend users appeared: [3399732]; recording overlap for correctness",
+      "[npu-guard] external Ascend users appeared: [3399732, 3400312]; recording overlap for correctness",
+      "[npu-guard] external Ascend users appeared: [3413547]; recording overlap for correctness",
+      "[npu-guard] external Ascend users appeared: [3413547, 3415530]; recording overlap for correctness",
+      "[npu-guard] external Ascend users appeared: [3428295]; recording overlap for correctness",
+      "[npu-guard] external Ascend users appeared: [3428295, 3432668]; recording overlap for correctness",
+      "[npu-guard] external Ascend users appeared: [504646, 3428295, 3432668]; recording overlap for correctness",
+      "[npu-guard] external Ascend users appeared: [3456697]; recording overlap for correctness",
+      "[npu-guard] external Ascend users appeared: [3476435, 3486677]; recording overlap for correctness"
+    ]
+  }
+]

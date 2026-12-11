@@ -1,0 +1,7 @@
+{
+  "status": "not_run_per_user_instruction",
+  "pass": false,
+  "scope": "GPU\u2013NPU cross-device precision",
+  "reason": "User explicitly waived GPU correctness/precision comparison on 2026-12-10; NPU-vs-FP32 workload correctness is reported under tests/.",
+  "gpu_performance_source": "perf/h200_official.json"
+}

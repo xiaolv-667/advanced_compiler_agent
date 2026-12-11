@@ -1,0 +1,31 @@
+{
+  "status": "historical_only_not_new_repository_formal_measurement",
+  "formal_measurement": {
+    "status": "blocked",
+    "reason": "No verified site clock-control command/config was supplied or found."
+  },
+  "npu_protocol": "ascend950-isolated-ffts-v3",
+  "npu_source_date": "2026-12-09",
+  "npu_source_commit": "63012cef63c6d98364c3463b0f80df01def453da",
+  "cases": 26,
+  "peak_flops_s": 378470400000000.0,
+  "peak_bandwidth_bytes_s": 1600000000000.0,
+  "peak_scope": "Historical normalization: 28 Cube x 1650 MHz x 4096 MAC/cycle x 2; assumed 1.6 TB/s HBM, absent from new hardware JSON.",
+  "bytes_scope": "Unique useful input/output bytes, lower bound; excludes reloads, partial buffers, padding and packing; not measured HBM traffic.",
+  "aggregation": "Per-case 15-sample arithmetic-mean latency, then arithmetic mean of 26 case MFU/MBU ratios; not median of three formal runs.",
+  "h200_matches": 14,
+  "h200_snapshot_commit": "29dd6aee1a1c925b2345e80f738db2555f8ea984",
+  "h200_source_commit": "34d165d82822d370f329b82c41bd3d33e7bf10cb",
+  "h200_comparison_scope": "Same shape/dtype only; historical NPU median versus published GPU CUPTI median. Inputs/timing protocols differ.",
+  "speedup_geomean": 2.5973822899440684,
+  "baseline": {
+    "mfu": 0.2045310824689851,
+    "mbu_useful": 0.2382545957128812
+  },
+  "optimized": {
+    "mfu": 0.48828826229520195,
+    "mbu_useful": 0.570848254785858
+  },
+  "h200_over_npu_historical_geomean": 0.5461742048912884,
+  "npu_not_slower_than_h200_cases": 0
+}
