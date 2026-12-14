@@ -1,0 +1,13 @@
+{
+  "op": "MLAVarlenBwdOp",
+  "verdict": "failed",
+  "primary": "ds-v3-mixed",
+  "t_op_us": 193370.719726,
+  "mfu": 0.5229709031219332,
+  "mbu": 0.03421588730897394,
+  "target": 0.9,
+  "met": false,
+  "source_report": "20261214_060916_485646_MLAVarlenBwdOp",
+  "case_count": 4,
+  "note": "msprof 4/4 有效，单次"
+}

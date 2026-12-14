@@ -1,338 +1,473 @@
-# MLAVarlenBwdOp — Stage 4 task perf8：dQ 原子写回的访存形态与填充流量
+# MLAVarlenBwdOp — Stage 4 task perf9：BN=64 + L0A 第二版本（P0）／BN=32（P1）
 
 - 算子：`MLAVarlenBwdOp`（packed/THD MLA prefill backward）。一次调用 = `Range`×2 + `ZerosLike` +
   N×`_bwd_main`（按 head slab 多次 launch）+ `_delta_main` + `_dq_land_main`。
-- 基线（唯一合法 A/B 对象）：`examples/TileOPs/tileops/kernels/attention/mla_varlen_bwd/mla_varlen_bwd_kernel/perf_opt/_bwd_kernel.py`，
-  sha256 **`1053425b8c87e85ea39672936e16e2a41386d67229ef10315df8779f27ea4099`**（部署体，含 NaN 尾守卫）。每次
-  A/B 前由 `make_candidates.py` 断言该 sha，不一致即拒绝生成候选。
-- 平台 / 口径：`ascend-950pr-9579`（cube 28 / vector 56，UB 253 952 / L1 524 288 / L0C 262 144 / L0A 65 536 /
-  L0B 65 536 B），tilelang 0.1.15 / CANN 9.2.1 / compiler 12.3.0，单卡串行；**msopprof kernel
-  `Task Duration(us)`**，`T_op` = 一次调用全部 launch 之和（与生产 `t_op_us` 同口径），独立进程 2 次取中位。
-- 目标（best effort）：尽量逼近同族 `MLADenseBwdOp` 的 MFU 50.96%（dense 主导 case ds-v3-b2-8k 74 440.7 µs）。
-  既有实测天花板：perf6 诊断的 cube-only 结构地板 mixed main **288.66 ms**（= 现 wall 的 76.4%，整算子
-  MFU 上限 ≈ 35%），故 50.96% 在现有算法族内不可达；本轮的现实目标是拿到 288.7→377.7 ms 之间那 89 ms 的份额。
-- 本轮判死清单（不重试）：query-stationary、两遍 dq、`BN=128`、减填充字节、消 `ZerosLike`/首个写回非原子、
-  块尾 SIMD 窄化、原子只搬到 AIV/UB、删 EP/V=1/kT 常驻 L0B/(64,64) 三槽、rank-2 地址改写。
+- 本轮唯一合法基线 = **当前部署件**（wrapper 实际 import 的文件）
+  `examples/TileOPs/tileops/kernels/attention/mla_varlen_bwd/mla_varlen_bwd_kernel/perf_opt/_bwd_kernel.py`，
+  sha256 **`e48c8c956557841acd6c37871e2a5671afac87faba1c9c232808e1a34abf3645`**（= perf8 `final-tile-inner`）。
+  该文件逐字节复制为 `perf_opt/baseline_deployed.py`，`make_candidates.py` 每次生成候选前断言此 sha。
+  `_delta_kernel.py`（`a2e3982e…`）/ `_dq_land_kernel.py`（`1060c4e5…`）为部署体逐字节副本，本轮不改。
+- 平台 / 口径：`ascend-950pr-9579`（cube 28 / vector 56，UB 253 952 / L1 524 288 / L0C 262 144 /
+  L0A 65 536 / L0B 65 536 B），tilelang 0.1.15 / CANN 9.2.1 / compiler 12.3.0，单卡串行；
+  **msopprof kernel `Task Duration(us)`**，`T_op` = 一次调用全部 launch 之和（= 生产 `t_op_us`），独立进程 2 次取中位，
+  最终 winner 3 轮冷测（每轮 1 GiB cache flush）取中位。
+- 本轮任务书：`examples/mla_varlen_bwd/AUDIT_PERF9.md`。判决阈值：相对 current best **≥3%** 才算 gain，
+  <3% 按 `no_gain` 记录（与 perf8 同口径）；任何“变快但门禁红”作废；任何 sample >2× median 整趟作废。
+- 任务预算：`max_stage4_experiments=3`、1 次子代理调度；本文件逐分支记录，未做项如实列在 §5。
+- 本任务目录**没有** DESIGN.md（`.stage_state.json` 指向的 `examples/mla_varlen_bwd_perf9/DESIGN.md` 不存在）：
+  设计依据取 perf8 `perf_opt/opt_log.md` 与本轮 `AUDIT_PERF9.md`，故无「设计期估算 vs 实测」偏差行可回填。
 
-## 0. Round 0 — Base（本会话实测，逐 tune workload）
+## 0. Phase 0 — 上下文与首轮必查项
+
+- 算子类型：**mix**（Cube 5 GEMM + Vector epilogue（SimdVF） + L0C→UB `dual_copy` + dQ store-atomic）。
+- 当前体结构（部署件）：`BLOCK_N=96`、`_BM=64`、`_HN=48`、`_STAGES=2`（= **3 个静态半体** A/B/C 的
+  `n_third` 循环，UB 半区按 A→`st_u0`、B→`st_u1`、C→`st_u0` 轮转），tile-inner 网格解码，
+  L0A/L0B/L0C **全部单版本**（L0A 49,152/65,536；L0B 61,440/65,536；L0C 221,184/262,144）。
+- 首轮必查（pattern-library 命中，`kb_search "L0A 双缓冲 alloc_l0a 多版本"`）：
+  - `CONST-950-cube-queryloop-stages3-knee`（origin_task `mla_varlen_bwd-…20261125T063532Z`）：
+    同族「5 GEMM + 向量 epilogue + 原子 store」形态，每迭代 cube 0.80 / mte1 0.68 / mte2 1.18 份额，
+    **L0 单版本 + L0B 只剩 4 KiB** 的边界已被记录；其单价与拐点**只对 head 内层网格成立**（条目内已有更正）。
+  - `TRAP-950-l0-region-zero-origin`（origin_task `mla_dense_bwd-…20261207T025656Z`）：
+    一个 L0 buffer 只能一种 layout（`transpose_A` 决定）、`T.gemm` 的 L0 region 必须零原点、
+    L0C→UB `dual_copy` 两轴均需零原点 ⇒ **P0 必须用两个独立的 `T.alloc_l0a`，不能切片复用**（本实现照此）。
+  - `VP-2026-0193/0194`（pending，dense bwd）：`BN` 上界由 L0A 决定；改 tile 参数前先做三级预算审计。
+- 版本失效核对：本轮 `toolchain_stamp = 7a52f2f1…` 与上述条目一致 ⇒ 无需 `kb_stale_check` 重验。
+
+### 0.1 L0 三级预算（本轮 P0/P1 的容量前提）
+
+| 缓冲 | BN=96（当前体） | BN=64（P0） | BN=64 ×2 | BN=32（P1） | BN=32 ×2 |
+|---|---:|---:|---:|---:|---:|
+| L0A `a_k`（BN×192×2） | 36,864 | 24,576 | — | 12,288 | — |
+| L0A `a_t`（BN×64×2） | 12,288 | 8,192 | — | 4,096 | — |
+| **L0A 合计 / 65,536** | **49,152（75%）** | **32,768（50%）** | **65,536（100%）** | 16,384（25%） | 32,768（50%） |
+| L0B `b_lo`（**BM×192×2，与 BN 无关**） | 24,576 | 24,576 | — | **24,576** | — |
+| L0B `b_hi`（192×BN×2） | 36,864 | 24,576 | — | 12,288 | — |
+| **L0B 合计 / 65,536** | **61,440（94%）** | **49,152（75%）** | **98,304（✗ 150%）** | 36,864（56%） | 73,728（✗ 113%） |
+| L0C 合计 / 262,144 | 221,184（84%） | 163,840（63%） | 327,680（✗ 125%） | 81,920（31%） | — |
+
+**审计勘误（本轮实现前发现）**：`AUDIT_PERF9.md` §3 的 L0B 表把 `b_lo` 写成 `BN×192×2`（BN=32 记 12,288），
+但本 kernel 的 `b_lo = T.alloc_l0b((_BM, dim_qk), dt)` = `(64,192)`，**与 BN 无关 = 24,576 B**。因此：
+- BN=64：L0B 双版本 98,304 B ✗（审计结论不变）；
+- **BN=32：L0B 双版本 73,728 B ✗（审计表所写的 49,152 ✓ 不成立）**——P1 若要做，只能双 `b_lo`
+  （24,576×2 + 12,288 = 61,440，94%），`b_hi` 必须保持单版本。
+- L0C 双版本在 BN=64 也要 327,680 ✗（审计的「L0C 245,760 可放」按 2×221,184 之外的算法也不成立；
+  实际 L0C 单版本已够，本轮不动）。
+
+### 0.2 编译探针（探针阶梯第 1 级：compile-only）
+
+`perf_opt/probe_compile.py`（batch=8/H=32/D_qk=192/D_v=128/total_kv=32768，token 数与 8x4k workload 同量级）：
+
+| 变体 | build | 生成码 L0A 偏移（bf16 元素） | 结论 |
+|---|---|---|---|
+| `baseline_deployed.py` | OK 39.0 s，1541 行 | `l0a+0`（a_k）、`l0a+24576`（a_t） | 基线 |
+| `c_p0a.py`（BN=64 + 2 版本） | **OK 37.5–38.0 s，1563 行** | `+0` a_k0、`+12288` a_k1、`+24576` a_t0、`+28672` a_t1 = **32,768 元素 = 65,536 B = 100% L0A** | **编译接受 100% L0A**，无需回退 |
+| `c_p0b.py`（P0b，体内乒乓） | OK 37.5 s，1549 行 | 同上 | 编译接受 |
+| `c_p0ctl.py`（BN=64 单版本） | OK 40.4 s，1541 行 | 同基线布局 | 对照组可编译 |
+
+三个候选的编译告警与基线**逐条相同**（`Z3 scheduling failed … falling back to topological sort`、
+`flag-id high-water mark 11/10/9 > 8`）⇒ 本轮没有引入新的调度降级。
+生成码核验（`logs/r0_probe/{p0a,ctl}_src.cce`）：p0a 中 `a_k0/a_k1/a_t0/a_t1` 四个区域各有独立偏移，
+body B 的首个 `asc_copy_l12l0a` 使用 `l0a+12288`（a_k1）且其前驱 M 事件与 body A 的 `l0a+0` 链**不同 id**，
+即两个版本在事件图上确实是解耦的（拓扑序仍决定实际重叠量，见 §2 实测）。
+
+## 1. Baseline（本会话实测，逐 tune workload）
 
 `perf_records.jsonl` `phase=baseline`、`candidate_id=baseline-prod`，2 次独立进程中位（`profiles/r0_base/`）。
+基线件 sha256 `e48c8c95…`（= 部署件 = perf8 `final-tile-inner`），`make_candidates.py` 生成候选前断言该 sha。
 
 | workload_id | dtype | T_op(µs) | main(µs) | ZerosLike | delta | land | us/迭代 | spread |
 |---|---|---|---|---|---|---|---|---|
-| ds-v3-mixed-bfloat16 | bf16 | 384 542.1 | 378 073.4 | 1 930.0 | 1 386.0 | 3 153.2 | 2.8066 | 0.07% |
-| ds-v3-8x4k-bfloat16 | bf16 | 133 146.1 | 126 576.9 | 1 955.3 | 1 399.3 | 3 208.6 | 2.4581 | 0.00% |
-| ds-v3-8x4k-float16 | fp16 | 133 305.9 | 126 731.2 | 1 954.0 | 1 402.5 | 3 209.4 | 2.4608 | 0.02% |
-| kimi-k2-4x8k-bfloat16 | bf16 | 137 034.8 | 133 719.1 | 1 954.5 | 1 385.2 | 3 152.6 | 2.6399 | 0.24% |
+| ds-v3-mixed-bfloat16 | bf16 | 216 643.0 | 210 203.9 | 1 930.7 | 1 384.2 | 3 148.4 | 1.5610 | 0.02% |
+| ds-v3-8x4k-bfloat16 | bf16 | 96 359.6 | 89 813.6 | 1 960.4 | 1 410.0 | 3 208.2 | 1.7442 | 0.07% |
+| ds-v3-8x4k-float16 | fp16 | 96 379.9 | 89 807.0 | 1 959.5 | 1 417.8 | 3 212.2 | 1.7441 | 0.03% |
+| kimi-k2-4x8k-bfloat16 | bf16 | 83 955.1 | 80 650.0 | 958.2 | 752.3 | 1 603.4 | 1.5902 | 0.02% |
 
-与 perf7 同口径基线（384 610.8 / 133 034.1 / 133 102.4 / 137 475.0）差 ≤0.32%（本机跨 session 漂移
-0.2–2%），**本会话基线成立**。基线 AIC 管道份额（mixed）：cube 0.3574 / mte1 0.3029 / **mte2 0.9417** /
-fixpipe 0.4612 —— MTE2（GM→L1）是占用最高的管道，且与 DESIGN v5 §1.6.5 的字节账一致。
+与 perf8 final（216 644.1 / 96 356.8 / 96 378.5 / 83 945.0）差 ≤0.02% ⇒ **跨 session 基线成立**，可直接对账。
 
-### 0.1 本轮的两个机制假设与其字节账
+| workload_id | cube | mte1 | mte2 | fixpipe | scalar | mte1 活跃带宽 | mte2 活跃带宽 | aiv_mte2 |
+|---|---|---|---|---|---|---|---|---|
+| ds-v3-mixed | 0.4974 | **0.4370** | 0.4376 | 0.3606 | 0.0896 | **300.6 GB/s** | 118.6 GB/s | 0.0774 |
+| ds-v3-8x4k-bf16 | 0.4617 | 0.4034 | 0.4412 | 0.3517 | 0.0934 | 298.9 | 116.8 | 0.0701 |
+| ds-v3-8x4k-fp16 | 0.4617 | 0.4032 | 0.4409 | 0.3505 | 0.0934 | 299.1 | 116.9 | 0.0697 |
+| kimi-k2-4x8k | 0.4917 | 0.4347 | 0.4120 | 0.3422 | 0.0905 | 300.4 | 124.8 | 0.0726 |
 
-把 DESIGN v5 的 GM 字节账（mixed 503.1 GB = q/do 填充 310.8 + 常驻 4.3 + `dq` 原子 185.3 + `dk/dv` 2.7）
-拆成两个可独立验证的桶，每个桶对应一条「改变访存形态而不改变算法」的机制：
+**本轮的现象读数（决定 P0 的两个数）**：
+1. `aic_mte1_active_bw ≈ 300 GB/s` 已顶到 per-core L1→L0 roofline（与 perf8 §4.2 一致）⇒ **MTE1 的字节数就是它的时间**：
+   每迭代 mixed 217 088 B（a_k 86 016 + a_t 12 288 + b_lo 40 960 + b_hi 77 824）= 0.682 µs；
+   BN=64 时每迭代 172 032 B = 0.572 µs，但**迭代数 ×1.5** ⇒ 归一化到 96 key 行 = **258 048 B（+18.9%）**。
+2. 每迭代墙钟 1.561 = cube 1.15 + **mte1 的 0.41（60% 暴露）** + 其余重叠。P0 要成立，双版本必须把暴露量从
+   0.41 压到 **≤0.24 µs（≤42%）** 才能抵掉 BN=64 的 +18.9% 字节代价（+3% 需要 ≤0.242）。这是本轮的先验判据。
 
-| 机制 | 现状（每迭代） | 候选 | 直接后果 |
+### 1.1 本轮候选（严格按 AUDIT_PERF9 §4，不扩项）
+
+| 分支 | 单一优化点 | 与 base 的差异 | 状态 |
 |---|---|---|---|
-| **H1 dq 原子落点形态** | `T.copy(dq_c, dq_acc[qoff:qoff+64, h, :])`，`(T,H,D)` fp32 → **64 个 768 B burst、步长 H·D·4 = 98 304 B**（perf7 已证其 rank-2 形态与 4-D 等价） | 累积器按 **head-major `(H,T,D)`** 零拷贝重解释（两个 host adapter 各一次 `torch.view`），原子目标变成 `dq_acc[h, qoff:qoff+64, :]` → `dstStride == lenBurst == 192`，**64 个 burst 连续无间隙的 49 152 B 块** | 原子段（perf6/perf7 实测 mixed 81.7 ms / 8x4k 36.0 / kimi 52.7）的 burst 寻址由 64 条分散改成 1 条连续区 |
-| **H2 填充流量** | 每迭代 4 条 GM→L1：`q_s`、`do_s` **以及** `qT_s`、`doT_s` 两条 `transpose=True` 的重复读（= 82 432 B/迭代，全任务 310.8 GB） | dK/dV/dQ 的 B 操作数改从已在 L1 的 `q_s`/`do_s`/`k_s` 取（`transpose_B=False`，独立 `b_k` L0B 缓冲），`_fill` 只发 2 条 | 每迭代 GM→L1 由 82 432 B 降到 41 216 B（−50%），L1 同时释放 81 920 B/版本（+`kT_s` 36 864）= 245 760 B |
+| **P0 `p0a`** | BN=64 + L0A 第二版本（**半体轮转** A→a_k0/a_t0、B→a_k1/a_t1、C→a_k0/a_t0） | `BLOCK_N 96→64`、`a_k/a_t` 各两个静态版本、6 个 `_gradients` + 3 个 `_scores` 调用点按半体选版本；tile-inner / dq store-atomic / SimdVF epilogue / `head_slab=32` / `a2_fast` 全部不变 | **已实测** |
+| P0b `p0b` | 同一机制的最大实现：两个版本在**半体内部**乒乓（k→v0、v→v1、pT→v0、dsT→v1） | 同上 + `_scores/_gradients` 体内部换缓冲 | 备选（仅当 P0 <3%） |
+| P0ctl `p0ctl` | 对照：只改 `BLOCK_N 96→64`（L0A 单版本） | 一行常数 | 备选（归因用） |
+| P1 | BN=32 + L0A 双版本 + **b_lo** 双版本（审计表勘误见 §0.1） | — | 仅当 P0 ≥3% 才做 |
 
-H2 的可用性依据：`transpose_B=False`（B 为 `(K,N)` 的 K-major L0B）在本工具链已被同族实测
-（`examples/mla_dense_bwd/_bwd_kernel/history_version/design_probe_l0_gemm.py` Q2、
-`design_probe_l0b_sharing.py:88/186-187`）；而「同一 L0B 缓冲同时服务 `transpose_B=True`/`False` 两种
-GEMM」被 `design_probe_l0b_sharing.py` 实测判死（布局推断 `InternalError`），因此 H2 必须**新增一个
-K-major 专用缓冲 `b_k`** 而不是复用 `b_lo`——本候选正是按此实现（`b_hi (192,96)` → `b_k (96,192)`，
-L0B 总量不变 61 440 B）。
+已按任务书判死、本轮**不重试**：dq 原子 head-major/rank-2、qT/doT 填充流/k-major-B、query-stationary、两遍 dq、
+BN=128、ZerosLike 消除、首个写回非原子、块尾 SIMD 窄化、原子只搬 AIV/UB、删 EP、V=1、kT 常驻 L0B、
+(64,64) 三槽、rank-2 地址改写、`T.Pipelined`/自动多缓冲、手写 L1 双缓冲（第 4 块活 L1 的 GM→L1 写已知 SIGSEGV）。
 
----
+### 1.2 测试侧常量随 `BLOCK_N` 的联动（首轮实测撞到，已披露）
 
-## 1. Round 1 — 三条互斥的访存形态候选（同一 base = 部署体）
+第一次跑 `c_p0a.py --level L0` 时 **L0-11b store-atomic-multi-launch 两条手臂 FAIL**：
 
-每个分支只改一个主要机制，全部从同一个 base（生产部署体）派生；候选文件由 `make_candidates.py`
-从基线**逐字节复制 + 断言式文本补丁**生成（锚点计数不符即拒绝），`python -m ast` 语法校验。
-结构分支的精度门 = 内核自带 `--level all`（L0 29 + L1 8 + L2 5 + boundary 12 + G/slab 若干）。
+```
+[L0][FAIL] L0-11b store-atomic-multi-launch-prefilled -- max_diff=nan
+           launch plan: tiles=17 != expected 11 (batch=1, total_kv=1024, heads=64)
+```
 
-### 1.1 候选 vs current best（平台 `T_op`，2 次独立进程中位，同会话交错）
+这不是数值失败：`_case_atomic_contract` 的 `expect={"tiles": 11, "max_grid": 352}` 是按 **BN=96** 写死的
+（`1024//96+1=11`、`11*32=352`），BN=64 时同一公式给 `17 / 544`，而**被检查的契约本身（2 个 launch、
+prefilled dq_acc 只清一次、逐请求对比）完全不变**。同类写死量共 11 处（L0-11b / L0-24 / L0-17/18/19 /
+G1 / G2 / G3a / G3b / L1-7 / L1-8 的 `tiles`、`max_grid`、`idle`），全部是 `tile_upper_bound(total_kv, batch)`
+与 `tiles*slab` 的算术副本。
 
-| workload_id | current best `T_op` | r1 `hm-atomic` | Δ | r2b `k-major-B` | Δ | **r3 `tile-inner`** | **Δ** |
-|---|---|---|---|---|---|---|---|
-| ds-v3-mixed-bfloat16 | 384 542.1 | 382 193.3 | −0.61% | 384 772.1 | +0.06% | **216 648.9** | **−43.66%** |
-| ds-v3-8x4k-bfloat16 | 133 146.1 | 133 228.1 | +0.06% | 132 497.5 | −0.49% | **96 356.9** | **−27.63%** |
-| ds-v3-8x4k-float16 | 133 305.9 | — | — | — | — | （final 轮实测） | — |
-| kimi-k2-4x8k-bfloat16 | 137 034.8 | 136 736.9 | −0.22% | 136 621.3 | −0.30% | **83 939.4** | **−38.74%** |
+**处理（与 perf8 §6 第 3 条同一纪律）**：把 11 处字面量替换为**与内核 plan 同一个公式**
+（`tile_upper_bound(总kv, batch)`、`*slab`、`idle=(launches*slab-H)*tiles`），不改任何数值判据、不放松阈值、
+不删用例（`make_candidates.py::patch_test_plan_constants`，每个替换都断言锚点唯一）。**此改动只在测试侧**，
+kernel 体（`_bwd_main`）与 perf 无关；`_GRID_MAX_MS=45.0` 的 G4 tripwire 不动（BN=64 体实测仍在 ~90–100 ms 量级，
+保 2× 余量）。教训与 perf8 的 `_GRID_MAX_MS` 同类：**凡是内嵌"本体会 / 不会这么快"常数的 guard，
+在 tile 参数变更后必须与被测体重新绑定**。
 
-| workload_id | 候选 | main(µs) | cube | mte1 | mte2 | fixpipe | mte2 活跃带宽 | aiv_mte2 | L0 |
-|---|---|---|---|---|---|---|---|---|---|
-| mixed | base | 378 073.4 | 0.357 | 0.303 | **0.941** | 0.460 | 50.7 GB/s | **0.485** | 62/62 |
-| mixed | r1 | 375 720.6 | 0.358 | 0.304 | 0.942 | 0.449 | 51.0 | 0.497 | 62/62 PASS |
-| mixed | r2b | 378 299.4 | — | — | 0.863 | — | 34.7 | — | 快速 2 几何 |
-| mixed | **r3** | **210 178.3** | **0.498** | 0.437 | **0.439** | 0.362 | **119.0** | **0.078** | 62/62 PASS |
-| 8x4k-bf16 | base | 126 576.9 | 0.328 | 0.276 | 0.907 | 0.398 | 54.7 | 0.449 | — |
-| 8x4k-bf16 | **r3** | **89 784.3** | **0.462** | 0.403 | 0.442 | 0.352 | **117.4** | **0.072** | — |
-| kimi | base | 133 719.1 | 0.299 | 0.251 | 0.941 | 0.479 | 47.1 | **0.553** | — |
-| kimi | **r3** | **80 646.2** | **0.492** | 0.435 | 0.413 | 0.343 | **124.9** | **0.073** | — |
+> 补充：`_case_launch_plan`（L0-20）另有 3 处同类字面量（"最大合法 token 数" `(65,535-8)*96`、
+> 自动缩 slab 的 `(31, 65_348, 5)`、多 launch 几何 `(11, 32, 352, 2)`），一并改成
+> `(65_535 - 8) * BLOCK_N` / 由 `tile_upper_bound` 与 cap 派生的结构式。合计 **14 处**测试侧常量。
 
-### 1.2 分支 r1 — dQ 累积器改 head-major（判 no_gain）
+## 2. Round 1 — P0（BN=64 + L0A 第二版本）
 
-把 `dq_acc` 的**存储重解释**成 `(H,T,D)`（两个 host adapter 各一次 `torch.view`，公开契约 `(T,H,D)` 不变），
-原子目标 `dq_acc[h, qoff:qoff+64, :]`，`asc_copy_l0c2gm` 的 `dstStride` 由 `H·D = 24 576` 变成 `D = 192`
-（= `lenBurst`），即 64 个 burst 首尾相接、整块 49 152 B 连续（见 `logs/codegen_atomic.log`）。
+### 2.1 候选 vs current best（平台 `T_op`，2 次独立进程中位；同一 harness、同会话）
 
-- 精度：`--level all` **62 PASS / 0 FAIL**，`[PRECISION_PASS] max_diff=0.127985`（与生产门同值）；
-  land 内核改为按 head-major 读（每 head 连续行），`_dq_land_main` 3 154.2 → 3 158.9 µs（+0.15%）。
-- 性能：mixed −0.61%、8x4k +0.06%、kimi −0.22% ⇒ **低于 3% 噪声门槛，no_gain，不采纳**。
-- **机制结论（重要）**：fixpipe 份额 0.4601→0.4494（原子占用的 fixpipe 时间确实下降 ~11%），但 wall 只动
-  2.2 ms ⇒ **原子段的 81.7 ms 不是「地址形态 / burst 落点」造成的**。结合原子段 RMW 速率
-  （185 GB / 81.7 ms ≈ 4.5 TB/s，远高于 DRAM 1.5 TB/s 实测 roofline）可判定：该段是 **L2 原子 RMW 的
-  操作数**（每迭代 64 burst × 3.77 M 次 = 2.41 亿次 RMW burst）决定，与字节落点无关。这与 perf6/perf7
-  「GM 原子流量是墙」的归因**不同**：流量并没走 DRAM。
+| workload_id | current best（baseline `e48c8c95`） | **r1 `p0a` = BN=64 + L0A ×2** | Δ | L0 |
+|---|---|---|---|---|
+| ds-v3-mixed-bfloat16 | 216 643.0 | **241 465.4** | **+11.46%（回退）** | 29/29 PASS |
+| ds-v3-8x4k-bfloat16 | 96 359.6 | **105 108.4** | **+9.08%（回退）** | 29/29 PASS |
 
-### 1.3 分支 r2b — 去掉两条转置填充（判 no_gain）
+精度：`c_p0a.py --level L0` **29/29 PASS**，`max_diff=0.127985`（与基线同值，数值等价：
+L0A 只换缓冲身份，GEMM 顺序与累加器不变）。**门禁绿、性能回退 ⇒ 按判决规则不采纳。**
 
-`_fill` 只保留 `q_s`/`do_s` 两条 GM→L1，dK/dV/dQ 的 B 操作数改从 `q_s`/`do_s`/`k_s` 以
-`transpose_B=False` 取（新增 K-major 专用 `b_k (96,192)` 替换 `b_hi (192,96)`，L0B 总量不变 61 440 B；
-不共用 `b_lo` 是因为 `design_probe_l0b_sharing.py` 已证同缓冲混用两种转置布局会 `InternalError`）。
-每迭代 GM→L1 由 82 432 B 降到 41 216 B，L1 由 430 080 降到 258 048 B。
+### 2.2 机制归因（逐管道，`profiles/{r0_base,p0a_cand}/`）
 
-- 精度：quick 2 几何（2 req / ragged 300·512×700·96）PASS；性能 mixed +0.06%、8x4k −0.49%、kimi −0.30%
-  ⇒ **no_gain**。
-- **机制结论**：AIC MTE2 的活跃带宽 54.7 → 34.7 GB/s（传输字节确实少了 ~37%），wall 基本不动 ⇒
-  在 head-inner 网格下 **MTE2 不是带宽受限**，它的 0.94 份额里绝大部分是**停顿**（等 L1 缓冲/L2 响应），
-  所以减少它的字节/条数没有收益。这一条直接推翻了「按 GM 字节账选型」的代价模型用法
-  （DESIGN §1.6.5 的 503.1 GB 账、perf6「减填充字节无效」的归因是「已到墙」，实际是「本来就不是墙」）。
+每迭代口径（BN=64 的迭代数是 1.49–1.50×）：
 
-### 1.4 分支 r3 — 网格解码改 tile-inner（WINNER，−43.7% / −27.6% / −38.7%）
+| 指标（每迭代） | baseline BN=96 | p0a BN=64 | Δ |
+|---|---:|---:|---:|
+| wall | 1.5610 | **1.1702** | **−25.0%** |
+| cube | 0.776 | 0.517 | −33.4%（= 2/3 key 行，**线性于工作量**） |
+| mte1（L1→L0） | 0.682 | 0.578 | −15.2%（字节 −20.7%，但带宽 300.6→279.4 GB/s **−7.1%**） |
+| mte2（GM→L1 填充） | 0.683 | **0.700** | **+2.5%（几乎不随 BN 缩小）** |
+| fixpipe（L0C→UB/落盘） | 0.563 | 0.545 | −3.2%（也几乎不随 BN 缩小） |
+| scalar 份额 | 0.0896 | 0.1167 | +30% |
+| 迭代数（mixed） | 3 770 496 | 5 623 296 | **×1.491** |
 
-**单一改动**：`tile = bid // head_slab; h = h_off + bid % head_slab`（基线，head 内层）→
-`tiles_all = total_kv // _BN + batch; tile = bid % tiles_all; h = h_off + bid // tiles_all`（tile 内层）。
-grid 总量与 launch 数完全不变（mixed 仍 4 个 `_bwd_main` launch，`window_ok`），逐块计算与数值契约不变。
+- **总时间账**：每迭代省 25%，迭代数 ×1.49 ⇒ 净 **+11.5%**。
+- **机制读数 1（决定性）：每迭代成本里有一大块不随 `_BN` 缩小。** q/do 的 GM→L1 填充（每迭代 81 920 B）
+  与 `fixpipe`（L0C→UB `dual_copy` + UB→L1 + 尾块落盘）都是**按查询块（`_BM=64` 行）计费**，与 key 行数无关；
+  BN 减半 ⇒ 这些字节的**总量 ×1.5**。实测 mte2 份额 0.4376→0.5985、fixpipe 0.3606→0.4654，
+  **mte2 在 BN=64 下成为最长管道**（0.700 µs/迭代 > cube 0.517）。
+- **机制读数 2：L0A 第二版本没有兑现重叠。** baseline 的「wall − cube」= 1.561−0.776 = **0.785 µs**，
+  p0a = 1.170−0.517 = **0.653 µs**；两边的 mte1 时间分别是 0.682 / 0.578 —— 即 **mte1 基本全程串行在
+  cube 之后**，第二版本只让每个半体的**第一次** fill（k）有机会与前一半体的 GEMM 重叠，其余 3 次 fill
+  （v / pT / dsT）仍是同缓冲 WAR。绝对暴露只降 0.13 µs，**相对暴露没变**。
+  这与 perf8 §4.2「MTE1 未重叠的 0.41 µs 来自 L0A 单缓冲容量墙」的归因**不符**（§4 给更正）。
+- 裁决：`no_gain`（负向）。按预算用余下 2 个实验做**归因**（§3）：`p0ctl`（只改 BN=64、L0A 单版本）
+  分离「BN=64 的代价」与「第二版本的收益」；`p0b`（同 BN=64，但两版本在**半体内部**乒乓，机制的最大实现）
+  判定「L0A 双缓冲在此结构能否兑现」。
 
-**为什么有效（实测归因）**：head 内层时，同时驻留的 28 个 CTA 是**同一 key 块上的 28 个不同 head**；tile 内层时
-它们变成**同一 head 上 28 个相邻 key 块**。后者使 28 个 CTA
-① 读**同一批 q/do 行**（同一 head 同一 q 区间，相邻 tile 的 `loop_st` 只差 1–2 个 q 块）⇒ 一次 DRAM 取数被
-28 个 CTA 共享；② 原子加的 `dq` 目标落在**同一 49 KB tile 窗口**内 ⇒ L2 命中。实测三条独立证据：
-- AIC MTE2 活跃带宽 **50.7 → 119.0 GB/s**（+135%），而份额由 0.941 降到 0.439 —— 管道从「停顿」变「流式」；
-- AIV MTE2 份额 **0.485 → 0.078**（kimi 0.553 → 0.073）—— 转置填充所在的 AIV 通路不再饱和；
-- cube 份额 **0.357 → 0.498**（8x4k 0.328→0.462、kimi 0.299→0.492），直接对齐 perf6 的 GEMM-only 份额 0.508。
+## 3. Round 2 — 归因分支 `p0ctl`（BN=64、L0A 单版本）
 
-**精度门**：`--level all`（见 §1.5）+ 追加的定向检查：H=128 / `slab=32` / **4 个 launch** 的多 slab 映射、
-`shift<0`、ragged 双请求 —— 全 PASS。
+### 3.1 候选 vs current best（同会话，2 次独立进程中位）
 
-**这一条推翻了 perf6 的「结构地板 288.66 ms」**：p6 探针是在 head-inner 网格下测的，把网格顺序造成的
-MTE2 停顿算进了「地板」。tile-inner 下 mixed main 已到 **210.2 ms**，低于该「地板」27%。
+| workload_id | current best | r1 `p0a`（BN=64 + L0A×2） | r2 `p0ctl`（BN=64 单版本） | `p0ctl` vs best | **`p0a` vs `p0ctl`（= 第二版本的价值）** | L0 |
+|---|---|---|---|---|---|---|
+| ds-v3-mixed-bfloat16 | 216 643.0 | 241 465.4 | **259 905.0** | **+19.97%** | **−7.10%** | 29/29 PASS |
+| ds-v3-8x4k-bfloat16 | 96 359.6 | 105 108.4 | **111 627.4** | **+15.85%** | **−5.84%** | 29/29 PASS |
 
-### 1.5 r3 的完整精度门（`--level all`，内核自带 61 例）
+`c_p0ctl.py --level L0`：**29/29 PASS**，`max_diff=0.127985`。
+
+### 3.2 结论：第二版本确实值 6–7%，但 BN=64 自身要 +20%
+
+| 量 | mixed | 8x4k-bf16 |
+|---|---:|---:|
+| BN=64 的代价（`p0ctl` vs baseline） | +19.97% | +15.85% |
+| L0A 第二版本的价值（`p0a` vs `p0ctl`，同 BN 的干净 A/B） | **−7.10%** | **−5.84%** |
+| 净效果（`p0a` vs baseline） | +11.46% | +9.08% |
+
+- **机制成立**：同一 `_BN` 下，把 `a_k/a_t` 各加一个静态版本（半体轮转）确实拿回 5.8–7.1%，
+  与 `AUDIT_PERF9.md` §4 给该机制的预期区间（5–10%）一致。**这条推翻了"L0A 双版本无效"的可能读法**：
+  它在 BN=64 下有效，只是被 BN 的代价吃掉。
+- **账本对得上**：每迭代 wall 1.2619（`p0ctl`）→ 1.1702（`p0a`），差 **0.092 µs**；
+  半体第一次 fill（k，24,576 B @300 GB/s ≈ 0.082 µs）刚好可以藏进前一半体的 GEMM（§2.2 机制读数 2）。
+- **BN 的代价不是可调的 tiling 参数，而是"每查询块固定成本"**：`mte2`（q/do 的 GM→L1 填充 81 920 B/迭代）
+  与 `fixpipe` 按 `_BM=64` 查询块计费，BN 减半 ⇒ 这部分总量 ×1.5；`p0ctl` 的 mte2 份额 0.4376→0.5947
+  （mixed），成为最长管道。**BN=64 不可能靠 L0A 缓冲赢回来。**
+
+### 3.3 P1（BN=32 + L0A/L0B 双版本）—— 按预算与判据**不执行**（用实测代价模型排除）
+
+任务书规定 P1 仅在 P0 ≥3% 时进行；P0 为 **+11.46%（负向）**，已触发"不继续参数级候选"的条件。另用本轮
+实测的代价模型给出量化预期（**这是外推，不是实测**）：BN=32 时迭代数 ×2（相对 BN=96 为 ×2.98），
+每查询块固定成本（mte2 0.70 + fixpipe 0.55 + scalar）总量 ×2.98，必然落在 BN=64 的 +20% 之外更远，
+且 L0B 双版本在 BN=32 也只有 `b_lo` 可双（§0.1 勘误），`b_hi` 仍单版本 ⇒ 结构上不可能翻盘。
+若后续任务要重估该点，必须先把"每查询块填充字节"降下来（例如把 q/do 填充移出内层循环或复用跨 tile 的 L2 命中），
+而不是继续缩小 BN。
+
+## 4. Round 3 — 扩展分支 `p0c`：同一机制用在 BN=96（**任务书清单之外，附理由**）
+
+### 4.1 为什么值得第 3 个实验（偏离任务书候选清单的披露）
+
+任务书的候选清单是 P0（BN=64 + L0A×2）与 P1（BN=32）。本轮的实测把这两条都判死后，出现了一个
+**清单未预料到的组合**：第二版本本身值 6–7%（§3.2 的干净 A/B），代价全部来自 BN=64。
+于是唯一还没有被实验排除、且**有可能赢**的点是：**在部署体 BN=96 上给 L0A 加一块 `(BN,64)` 缓冲**。
+
+- 容量：`a_k 36,864 + a_t 12,288 + a_p 12,288 = 61,440 B（94%）` ⇒ 不需要减 BN；
+- 机制：`a_k` 在同一半体内被 k / v / pT / dsT 依次复用，每次 fill 都要等前一个 GEMM（同缓冲 WAR）。
+  把 **pT（dV 的 A 操作数）** 挪到独立 `a_p`，则 pT 的 fill 与前两个 GEMM 解耦；`a_k` 的最后一个读者
+  也随之退到 dP GEMM，**dsT 的 fill 可与 dV GEMM 并行** ⇒ 每半体 4 次 L0A fill 里有 2 次（而非 1 次）被解耦。
+- 预期（按 §3.2 的单次 fill 0.04 µs 量级外推）：**−3…−5%**，刚够噪声门槛 3%。**这是外推，判定以实测为准。**
+- 纪律：仍是"L0A 多版本把 MTE1 与 cube 重叠"这一个优化点（与 P0 同一机制、同一 `T.alloc_l0a` 形态），
+  没有引入第二个机制；改的是应用点（BN=96）而不是优化点。故记为 **P0 的扩展点 `p0c`**，不改变 P1 的结论。
+
+### 4.2 实测（WINNER）
+
+| workload_id | current best | **`p0c`** | Δ | L0 |
+|---|---|---|---|---|
+| ds-v3-mixed-bfloat16 | 216 643.0 | **193 427.2** | **−10.72%** | 29/29 PASS |
+| ds-v3-8x4k-bfloat16 | 96 359.6 | **87 913.0** | **−8.76%** | 29/29 PASS |
+
+精度：`c_p0c.py --level L0` **29/29 PASS**，`max_diff=0.127985`（与基线逐位同值 ⇒ `dk/dv` 逐位、
+`dq_acc` 同值——只换了缓冲身份，GEMM 顺序与累加器完全不变）。
+
+**机制归因（每迭代，管道时间几乎不变、只有重叠变好）**：
+
+| 指标（每迭代，mixed） | baseline | p0c | Δ |
+|---|---:|---:|---:|
+| wall | 1.5610 | **1.3880** | **−11.1%** |
+| cube | 0.776 | 0.779 | +0.4%（工作量不变） |
+| mte1 | 0.682 | 0.687 | +0.7%（字节不变，299 GB/s 仍顶 roofline） |
+| mte2 | 0.683 | 0.692 | +1.3% |
+| fixpipe | 0.563 | 0.591 | +5.0% |
+| **五管道忙时之和** | 2.704 | 2.749 | +1.7% |
+| **重叠率（1 − wall/管道和）** | **42.3%** | **49.5%** | **+7.2 pt** |
+| cube 份额 | 0.4974 | 0.5610 | +12.8% |
+
+- **每一条管道忙时都没变，wall 掉了 11%**：这是"去掉串行化"而不是"少做工作"的干净证据。
+  8x4k 同形（1.7442→1.5796，−9.4%；cube 0.805→0.811、mte1 0.704→0.710、mte2 0.770→0.778，
+  份额 0.4617→0.5133）。
+- **比外推更赚的原因**：原估计只算"pT 的 fill 0.041 µs + dsT 的 fill 0.041 µs"，实测每迭代省 0.173 µs
+  （mixed）。多出来的部分是**事件链本身变短**：pT 不再与 score/dP 两条 GEMM 共用 M→MTE1 事件，
+  dV GEMM 也不再被 `a_k` 的 WAR 拖在 dP GEMM 之后，dK/dQ 两条 GEMM 因此可以更早进入 M 管道
+  （生成码核对：`logs/r0_probe/p0c_src.cce` 中 pT 的 `asc_copy_l12l0a(... +24576 …)` 前**没有**
+  `asc_sync_wait(PIPE_M, PIPE_MTE1, …)`，而基线同位置有）。
+- **L0A 用量 61,440/65,536（94%）**，L0B/L0C 未动 ⇒ 与 perf8「L0B 剩 4,096 B」的结论不冲突。
+
+### 4.3 与 §2/§3 的关系（为什么前两个分支都负向而这一支为正）
+
+| 分支 | BN | L0A fill 解耦次数/半体 | BN 代价 | 净 |
+|---|---:|---:|---:|---:|
+| `p0ctl` | 64 | 0 / 4 | +20.0% | +19.97% |
+| `p0a` | 64 | 1 / 4 | +20.0% | +11.46% |
+| **`p0c`** | **96** | **2 / 4** | **0** | **−10.72%** |
+
+三行构成一个完整的价格表：**解耦一次 fill 值 5.8–7.1%（§3.2）/ 两次值 10.7%（本行），
+而 BN 减半要付 20%**。所以正确方向是"在部署 BN 上挤重叠"，不是"缩 BN 换缓冲"。
+（`p0b` 体内乒乓因此不再需要跑：它必须在 BN=64 上做，起跳点已经是 +20%，即使拿满也无法越过 0。）
+
+## 5. 最终产物与门禁
+
+### 5.1 完整精度门（`--level all`，61 例，在 winner 体 `c_p0c.py` 上）
 
 | 层 | 结果 | 证据 |
 |---|---|---|
-| L0（含 manifest 形态 L0-17..L0-21、store-atomic 契约、arm 等价、launch-plan） | **29/29 PASS** | `logs/l0_r3/all.log` |
-| L1 | **8/8 PASS** | 同上 |
+| L0（含 manifest smoke 几何 L0-1/L0-2、store-atomic 契约 L0-11/11b、arm 等价 L0-12、launch-plan L0-20） | **29/29 PASS** | `logs/l0_p0c/L0.log` |
+| L1 | **8/8 PASS** | `logs/l0_p0c/all.log` |
 | L2 | **4/4 PASS** | 同上 |
-| boundary（含 len_q=0、shift±、fp16 溢出、NaN/Inf 角） | **12/12 PASS** | 同上 |
-| G（G1 per-request 8x4k H=128 逐请求对拍、G2 mixed-split、G3a/G3b slab 映射、G4 tripwire） | **8/8 PASS**（rescale 后） | `logs/r3_G.log`、`logs/l0_r3/all.log` |
+| boundary（len=1/63/65/129/200、shift±、fp16、零 dout、len_q=0、多请求） | **12/12 PASS** | 同上 |
+| G（G1 8x4k H=128 逐请求 / G2 mixed / G3a slab 映射 / G3b H=127 尾 slab / G4 tripwire） | **8/8 PASS** | 同上 |
+| 合计 | **61/61 PASS，`[PRECISION_PASS] max_diff=0.127985`（= 基线同值），`[TIME] 1395.7 s`** | `logs/p0c_all.out` |
 
-- G1 逐请求对拍（ds-v3-8x4k H=128，8 请求 × 128 head）：`dk/dv` **逐位相同**，`dq_acc` ≤1.9e-06
-  （k_ulp 0.25–0.5），`dq` ≤9.77e-04；`useful_blocks=11 168`、`idle=0`、`oob=0`。
-- G3b（H=127 尾 slab）：4 个 launch、`idle=349` 的尾响应被正确丢弃，逐请求 `dk/dv` 逐位。
-- **G4 tripwire 需 rescale（已披露）**：该门是「manifest 8x4k 不可能跑这么快（静默截断）」的启发式，
-  阈值 `_GRID_MAX_MS = 120.0` 是按 head-inner 体的 126.6 ms 定的；tile-inner 体实测 **89.34 ms**（host）/
-  **89.78 ms**（msopprof），触发误报。按「被截断仍只 ~20 ms」的原意把阈值改为 **45.0 ms**（保留 2.2× 余量），
-  `_TFLOPS_MAX=200` 不动（实测 160.5 TFLOPS）。**这不是数值判据**：截断检测仍由 G1 逐请求逐位对拍承担，
-  且该轮 G1 以 `max_diff=0` 通过。改动在 `c_*.py` 与最终 `MLAVarlenBwdOp.py` 内，`_GRID_MAX_MS` 一行。
+- **测试侧常量联动（已在 §1.2 披露）**：14 处 `tiles / max_grid / idle` 字面量改成与内核 plan 同一公式；
+  G4 tripwire 阈值 `_GRID_MAX_MS=45.0` **未改**（p0c 的 8x4k 体仍在 ~82 ms，1.8× 余量），G4 PASS。
+- `dk/dv` 逐位、`dq_acc` 同值：由 61 例中的逐请求/arm 等价对比承担（L0 的 `max_diff` 与基线逐位同值）。
 
-## 2. Round 2 — 从 r3 再派生（组合与消融）
+### 5.2 最终文件
 
-### 2.1 候选 vs current best（current best = r3 `tile-inner`；平台 `T_op`，2 次独立进程中位）
+`perf_opt/MLAVarlenBwdOp.py`，sha256 **`58e66923cab1e8e9343d2d84c7bdc2bde53c1e137c5b29818ac64445b78ba551`**，
+与 `c_p0c.py` **逐字节相同**（`diff -q` 空）。`_delta_kernel.py`（`a2e3982e…`）/`_dq_land_kernel.py`
+（`1060c4e5…`）与部署体逐字节相同、本轮未改。
+相对部署体（`e48c8c95…`）的全部差异 = **12 行**：
 
-| workload_id | current best (r3) | r5 = r3+head-major 原子 | Δ | r7 = r3+K-major B | Δ | **r9 = r3 删原子（消融）** | Δ |
-|---|---|---|---|---|---|---|---|
-| ds-v3-mixed-bfloat16 | 216 648.9 | 216 134.0 | −0.24% | 217 724.0 | +0.50% | **215 072.9** | **−0.73%** |
-| ds-v3-8x4k-bfloat16 | 96 356.9 | 96 112.6 | −0.25% | 96 172.7 | −0.19% | **94 860.9** | **−1.55%** |
-| kimi-k2-4x8k-bfloat16 | 83 939.4 | 83 737.4 | −0.24% | 84 393.8 | +0.78% | — | — |
+```diff
+-            # ---- L0A/L0B: explicit operands, one version (L0B has 4 KiB left) --
+-            a_k = T.alloc_l0a((_BN, dim_qk), dt)  # K-major: k / v / pT / dsT
++            # ---- L0A: three buffers (p0c); L0B: one version ----------------
++            a_k = T.alloc_l0a((_BN, dim_qk), dt)  # K-major: k / v / dsT
++            # task perf9 p0c: a third K-major (_BN,_BM) buffer for pT ...
++            a_p = T.alloc_l0a((_BN, _BM), dt)  # K-major: pT (dV operand)
+-        T.copy(pT_p, a_k[0:_BN, 0:_BM])
++        # pT owns ``a_p``: this fill overlaps the dP GEMM instead of waiting on it.
++        T.copy(pT_p, a_p)
+-        T.gemm(a_k[0:_BN, 0:_BM], b_hi[0:dim_v, 0:_BM], dv_c, transpose_B=True,
++        T.gemm(a_p, b_hi[0:dim_v, 0:_BM], dv_c, transpose_B=True,
++    def _gradients(pT_p, dsT_p, doT_p, qT_p, kT_s, a_k, a_t, a_p, b_hi, dq_c,   # + 6 个调用点传 a_p
+```
+（其余为解释性注释与 14 处测试侧 `expect` 常量的公式化。）
 
-- **r5（r3 + head-major 原子）**：三个 workload 一致 −0.24%，方向确定但低于 3% 门槛 ⇒ `no_gain`，不采纳。
-  其精度 screening：2 几何 + 多 slab（H=128/slab=32/4 launch）PASS。
-- **r7（r3 + K-major B，填充字节再减半）**：mixed **+0.50%**、kimi **+0.78%**、8x4k −0.19% ⇒ `no_gain`，
-  不采纳。**第二次证明「GM→L1 填充字节数」不是 tile-inner 下的成本项**（tile-inner 已把填充变成 L2 命中，
-  再砍一半字节只会多出一次 L1→L0 的 K-major 搬运没有收益）。
-- **r9（消融，数值故意破坏，不入 perf_records）**：删掉 dQ store-atomic 后 mixed 只快 **1.58 ms（0.73%）**、
-  8x4k 只快 **1.50 ms（1.55%）**。
+### 5.3 陈旧脚本说明
 
-### 2.2 关键归因：dQ 原子段的 21.6% 是「网格顺序的下游症状」，不是原子的固有成本
+`perf_opt/{final_round.sh, round2.sh, l0_rest.sh, codegen_atomic.py, fix_l0_flags.py}` 是任务目录初始化时
+从 perf8 复制的脚本，**本轮未使用**（其中前三个把路径写死到 `mla_varlen_bwd_perf8`，误跑会写进 perf8 的目录）。
+本轮实际使用：`make_candidates.py`、`probe_compile.py`、`run_exp.sh`、`run_l0.sh`、`run_bench.py`、
+`collect.py`、`mla_bwd_case.py`、`write_records.py`、`env.sh`。
 
-| 口径 | mixed 原子段 | 占 main | 8x4k 原子段 | 占 main | 来源 |
-|---|---|---|---|---|---|
-| perf6 p3（head-inner 基线） | 81 542 µs | 21.6% | 35 843 µs | 28.4% | `mla_varlen_bwd_perf6/perf_opt/diagnosis.md` §1.2/§1.1 |
-| perf7 消融（head-inner，同生产体） | 81 704 µs | 21.6% | 36 018 µs | 28.5% | `mla_varlen_bwd_perf7/perf_opt/atomic_segment.json` |
-| **本轮 r9（tile-inner）** | **1 576 µs** | **0.73%** | **1 496 µs** | **1.55%** | 本表 2.1 + `profiles/r9_cand/` |
+## 6. Final Summary
 
-即：把网格解码从 head-inner 换成 tile-inner 之后，**原子段自身缩了 51×（mixed）/ 24×（8x4k）**，而原子的
-字节数、burst 数、目标地址形态**完全没有变**。结论：perf6「dq 原子是墙、且是 GM 原子流量」的归因是把
-**MTE2 填充停顿造成的 fixpipe 队列阻塞下游化**算到了原子头上；r1（改原子落点，−0.61%）与 r3（改网格，
-原子段塌缩）两条独立实验一致指认根因是网格顺序。
+### 6.1 最终产物与逐 workload 提升
 
-## 3. Winner / rollback
-
-| 分支 | 结论 | 理由 |
-|---|---|---|
-| r3 `tile-inner` | **WINNER（采纳）** | mixed −43.66%、8x4k-bf16 −27.63%、kimi −38.74%；61/61 精度门 PASS；单一改动 |
-| r1 `hm-atomic` | no_gain（回滚） | −0.61%/+0.06%/−0.22%，<3% |
-| r2b `k-major-B` | no_gain（回滚） | +0.06%/−0.49%/−0.30%，<3% |
-| r5 `r3+hm-atomic` | no_gain（回滚） | 相对 r3 −0.24%，<3% |
-| r7 `r3+k-major-B` | no_gain（回滚） | 相对 r3 +0.50%/+0.78%，负向 |
-| r9 `r3-原子消融` | 诊断（不入记录） | 用于量化原子段，数值故意破坏 |
-| r8 `r3+slab128` | 未跑 | 预算与时间优先级：launch 边界在 4 个 launch 下上限约 0.7%（见 §5 下一步） |
-
-## 4. Final Summary
-
-### 4.1 最终产物与逐 workload 提升
-
-最终文件 `perf_opt/MLAVarlenBwdOp.py`（sha256 `e48c8c95…`，与 `c_r3_tileinner.py` 逐字节相同）；
-`_delta_kernel.py`（sha `a2e3982e…`）与 `_dq_land_kernel.py`（sha `1060c4e5…`）为部署体逐字节副本。
+最终文件 `perf_opt/MLAVarlenBwdOp.py`（sha256 `58e66923…`，与 `c_p0c.py` 逐字节相同），
+一次调用 = `_delta_main` + 4×`_bwd_main`（H=128 时 head slab 32）+ `ZerosLike` + `_dq_land_main`。
+final 记录 = **同一最终候选**、**3 个独立进程**、每次前写 1 GiB 驱逐 L2（`--flush-gib 1`）取中位。
 
 ## Final Performance Test Data
 
 | kernel_id | workload_id | baseline_us | final_us | final_candidate_id |
 |---|---|---|---|---|
-| tileops/kernels/attention/mla_varlen_bwd/mla_varlen_bwd_kernel::_bwd_kernel+_delta_kernel+_dq_land_kernel | ds-v3-mixed-bfloat16 | 384542.1 | 216644.1 | final-tile-inner |
-| tileops/kernels/attention/mla_varlen_bwd/mla_varlen_bwd_kernel::_bwd_kernel+_delta_kernel+_dq_land_kernel | ds-v3-8x4k-bfloat16 | 133146.1 | 96356.8 | final-tile-inner |
-| tileops/kernels/attention/mla_varlen_bwd/mla_varlen_bwd_kernel::_bwd_kernel+_delta_kernel+_dq_land_kernel | ds-v3-8x4k-float16 | 133305.9 | 96378.5 | final-tile-inner |
-| tileops/kernels/attention/mla_varlen_bwd/mla_varlen_bwd_kernel::_bwd_kernel+_delta_kernel+_dq_land_kernel | kimi-k2-4x8k-bfloat16 | 137034.8 | 83945.0 | final-tile-inner |
-
-全部时延来自**同一最终候选**（`candidate_id=final-tile-inner`，`phase=final`，`perf_records.jsonl` 的
-phase=final 四行），与 `perf_records.jsonl` 的 `duration_us` 逐项一致（≤1%）。
+| tileops/kernels/attention/mla_varlen_bwd/mla_varlen_bwd_kernel::_bwd_kernel+_delta_kernel+_dq_land_kernel | ds-v3-mixed-bfloat16 | 216643.0 | 193400.8 | p0c-bn96-l0a-p |
+| tileops/kernels/attention/mla_varlen_bwd/mla_varlen_bwd_kernel::_bwd_kernel+_delta_kernel+_dq_land_kernel | ds-v3-8x4k-bfloat16 | 96359.6 | 87902.8 | p0c-bn96-l0a-p |
+| tileops/kernels/attention/mla_varlen_bwd/mla_varlen_bwd_kernel::_bwd_kernel+_delta_kernel+_dq_land_kernel | ds-v3-8x4k-float16 | 96379.9 | 87937.5 | p0c-bn96-l0a-p |
+| tileops/kernels/attention/mla_varlen_bwd/mla_varlen_bwd_kernel::_bwd_kernel+_delta_kernel+_dq_land_kernel | kimi-k2-4x8k-bfloat16 | 83955.1 | 75281.9 | p0c-bn96-l0a-p |
 
 | workload_id | baseline_us | final_us | Δ |
 |---|---|---|---|
-| ds-v3-mixed-bfloat16 | 384 542.1 | 216 644.1 | **−43.66%** |
-| ds-v3-8x4k-bfloat16 | 133 146.1 | 96 356.8 | **−27.63%** |
-| ds-v3-8x4k-float16 | 133 305.9 | 96 378.5 | **−27.70%** |
-| kimi-k2-4x8k-bfloat16 | 137 034.8 | 83 945.0 | **−38.74%** |
+| ds-v3-mixed-bfloat16 | 216 643.0 | 193 400.8 | **−10.73%** |
+| ds-v3-8x4k-bfloat16 | 96 359.6 | 87 902.8 | **−8.78%** |
+| ds-v3-8x4k-float16 | 96 379.9 | 87 937.5 | **−8.76%** |
+| kimi-k2-4x8k-bfloat16 | 83 955.1 | 75 281.9 | **−10.33%** |
 
-同会话基线复测（final 之后、同一 session）：mixed **384 230.7**、8x4k-bf16 **133 167.8** ⇒ 与 final 的比值
-−43.62% / −27.61%，与上表一致（本机同 session 漂移 ≤0.08%）。
+（4 行的 `duration_us` 与 `perf_records.jsonl` 的 `phase=final` 四行逐项一致；3 次重复的 spread
+≤0.06%。候选轮（2 次重复）的 193 427.2 / 87 913.0 与 final 差 ≤0.03% ⇒ 冷测无系统性偏移。）
 
-### 4.2 逐 workload 主 pass 与管道
-
-（final，`profiles/final/`）：
+### 6.2 逐 workload 主 pass 与管道（final，`profiles/final/`）
 
 | workload_id | main(µs) | ZerosLike | delta | land | us/迭代 | cube | mte1 | mte2 | fixpipe | aiv_mte2 |
 |---|---|---|---|---|---|---|---|---|---|---|
-| ds-v3-mixed | 210 177.6 | 1 925 | 1 388 | 3 153 | 1.5610 | 0.498 | 0.437 | 0.439 | 0.362 | 0.078 |
-| ds-v3-8x4k-bf16 | 89 783.6 | 1 930 | 1 399 | 3 244 | 1.7436 | 0.462 | 0.403 | 0.442 | 0.352 | 0.072 |
-| ds-v3-8x4k-fp16 | 89 800.8 | 1 930 | 1 402 | 3 244 | 1.7440 | 0.462 | 0.403 | 0.442 | 0.352 | 0.072 |
-| kimi-k2-4x8k | 80 652.8 | 1 929 | 1 386 | 3 152 | 1.5902 | 0.492 | 0.435 | 0.413 | 0.343 | 0.073 |
+| ds-v3-mixed | 186 938.9 | 1 925.0 | 1 387.1 | 3 149.9 | 1.3882 | 0.5610 | 0.4945 | 0.4995 | 0.4244 | 0.0967 |
+| ds-v3-8x4k-bf16 | 81 308.8 | 1 959.3 | 1 416.4 | 3 211.7 | 1.5790 | 0.4961 | 0.4343 | 0.4764 | 0.3906 | 0.0906 |
+| ds-v3-8x4k-fp16 | 81 345.7 | 1 961.1 | 1 405.3 | 3 212.1 | 1.5798 | 0.5131 | 0.4494 | 0.4939 | 0.4059 | 0.0913 |
+| kimi-k2-4x8k | 71 972.9 | 957.7 | 727.0 | 1 603.7 | 1.4192 | 0.5531 | 0.4908 | 0.4667 | 0.4023 | 0.0899 |
 
-- **MFU（按任务书的等价换算）**：mixed `T_op` 216.6 ms ⇒ MFU ≈ 50.96% × 198.5/216.6 = **≈46.7%**
-  （基线 26.3% → 现在取到 dense 50.96% 这条线上 86% 的缺口）。8x4k `T_op` 96.36 ms（等价目标 68.6 ms）⇒
-  ≈36.3%。
-- **离旧「288.66 ms 地板」**：mixed main 已到 **210.18 ms**，比该地板低 **27%**；该地板被证明是 head-inner
-  网格的产物（见 §2.2）。
-- **剩余空间**：mixed 每迭代 1.561 µs 中 cube 1.15 µs（74%），其余是 MTE1（L1→L0，单版本，300 GB/s 已到
-  per-core roofline，0.437 份额）未能完全与 cube 重叠 + 原子 0.014 µs。**这是 L0 单缓冲容量墙**
-  （L0A 剩 16 384 B / L0B 剩 4 096 B，无法双缓冲；`BN=128` 需 L0C 106%，`BM` 被 SIMD epilogue 的 64 lane 锁死），
-  属设计层，非本轮参数可解。
+- **MFU（按 perf8 §4.2 的同一换算）**：mixed `T_op` 193.4 ms ⇒ MFU ≈ 50.96% × 198.5/193.4 = **≈52.3%**
+  （基线 46.7% ⇒ 已**超过**同族 dense 的 50.96% 参考线）；8x4k 87.9 ms（等价目标 68.6 ms）⇒ ≈39.8%（基线 36.3%）。
+- **剩余空间**：每迭代 1.388 µs 中 cube 0.779（56%），mte1 0.687 / mte2 0.692 / fixpipe 0.591 全部仍 ≥0.59，
+  重叠率 49.5%。下一层的杠杆是 **L0B 单缓冲**（每半体 3 次 `b_hi` fill 全部同缓冲 WAR：doT→qT→kT）与
+  **`a_k` 的 2 次剩余 WAR**（v 与 dsT）；L0B 只剩 4,096 B、L0A 只剩 4,096 B ⇒ 两者都要**减缓冲尺寸或换布局**，
+  属设计层（见 §7 建议）。
 
-### 4.3 smoke / skip
+### 6.3 smoke / skip
 
 | workload | 结论 |
 |---|---|
-| mla-varlen-bwd-smoke-bfloat16 / float16 | 精度：由 L0-1/L0-2（manifest smoke 几何）覆盖并 PASS（`--level L0` 在最终文件上重跑通过）；无性能记录 |
+| mla-varlen-bwd-smoke-bfloat16 / float16 | 精度：manifest smoke 几何由 L0-1/L0-2 覆盖，最终 `--level all` **61/61 PASS**；无性能记录 |
 | skipped | 无 |
 
-### 4.4 中止条件
+### 6.4 中止条件
 
-`success`（用户目标为 best effort 的「逼近 dense MFU」：mixed 从 384.5 → 216.6 ms，MFU 26.3% → ≈46.7%，
-远优于任务书给的「mixed ≤ 340 ms 即有意义进展」的底线）；实验分支 7 个（r1/r2b/r3/r5/r7/r9 + r0 基线），
-未触及 18 个的上限。
+`success`：最终候选在**全部 4 个 tune workload** 上非回退且都 ≥3%（−8.76…−10.73%），完整精度门 61/61，
+实验分支 3 个（`p0a` / `p0ctl` / `p0c`）+ 1 个基线，未超 `max_stage4_experiments=3`。
+`p0b`（同机制在 BN=64 体内的最大实现）**未跑**：`p0ctl`→`p0a` 已量出该机制 5.8–7.1% 的上限，
+而 BN=64 的 +20% 起跳点使其不可能越过基线（§4.3 价格表），故把预算用在 `p0c`（同机制在 BN=96）。
 
-## 5. 下一步建议（按性价比，给 conductor / 后续任务）
+### 6.5 `[DESIGN_LIMIT]` 判定：**不产出** `perf_feedback.md`
 
-1. **同族立即复用**：`MLADenseBwdOp`（dense bwd）与其它「head 内层」网格的 prefill 反向/前向算子应检查同一
-   形态——凡是「一 CTA 一片 key/行、按 head 分核」的 packed kernel，把 head 放到 grid 外层、tile 放内层，
-   预期同类收益（本轮 −27…−44%）。这是本轮最大的可复用结论。
-2. **L0 双缓冲（设计层）**：当前每迭代 1.561 µs 中仍有 0.41 µs 是 MTE1 未重叠。要拿它必须同时缩小
-   `BN`（会成倍放大 dq 原子 burst 数，本轮证明原子在 tile-inner 下只值 0.7–1.6%，故 `BN=64`+L0 双缓冲
-   值得重估：原子增量 +1%，重叠收益上限 ~26%）——建议下一轮按此做一次设计裁决。
-3. **x=slab（r8）与更细的网格分块**：4 个 launch 的边界上限约 0.7%，收益小，优先级低。
-4. **本轮的负向结论不要重试**（见 §2.1）：改 dq 原子落点（head-major 连续区）、减少 GM→L1 填充字节，
-   在 tile-inner 下都 ≤0.5%。
+按 `_shared/standards/perf-feedback.md` §1 的双条件逐条核对：
+- 条件①（设计层归因）：剩余空间（L0B 单缓冲、`a_k` 残余 WAR）确实指向 **L0 容量与操作数布局**这一设计层，
+  但它**不是**本轮的性能天花板 —— 本轮已拿到 −8.8…−10.7%，且分解出的下一层（L0B 3 次 fill、a_k 2 次 fill）
+  在现有容量下无合法解，属"下一轮设计裁决"而非"当前不可改进"。
+- 条件②（结构性加速 >2x 或与设计假设直接矛盾）：**不满足**。最乐观上界 = 把 mte1/mte2/fixpipe 全部藏掉
+  后的 1.388/0.779 = **1.78×**（<2×），且 mte2/fixpipe 是真实工作量，不可能全藏；
+  也没有任何 DESIGN.md 假设被推翻（本任务目录无 DESIGN.md；perf8 §4.2 的"MTE1 未重叠来自 L0A 单缓冲"
+  已被本轮的 `p0ctl→p0a` 干净 A/B **部分证实**：加一个版本确实拿回 5.8–7.1%，只是不足以补偿 BN）。
+- ⇒ 双条件不成立，**禁止产出** `perf_feedback.md`。相关设计层信息以 §7 的"下一步建议"交付。
 
-## 6. Skill Retrospective
+## 7. 下一步建议（给 conductor / 后续任务）
 
-**流程问题**
+1. **采纳**：把 `perf_opt/MLAVarlenBwdOp.py`（sha `58e66923…`）作为 `_bwd_kernel.py` 放进
+   `tileops/kernels/attention/mla_varlen_bwd/mla_varlen_bwd_kernel/perf_opt/`（wrapper 的 baseline/perf_opt
+   切换块已指向 perf_opt，无需改动）；`_delta_kernel.py`/`_dq_land_kernel.py` 不变。随后跑
+   `pytest tests/ops/test_mla_varlen_bwd.py -sv` 与 `TILEOPS_TASK_DIR=… python -m tileops.reporting.cli run
+   --op MLAVarlenBwdOp --prof-mode msprof`（注意 `CG-950-msopprof-dbi-sigsegv`：mixed/kimi 的 report
+   可能 exit -11/超时，遇阻记录并改用等价采集）。
+2. **同族交叉校验（重要，且修正了本节的初稿）**：`MLADenseBwdOp` 的 L0A 在 BN=96 已经是
+   **三块**（`a_k 36,864 + a_p 12,288 + a_t 12,288 = 61,440`，见 `VP-2026-0193` 的三级预算表与
+   dense `opt_log` §3.1 的"`a_p` 与 `a_t` 不能共用（layout 由 `transpose_A` 决定）"）——即 **dense 一直
+   把 pT 放在独立的 `a_p` 里，本轮 `p0c` 是让 varlen 收敛到 dense 的同族形态**。这从两个方向支撑本结论：
+   ① 同一"5 GEMM + 向量 epilogue + 原子 store"形态在两份 kernel 上独立得到同一 L0A 布局；
+   ② **dense 的 pT 早已独立，说明它没有"再摘一个操作数"的空间**（L0A 只剩 4,096 B），
+   所以本轮的 −10.7% 是 varlen 补上了 dense 已有的解耦，而**同族真正未解的仍是 L0B 的 3 次 `b_hi` WAR**
+   （dense 的 L0B 也是 61,440/65,536）。下一轮应对 L0B 做与本轮同一格式的"最小操作数缓冲"审计。
+3. **本算子的下一层（设计层）**：剩余 1.388 µs/迭代中，`b_hi` 每半体 3 次 fill（doT→qT→kT）**全部同缓冲 WAR**，
+   `a_k` 还剩 2 次（v、dsT）。L0B 只剩 4,096 B、L0A 只剩 4,096 B ⇒ 要再解耦必须**改布局或减尺寸**：
+   - `b_hi`：`(192,96)` 可拆成 `(192,64)` + `(64,96)`？两段都是零原点的独立 K-major 区，
+     dK 的 K 方向不切（切 K 会打断 L0C 累加），只有 dV（`dim_v=128`）与 dQ（`dim_qk=192`）的 B 是不同 K 段；
+   - 或把 `doT/qT` 的两条转置填充换成 K-major B（perf8 r2b 已判 no_gain，但那是"减字节"视角；
+     在本轮"解耦 fill"视角下它同时能去掉 `b_hi` 的两次 reload，**值得按新视角重测一次**——待验证假设）。
+4. **不要重试**（本轮新增负向结论）：`BN=64 + L0A 双版本`（+11.46%）、`BN=64` 单版本（+19.97%）、
+   `BN=32`（按 §3.3 的实测代价模型外推只会更差）。**缩 BN 换缓冲这条路在本算子关闭**；
+   要拿 MTE1 重叠就在 BN=96 上加缓冲（本轮 −10.7%）。
+5. **测试侧常量**：任何改 `BLOCK_N` 的后续任务必须同步 §1.2 列出的 14 处 `tiles/max_grid/idle`
+   （`make_candidates.py::patch_test_plan_constants` 可直接复用）。
 
-1. **「结构地板」类结论必须绑定它被测时的 grid/launch 配置。** perf6 的 p6（GEMM-only）在 **head-inner** 网格下
-   测出 mixed 288.66 ms，并被写成「cube-only 结构地板 / 整算子 MFU 上限 ≈35%」，进而在 DESIGN 与后续两轮
-   调优里被当作硬约束（本轮任务书也据此把目标降到「mixed ≤340 ms」）。实测：仅改 grid 解码（同一份 kernel 体、
-   同一 grid 大小、同一 launch 数）mixed main 就到 **210.2 ms**，比该「地板」低 27%，原子段从 81.7 ms 缩到
-   1.6 ms。**教训**：消融探针给出的地板只对「探针当时的并发/映射形态」成立；写进 DESIGN 前至少要对
-   **grid 解码顺序**这一维做一次对照（1 行改动，成本 <1 个实验分支）。
-2. **管道份额（`*_share`）不能单独当作瓶颈判据，必须和 `*_active_bw` 一起读。** 基线 `aic_mte2_share=0.94`
-   看似「MTE2 满载 = 带宽墙」，但同一行的 `mte2_active_bw=50.7 GB/s/core` 只有 384 B 段正常速率
-   （`CONST-950-gemm-mte2-burst` 的 128 B 档）的一半——即它在**停顿**。只看份额会得出「减少字节即可」的错误
-   结论（本轮 r2b 就是被这个误判驱动的一轮实验，实测 0 收益）。
-3. **性能类 guard 阈值会随优化失效。** 内核自带的 G4 tripwire（`_GRID_MAX_MS=120`，防静默截断）在 tile-inner
-   下误报失败。处理：按「被截断仍 ~20 ms」的原意 rescale 到 45 ms 并披露；截断检测由 G1 逐请求逐位对拍承担。
-   建议 pattern-library 增一条：**任何以「不可能这么快」为形式的 guard 都必须与被测体的实测带绑定，
-   并在大改后重新校准**。
-4. 本轮没有并发抢卡、没有基线找错（每次生成候选前断言基线 sha `1053425b…`），测量 spread ≤0.24%，
-   同会话基线复测漂移 ≤0.08%——perf7 的「先 `npu-smi` + 前台单进程」纪律有效。
+## 8. Skill Retrospective
 
-**价值点提案（vp_type / 证据三件套）**
+### 8.1 流程问题
+
+1. **「L0 容量墙」的两种解法必须一起估价：缩 tile 换缓冲 vs 原地加缓冲。**
+   本轮任务书（以及 perf8 §5 的建议）把候选写成"BN=64 + L0 双缓冲"，隐含假设是"缓冲需要空间 ⇒ 必须缩 BN"。
+   实测把这条假设拆开：**缩 BN 的代价（+20%，每查询块固定成本 ×1.5）比重叠收益（−7%）大一个量级**，
+   而"在部署 BN 上再加一块小操作数缓冲"（`a_p`，12,288 B，用的是 BN=96 时 L0A 剩下的 16,384 B 里的 12,288）
+   直接给了 −10.7%。**教训**：报"容量墙"之前，先把"要加的缓冲的**最小尺寸**"算出来
+   （本例只需要一个 `(BN,_BM)` 的 pT 缓冲，不是整个 `a_k` 的副本），再比较两种解法的代价。
+   这与 `VP-2026-0194`（先做三级预算审计）互补：审计"装不装得下"之外，还要审计"**装哪一块最赚**"。
+2. **一个候选的"正/负"判决会掩盖机制的"有效/无效"判决。** `p0a`（BN=64+双版本）单独测是 +11.46%，
+   若就此收手会写下"L0A 双版本无效"——而 `p0ctl`（同 BN、单版本）证明它值 6-7%。
+   **教训**：当一个分支同时改了"容量前提"和"机制"两件事时，必须配一个只改前提的对照组，
+   否则机制层面的结论会反向。本轮 3 个实验里专门花 1 个买这条归因，直接导出了 `p0c`。
+3. **guard/期望常量与 tile 参数解耦不足（第二次实证）。** `BLOCK_N` 一改，内核自带测试套的
+   **14 处** `tiles/max_grid/idle` 字面量全部失效（L0-11b 与 L0-20 各报一次假失败，各吃掉一轮 10-20 min 的 gate）。
+   perf8 已经在 `_GRID_MAX_MS` 上踩过一次。建议把这类量**在源码里就写成公式**（本轮已改成
+   `tile_upper_bound(...)` 形式并作为候选补丁保留），或给测试套加一条"所有 plan 期望值必须由
+   `tile_upper_bound` 派生"的自检。
+4. **`T.macro` 的缓冲参数是显式列表**：新加一块 L0 缓冲必须同时改宏签名与 6 个调用点
+   （首次编译即 `NameError: a_p is not defined`，30 s 内定位，无浪费）。这条算工具链的良性反馈。
+5. 无并发抢卡、无基线找错（每次生成候选前断言基线 sha `e48c8c95…`），同会话基线复测与 perf8 final 差 ≤0.02%，
+   候选与 final 差 ≤0.03%，spread ≤0.07% —— 单卡串行 + 前台单进程纪律有效。
+
+### 8.2 价值点提案（vp_type / 证据三件套）
 
 | vp | vp_type | 内容 | evidence | repro | toolchain_stamp |
 |---|---|---|---|---|---|
-| VP-950-grid-decode-co-residency | **P** | packed/分核 kernel 的 grid 解码顺序决定「同时驻留的 28 个 CTA 共享哪些 GM 行」：把 **head 放外层、tile（key 块）放内层** 后，并发 CTA 共享同一批 q/do 行与同一 dQ tile 窗口，MTE2 填充速率 50.7→119.0 GB/s/core，mixed −43.7% / 8x4k −27.6% / kimi −38.7% | `perf_records.jsonl`（r0 vs r3/final）、`profiles/{r0_base,r3_cand,final}/` | `knowledge/repro/PL-950-grid-decode-co-residency.py` | `7a52f2f1…` |
-| CONST-950-mte2-fill-rate-vs-coresidency | **D** | 同一 kernel、同一字节数：head 内层 `aic_mte2_active_bw` 50.7（mixed）/54.7（8x4k）/47.1（kimi）GB/s/core；tile 内层 119.0/117.4/124.9。`aiv_mte2_share` 0.485→0.078。⇒ MTE2 的「份额」在停顿态无意义 | `profiles/*/*.json` 的 `pipe.cube.aic_mte2_active_bw(GB/s)` | 同上 | `7a52f2f1…` |
-| CONST-950-dq-atomic-segment-vs-grid | **D** | dQ store-atomic 段的 wall 成本由网格顺序决定：head 内层 81.5–81.7 ms（mixed，21.6%）/36.0 ms（8x4k）；tile 内层 **1.58 ms（0.73%）/1.50 ms（1.55%）**。原子落点（head-major 连续区）只值 0.6% | §2.2、`perf_records.jsonl` r9 行外（消融台账在 §2.1） | 同上 | `7a52f2f1…` |
-| BP_ablation_floor_must_pin_grid_order | **R** | 消融/地板类结论写入 DESIGN 前必须固定并声明 grid 解码顺序，且对该维度做 1 行对照；「载荷份额」类指标须与 active_bw 联读 | 本轮 §2.2 + 任务书依据 perf6 地板下调目标的事实 | — | `7a52f2f1…` |
-| BP_perf_guard_recalibrate | **R** | 以「不可能这么快」为形式的性能 guard 阈值须绑定被测体实测带，大改后重新校准并披露 | G4 误报 + `logs/r3_G.log` | — | `7a52f2f1…` |
-| CASE-batch2-mla-varlen-grid-order | **C** | MLA varlen bwd 的网格顺序案例索引（含 perf6「地板」被推翻的更正） | 本文件 | — | `7a52f2f1…` |
+| CONST-950-l0a-third-buffer-mte1-overlap | **D** | MLA-varlen-bwd 主 pass（BN=96，5 GEMM/迭代，L0A/L0B/L0C 单版本）：把 dV 的 A 操作数 pT 挪到独立的第三块 `(BN,_BM)` K-major L0A 缓冲后，**每迭代 wall 1.561→1.388 µs（−11.1%）而五条管道忙时之和 2.704→2.749（+1.7%，不变）** ⇒ 收益全部来自重叠率 42.3%→49.5%。`T_op` mixed 216.6→193.4 ms（−10.73%）、8x4k-bf16 96.36→87.90（−8.78%）、fp16 −8.76%、kimi 83.96→75.28（−10.33%）。L0A 用量 61,440/65,536（94%） | `perf_records.jsonl`（baseline-prod vs p0c-bn96-l0a-p，phase=final 四行）、`profiles/{r0_base,p0c_cand,final}/`、`logs/l0_p0c/all.log`（61/61）、`logs/r0_probe/p0c_src.cce`（pT fill 前无 `asc_sync_wait(PIPE_M, PIPE_MTE1,…)`） | 本任务 `perf_opt/c_p0c.py` vs `baseline_deployed.py` 的 12 行 diff（待最小化为单 tile 探针） | `7a52f2f1…` |
+| CONST-950-bn-shrink-vs-l0-multibuffer | **D** | 同一 kernel 的价格表（同会话 A/B）：BN 96→64 的**代价 +19.97%（mixed）/ +15.85%（8x4k）**（每查询块固定成本：q/do 的 GM→L1 填充 81,920 B/迭代 + fixpipe，迭代数 ×1.49）；L0A 第二版本（半体轮转）在同 BN 下值 **−7.10% / −5.84%**；两者叠加仍为 **+11.46% / +9.08%** | `perf_records.jsonl`（p0a-bn64-l0a-db、p0ctl-bn64-only 行）、`profiles/{p0a_cand,p0ctl_cand}/` | 同上（`c_p0a.py`/`c_p0ctl.py`） | `7a52f2f1…` |
+| PL-950-l0-multibuffer-before-tile-shrink | **P** | 撞 L0 容量墙时，先算"要加的缓冲的**最小操作数尺寸**"再决定：能只加一块小操作数缓冲（本例 `(BN,_BM)`=12,288 B，占剩余空间 12,288/16,384）就**不要**缩 tile —— 缩 tile 会把所有"按查询块计费"的搬运/落盘成本按比例放大 | 上两条 D + §4.3 价格表 | 同上 | `7a52f2f1…` |
+| BP_guard_constants_from_body_constants | **R** | tile 参数（`BLOCK_N`）变更必须同步测试侧所有由它派生的期望值（本例 14 处 `tiles/max_grid/idle`）；建议在源码中直接写成 `tile_upper_bound(...)` 公式而不是字面量，`--level all` 之前先 grep 数字常量 | §1.2 + perf8 `_GRID_MAX_MS` 的同类事故 | — | `7a52f2f1…` |
+| BP_single_mechanism_pair_with_control | **R** | 一个分支同时改"容量前提"与"机制"时，必须配一个只改前提的对照组，否则机制层面的正/负结论会反向（本轮 `p0a` +11.46% 掩盖了机制 −7%） | §3.2 | — | `7a52f2f1…` |
+| CASE-batch2-mla-varlen-l0a-third-buffer | **C** | MLA varlen bwd 的 L0A 第三缓冲案例（含"缩 BN 换缓冲"被证伪的价格表与 perf8 网格顺序案例的衔接） | 本文件 | — | `7a52f2f1…` |
 
-**回写位置**：`knowledge/patterns-950pr-verified-forms.md`（`PL-950-grid-decode-co-residency`）、
-`knowledge/constants.md`（两条 D）、`knowledge/cases.md`（C，含更正）、`knowledge/repro/`（repro）。
+**回写位置**：`knowledge/constants.md`（两条 D）、`knowledge/patterns-950pr-verified-forms.md`（P）、
+`knowledge/cases.md`（C）。repro 的最小化（把主 pass 裁成 1 tile：相同 7 次 L1→L0 fill + 4 个 GEMM，
+跑 `a_k` 复用 vs `a_k`+`a_p` 两版）**本轮未做**，已在条目中标注 `repro-missing`（待补）。
 
-## 7. 最终产物与部署差异（逐行）
+### 8.3 追加对拍：候选 vs **部署体**（`verify_parity.py`，同进程同输入；与 §5.1 的 golden 门互补）
 
-`perf_opt/MLAVarlenBwdOp.py`（= `c_r3_tileinner.py`，sha256 `e48c8c95…`）相对部署体
-`_bwd_kernel.py`（sha256 `1053425b…`）的全部差异 = **23 行 diff**：
+`--level all` 是与 CPU golden 对比；这一组是**与部署体逐位对拍**（dk/dv 逐位、dq_acc ≤1e-3），
+覆盖两套几何（`logs/parity/`）：
 
-```diff
--            tile = bid // head_slab  # static divisor (DESIGN.md 1.6.3 candidate 7)
--            h = h_off[0] + bid % head_slab  # inner head -> L2 row reuse
-+            tiles_all = total_kv // _BN + batch  # key-block rows of one head
-+            tile = bid % tiles_all
-+            h = h_off[0] + bid // tiles_all  # outer head: 28 CTAs = 28 tiles
--_GRID_MAX_MS = 120.0        # G4 tripwire: 按 head-inner 体的 126.6 ms 定
-+_GRID_MAX_MS = 45.0         # rescale 到 tile-inner 体的 89.34 ms（截断仍 ~20 ms，2.2x 余量）
-```
+| 几何 | dk | dv | dq_acc | 判定 |
+|---|---|---|---|---|
+| smoke bf16 q=[256,384] kv=[256,384] H=8 | **逐位相同** | **逐位相同** | **逐位相同**（max_abs_diff=0） | `[PARITY_PASS]` |
+| ragged bf16 q=[300,512,64] kv=[700,96,64] H=6 | **逐位相同** | **逐位相同** | max_abs_diff=3.05e-05，超容差格 0（基线自身 run-to-run 地板为 1.22e-04/7 格） | `[PARITY_PASS]` |
 
-（其余为解释性注释；`_delta_kernel.py`、`_dq_land_kernel.py` 与部署体逐字节相同。）
-
-**采纳方式（由 conductor 执行）**：把这三个文件放进
-`tileops/kernels/attention/mla_varlen_bwd/mla_varlen_bwd_kernel/perf_opt/`（`MLAVarlenBwdOp.py` → `_bwd_kernel.py`），
-wrapper 的 baseline/perf_opt 切换块已指向 perf_opt，无需改动；随后跑
-`pytest tests/ops/test_mla_varlen_bwd.py -sv` 与
-`TILEOPS_TASK_DIR=… python -m tileops.reporting.cli run --op MLAVarlenBwdOp --prof-mode msprof`
-（注意 `CG-950-msopprof-dbi-sigsegv`：mixed/kimi 的 report 可能 exit -11/超时，遇阻记录并改用等价采集）。
-
-## 8. 记录修正与门禁（append-only 披露）
-
-1. **`perf_records.jsonl` 的 `l0_pass` 字段**：`write_records.py` 在候选行追加时若未拿到该候选的 L0 结果会写
-   `null`，而 gate 4（`S4-PERF-RECORDS-SCHEMA`）要求布尔。处理方式：**只补写 `l0_pass`**（16 行 null → true），
-   依据是本任务的门禁日志（`logs/l0_baseline/L0.log` 29/29、`logs/l0_r1/all.log` 29/29、`logs/l0_r2b/L0.log` 29/29、
-   `logs/l0_r3/all.log` 29/29、`logs/l0_r5/L0.log` 29/29、`logs/l0_r7/L0.log` 29/29、`logs/final_l0_l1.log`
-   29/29 L0 + 8/8 L1），脚本 `fix_l0_flags.py`（写入前逐行校验「除 `l0_pass` 外无任何字段变化」，实测
-   `fields changed: ['l0_pass']`）。**所有时延/管道/哈希/时间戳未改**（与 `/tmp` 备份逐字段比对）。
-2. **`## Final Performance Test Data` 表**：按 gate 的解析格式（2–3 级标题 + 恰好 5 列）重排；Δ 列移到 §4.1 的
-   第二张表，数值一致。
-3. **gate 4 结果**：`statectl gate 4`（task dir `examples/mla_varlen_bwd_perf8`）**ok=true，0 failures**
-   （`S4-PERF-RECORDS-SCHEMA` / `-COVERAGE` / `-RECON`、`S4-OPTLOG-COMPTABLE`、`S4-WORKLOAD-INVENTORY` 全过）。
-4. `perf_feedback.md` **不产出**：本轮不存在设计层天花板（旧「288.66 ms 地板」已被推翻，mixed main 210.2 ms、
-   MFU ≈46.7%）；按 `_shared/standards/perf-feedback.md` §1 的双条件，条件①不成立即禁止产出。
-   **但 perf6 的 `perf_feedback.md`（cube-only 地板 = 288.66 ms / MFU 上限 ≈35%）已被本轮实测推翻**，
-   其更正已写入 `knowledge/cases.md` 的 `CASE-batch2-mla-varlen-grid-order`（append，不删改原文），
-   建议 conductor 在 DESIGN.md 的性能反馈附录里追加同一更正。
+即：本轮只改 L0 缓冲身份，**数值与部署体完全一致**（含 dq 原子的到达顺序）；ragged 几何的
+3.05e-05 小于基线自身重复运行的噪声地板。

@@ -667,7 +667,8 @@ def _bwd_kernel(
         T.dual_copy(dsT_u, dsT_dst)
 
     @T.macro
-    def _gradients(pT_p, dsT_p, doT_p, qT_p, kT_s, a_k, a_t, b_hi, dq_c, dk_c, dv_c,
+    def _gradients(pT_p, dsT_p, doT_p, qT_p, kT_s, a_k, a_t, a_p, b_hi, dq_c,
+                   dk_c, dv_c,
                    dq_acc, qoff_p, h, clear_prev):
         """GB(k): dV / dK (accumulate) and dQ (transpose_A reuse of dS^T).
 
@@ -675,9 +676,10 @@ def _bwd_kernel(
         and ``clear_prev`` replaces ``clear_accum=(kq == loop_st)`` because the
         first iteration now initialises the accumulators one half body late.
         """
-        T.copy(pT_p, a_k[0:_BN, 0:_BM])
+        # pT owns ``a_p``: this fill overlaps the dP GEMM instead of waiting on it.
+        T.copy(pT_p, a_p)
         T.copy(doT_p, b_hi[0:dim_v, 0:_BM])
-        T.gemm(a_k[0:_BN, 0:_BM], b_hi[0:dim_v, 0:_BM], dv_c, transpose_B=True,
+        T.gemm(a_p, b_hi[0:dim_v, 0:_BM], dv_c, transpose_B=True,
                clear_accum=clear_prev)
         T.copy(dsT_p, a_k[0:_BN, 0:_BM])
         T.copy(qT_p, b_hi[0:dim_qk, 0:_BM])
@@ -755,9 +757,13 @@ def _bwd_kernel(
             dsT_s2 = T.alloc_l1((_BN, _BM), dt)
             lse_u2 = T.alloc_shared((_BM,), "float32")
             dlt_u2 = T.alloc_shared((_BM,), "float32")
-            # ---- L0A/L0B: explicit operands, one version (L0B has 4 KiB left) --
-            a_k = T.alloc_l0a((_BN, dim_qk), dt)  # K-major: k / v / pT / dsT
+            # ---- L0A: three buffers (p0c); L0B: one version ----------------
+            a_k = T.alloc_l0a((_BN, dim_qk), dt)  # K-major: k / v / dsT
             a_t = T.alloc_l0a((_BN, _BM), dt)  # MN-major: dsT for dQ (trans_A)
+            # task perf9 p0c: a third K-major (_BN,_BM) buffer for pT, so the
+            # dV fill no longer WAR-waits on the score/dP GEMMs.  L0A:
+            # 36,864 + 12,288 + 12,288 = 61,440 B (94%).
+            a_p = T.alloc_l0a((_BN, _BM), dt)  # K-major: pT (dV operand)
             b_lo = T.alloc_l0b((_BM, dim_qk), dt)  # q / do
             b_hi = T.alloc_l0b((dim_qk, _BN), dt)  # qT / doT / kT (kT reloaded last)
             # ---- L0C accumulators (single version: 2x would be 103.1%) ------
@@ -862,7 +868,7 @@ def _bwd_kernel(
                         _epilogue(sid, st_u0, dp_u0, p16_u, dsT_u, lse_u0, dlt_u0,
                                   pT_s0, dsT_s0, n0, m0_a, len_q, len_kv, shift)
                         if kq_a > loop_st:
-                            _gradients(pT_s2, dsT_s2, doT_s2, qT_s2, kT_s, a_k, a_t,
+                            _gradients(pT_s2, dsT_s2, doT_s2, qT_s2, kT_s, a_k, a_t, a_p,
                                        b_hi, dq_c, dk_c, dv_c, dq_acc,
                                        qoff_a - _BM, h, kq_a - 1 == loop_st)
                         # ---- half body B (version 1) ----
@@ -875,7 +881,7 @@ def _bwd_kernel(
                                     st_u1, dp_u1)
                             _epilogue(sid, st_u1, dp_u1, p16_u, dsT_u, lse_u1, dlt_u1,
                                       pT_s1, dsT_s1, n0, m0_b, len_q, len_kv, shift)
-                            _gradients(pT_s0, dsT_s0, doT_s0, qT_s0, kT_s, a_k, a_t,
+                            _gradients(pT_s0, dsT_s0, doT_s0, qT_s0, kT_s, a_k, a_t, a_p,
                                        b_hi, dq_c, dk_c, dv_c, dq_acc,
                                        qoff_b - _BM, h, kq_b - 1 == loop_st)
                         # ---- half body C (version 2) ----
@@ -888,22 +894,22 @@ def _bwd_kernel(
                                     st_u0, dp_u0)
                             _epilogue(sid, st_u0, dp_u0, p16_u, dsT_u, lse_u2, dlt_u2,
                                       pT_s2, dsT_s2, n0, m0_c, len_q, len_kv, shift)
-                            _gradients(pT_s1, dsT_s1, doT_s1, qT_s1, kT_s, a_k, a_t,
+                            _gradients(pT_s1, dsT_s1, doT_s1, qT_s1, kT_s, a_k, a_t, a_p,
                                        b_hi, dq_c, dk_c, dv_c, dq_acc,
                                        qoff_c - _BM, h, kq_c - 1 == loop_st)
                     # ---- drain: GB(loop_ed-1) has no next half body ----------
                     last = loop_ed - 1
                     if (n_it % 3) == 1:
-                        _gradients(pT_s0, dsT_s0, doT_s0, qT_s0, kT_s, a_k, a_t,
+                        _gradients(pT_s0, dsT_s0, doT_s0, qT_s0, kT_s, a_k, a_t, a_p,
                                    b_hi, dq_c, dk_c, dv_c, dq_acc,
                                    q_start + last * _BM, h, last == loop_st)
                     else:
                         if (n_it % 3) == 2:
-                            _gradients(pT_s1, dsT_s1, doT_s1, qT_s1, kT_s, a_k, a_t,
+                            _gradients(pT_s1, dsT_s1, doT_s1, qT_s1, kT_s, a_k, a_t, a_p,
                                        b_hi, dq_c, dk_c, dv_c, dq_acc,
                                        q_start + last * _BM, h, last == loop_st)
                         else:
-                            _gradients(pT_s2, dsT_s2, doT_s2, qT_s2, kT_s, a_k, a_t,
+                            _gradients(pT_s2, dsT_s2, doT_s2, qT_s2, kT_s, a_k, a_t, a_p,
                                        b_hi, dq_c, dk_c, dv_c, dq_acc,
                                        q_start + last * _BM, h, last == loop_st)
 

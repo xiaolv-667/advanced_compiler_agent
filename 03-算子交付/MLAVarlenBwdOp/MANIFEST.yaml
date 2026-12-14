@@ -3,12 +3,12 @@ op: MLAVarlenBwdOp
 owner: lvpanhao
 category: other
 source_commit: "2485b53"
-kernel_commit: "786de16 + delivery branch feat/op-lvpanhao-11ops"
+kernel_commit: "9335474 + feat/op-mla-varlen-perf9"
 
 correctness:
   pass: true
   cases: 12
-  detail: "12/12 pass；生产报告 20261209_091450_634275_MLAVarlenBwdOp；测试文件 tests/ops/test_mla_varlen_bwd.py"
+  detail: "12/12 pass；生产报告 20261214_060916_485646_MLAVarlenBwdOp；测试文件 tests/ops/test_mla_varlen_bwd.py"
 
 precision:
   pass: true
@@ -17,11 +17,11 @@ precision:
   worst: 0.0312
 
 perf:
-  mfu: 0.466895
-  mbu: 0.030547
+  mfu: 0.522971
+  mbu: 0.034216
   target: 0.90
   met: false
 
 verdict: failed
-reason: "① 结构限制：8x4k 距旧地板 +10.8%；packed 长请求下 dQ store-atomic 放大 ~58×（GM RMW），L0A/L0B 单版本 operand；mixed/kimi 已被 perf8 打进旧地板以下。 见验收报告 §3。"
+reason: "① 结构限制：perf9 用第三块 L0A a_p 解耦 pT 的 WAR，mixed −10.7%（216.6→193.4 ms）、8x4k −8.8%（96.4→87.9 ms）、kimi −10.3%；R 仍受 L0B 每半体 3 次 b_hi fill 的 WAR 限制，L0A/L0B 各剩 4,096 B。见验收报告 §3。"
 report: 验收报告.md

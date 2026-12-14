@@ -1,7 +1,7 @@
 {
-  "source_report": "20261209_091450_634275_MLAVarlenBwdOp",
+  "source_report": "20261214_060916_485646_MLAVarlenBwdOp",
   "prof_mode": "msprof",
-  "note": "单次生产报告；仓规要求 3 次中位，本次按用户确认使用现有单次报告并在 MANIFEST/报告标注。",
+  "note": "单次生产报告（msprof 4/4 有效）；仓规要求 3 次中位，本次未重跑；MANIFEST/报告已标注。",
   "cases": [
     {
       "label": "ds-v3-8x4k",
@@ -33,14 +33,14 @@
         ],
         "sm_scale": null
       },
-      "latency_us": 22431.771484,
-      "t_op_us": 96319.50610299999,
+      "latency_us": 20320.515625,
+      "t_op_us": 87883.59851,
       "cls": "compute",
       "metric": "MFU",
-      "value": 0.3938933784354867,
-      "mbu": 0.06978204599401133,
+      "value": 0.43170302890852974,
+      "mbu": 0.07648039359966803,
       "target_percent": 90.0,
-      "pass": false
+      "passed": false
     },
     {
       "label": "ds-v3-8x4k",
@@ -72,14 +72,14 @@
         ],
         "sm_scale": null
       },
-      "latency_us": 22438.839844,
-      "t_op_us": 96350.099244,
+      "latency_us": 20318.662109,
+      "t_op_us": 87857.672974,
       "cls": "compute",
       "metric": "MFU",
-      "value": 0.3937683091749462,
-      "mbu": 0.06975988875713131,
+      "value": 0.4318304182649561,
+      "mbu": 0.07650296186411717,
       "target_percent": 90.0,
-      "pass": false
+      "passed": false
     },
     {
       "label": "ds-v3-mixed",
@@ -107,14 +107,14 @@
         ],
         "sm_scale": null
       },
-      "latency_us": 52517.960938,
-      "t_op_us": 216595.068359,
+      "latency_us": 46716.996094,
+      "t_op_us": 193370.719726,
       "cls": "compute",
       "metric": "MFU",
-      "value": 0.4668954870423411,
-      "mbu": 0.03054709788698232,
+      "value": 0.5229709031219332,
+      "mbu": 0.03421588730897394,
       "target_percent": 90.0,
-      "pass": false
+      "passed": false
     },
     {
       "label": "kimi-k2-4x8k",
@@ -138,14 +138,14 @@
         ],
         "sm_scale": null
       },
-      "latency_us": 1602.364014,
-      "t_op_us": 83921.37927199999,
+      "latency_us": 1603.523926,
+      "t_op_us": 75260.783996,
       "cls": "compute",
       "metric": "MFU",
-      "value": 0.4520131327694367,
-      "mbu": 0.04004564908433623,
+      "value": 0.5040283071338308,
+      "mbu": 0.04465388116576909,
       "target_percent": 90.0,
-      "pass": false
+      "passed": false
     }
   ]
 }
