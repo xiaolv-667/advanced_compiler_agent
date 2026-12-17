@@ -1,55 +1,55 @@
 {
   "op": "MHADecodePagedWithKVCacheFwdOp",
   "caliber": "v3 净冷；逐 case 等权算术平均（验收口径）",
-  "source": "reports/MHA-深度诊断底料包-20261208/mha_opt_v6_report.md",
-  "cases": [
-    {
-      "case": "serving-p128-fp16",
-      "t_us": 6.772,
-      "mfu_pct": 1.323,
-      "mbu_pct": 38.79
-    },
-    {
-      "case": "serving-b2-fp16",
-      "t_us": 8.867,
-      "mfu_pct": 1.02,
-      "mbu_pct": 14.81
-    },
-    {
-      "case": "serving-kv1k-fp16",
-      "t_us": 7.054,
-      "mfu_pct": 0.641,
-      "mbu_pct": 18.6
-    },
-    {
-      "case": "serving-kv512-fp16",
-      "t_us": 6.571,
-      "mfu_pct": 0.344,
-      "mbu_pct": 9.99
-    },
-    {
-      "case": "speculative-decode-fp16",
-      "t_us": 13.871,
-      "mfu_pct": 2.542,
-      "mbu_pct": 9.52
-    },
-    {
-      "case": "opt-1.3b-b1-fp16",
-      "t_us": 16.744,
-      "mfu_pct": 2.16,
-      "mbu_pct": 62.65
-    },
-    {
-      "case": "opt-1.3b-b16-fp16",
-      "t_us": 174.043,
-      "mfu_pct": 3.324,
-      "mbu_pct": 96.44
-    }
-  ],
+  "source": "reports/MHA-深度诊断底料包-20261208/mha_opt_v9_report.md / mha_opt_v8_report.md",
   "n_cases": 7,
   "arithmetic_mean": {
-    "mfu_pct": 1.622,
-    "mbu_pct": 35.8286
+    "mfu_pct": 2.2079,
+    "mbu_pct": 41.3157
   },
-  "sum_t_us": 233.922
+  "sum_t_us": 216.599,
+  "cases": [
+    {
+      "case": "serving-p128-float16",
+      "t_us": 5.969,
+      "mfu_pct": 1.5,
+      "mbu_pct": 44.0
+    },
+    {
+      "case": "serving-b2-float16",
+      "t_us": 5.678,
+      "mfu_pct": 1.592,
+      "mbu_pct": 23.13
+    },
+    {
+      "case": "serving-kv1k-float16",
+      "t_us": 6.305,
+      "mfu_pct": 0.717,
+      "mbu_pct": 20.81
+    },
+    {
+      "case": "serving-kv512-float16",
+      "t_us": 4.507,
+      "mfu_pct": 0.502,
+      "mbu_pct": 14.57
+    },
+    {
+      "case": "speculative-decode-float16",
+      "t_us": 6.522,
+      "mfu_pct": 5.407,
+      "mbu_pct": 20.25
+    },
+    {
+      "case": "opt-1.3b-b1-float16",
+      "t_us": 15.179,
+      "mfu_pct": 2.382,
+      "mbu_pct": 69.11
+    },
+    {
+      "case": "opt-1.3b-b16-float16",
+      "t_us": 172.439,
+      "mfu_pct": 3.355,
+      "mbu_pct": 97.34
+    }
+  ]
 }

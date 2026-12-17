@@ -13,10 +13,10 @@ precision:
   threshold: 0.005
   worst: null
 perf:
-  mfu: 0.016220000000000002
-  mbu: 0.358286
+  mfu: 0.022079
+  mbu: 0.413157
   target: 0.9
   met: false
 verdict: failed
-reason: 访存受限型；算术平均 MBU 35.83% < 90%；b16 96.44% 贴墙，6 个小用例等权拉低平均
+reason: 访存受限型；v3 净冷逐 case 等权算术平均 MBU 41.32% < 90%；b16 97.34% 贴墙、b1 69.11%，5 个小用例等权拉低平均
 report: 验收报告.md
