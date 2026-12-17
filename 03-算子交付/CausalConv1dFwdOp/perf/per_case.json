@@ -1,43 +1,43 @@
 {
   "op": "CausalConv1dFwdOp",
   "caliber": "v3 净冷；逐 case 等权算术平均（验收口径）",
-  "source": "reports/MFU-MBU-v3-重测-20261211.md",
+  "source": "reports/CausalConv1d-深度诊断底料包-20261210/PRODUCTION_REPORT.md（Round 8，md5 f66d1b18）",
   "cases": [
     {
       "case": "mamba2-2.7b-prefill-4k-bf16",
-      "t_us": 102.121,
-      "mfu_pct": 3.646,
-      "mbu_pct": 54.1
+      "t_us": 70.994,
+      "mfu_pct": 5.245,
+      "mbu_pct": 77.82
     },
     {
       "case": "mamba2-2.7b-pf4k-nost-bf16",
-      "t_us": 100.947,
-      "mfu_pct": 3.689,
-      "mbu_pct": 54.73
+      "t_us": 68.856,
+      "mfu_pct": 5.408,
+      "mbu_pct": 80.23
     },
     {
       "case": "mamba2-2.7b-prefill-32k-bf16",
-      "t_us": 723.828,
-      "mfu_pct": 4.115,
-      "mbu_pct": 60.89
+      "t_us": 487.918,
+      "mfu_pct": 6.105,
+      "mbu_pct": 90.33
     },
     {
       "case": "qwen3-next-pf4k-ragged-fp16",
-      "t_us": 159.213,
-      "mfu_pct": 3.564,
-      "mbu_pct": 52.87
+      "t_us": 101.474,
+      "mfu_pct": 5.592,
+      "mbu_pct": 82.95
     },
     {
       "case": "qwen3-next-prefill-32k-fp16",
-      "t_us": 1061.852,
-      "mfu_pct": 4.275,
-      "mbu_pct": 63.23
+      "t_us": 724.999,
+      "mfu_pct": 6.261,
+      "mbu_pct": 92.6
     }
   ],
   "n_cases": 5,
   "arithmetic_mean": {
-    "mfu_pct": 3.8578,
-    "mbu_pct": 57.164
+    "mfu_pct": 5.7222,
+    "mbu_pct": 84.786
   },
-  "sum_t_us": 2148.0
+  "sum_t_us": 1454.241
 }

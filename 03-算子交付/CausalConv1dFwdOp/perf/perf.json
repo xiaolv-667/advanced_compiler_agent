@@ -1,9 +1,9 @@
 {
-  "mfu": 0.038578,
-  "mbu": 0.57164,
+  "mfu": 0.057222,
+  "mbu": 0.8478600000000001,
   "target": 0.9,
   "met": false,
-  "source": "reports/MFU-MBU-v3-重测-20261211.md",
+  "source": "reports/CausalConv1d-深度诊断底料包-20261210/PRODUCTION_REPORT.md（Round 8，md5 f66d1b18）",
   "caliber": "v3 净冷；逐 case 等权算术平均（验收口径）",
-  "note": "访存受限型；算术平均 MBU 57.16% < 90%；瓶颈是向量依赖链/32 寄存器，不是 HBM 总带宽"
+  "note": "访存受限型；v3 净冷逐 case 等权算术平均 MBU 84.79% < 90%；32k 两 case 90%+ 贴墙，但 4k 三 case MBU 77.82%～82.95% 拉低平均"
 }
