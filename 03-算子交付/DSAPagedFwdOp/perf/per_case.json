@@ -1,12 +1,7 @@
 {
   "op": "DSAPagedFwdOp",
-  "caliber": "v3 净冷（512 MiB fp16 读扫描、kernel-only 中位、HBM 1.6 TB/s、按单元/dtype 分母、全用例时间加权）",
+  "caliber": "v3 净冷；逐 case 等权算术平均（验收口径）",
   "source": "reports/DSA-深度诊断底料包-20261208/DSA-进阶优化-v18-20261215.md / v19",
-  "weighted": {
-    "sum_t_us": 720.267,
-    "mfu_pct": 23.5427,
-    "mbu_pct": 17.9226
-  },
   "cases": [
     {
       "case": "ds-v32-32k",
@@ -26,5 +21,11 @@
       "mfu_pct": 11.893,
       "mbu_pct": 15.34
     }
-  ]
+  ],
+  "n_cases": 3,
+  "arithmetic_mean": {
+    "mfu_pct": 22.9287,
+    "mbu_pct": 17.8633
+  },
+  "sum_t_us": 720.267
 }

@@ -13,10 +13,10 @@ precision:
   threshold: 0.01
   worst: 0.0
 perf:
-  mfu: 0.002558
-  mbu: 0.9226
+  mfu: 0.002583
+  mbu: 0.714257
   target: 0.9
   met: false
-verdict: exempt
-reason: 访存受限型；v3 净冷 MBU 92.26%（3 组会话）≥ 90%，按 MBU 判据豁免达标
+verdict: failed
+reason: 访存受限型；算术平均 MBU 71.43% < 90%；大 copy 88.8%～95.6%，小用例等权拉低平均
 report: 验收报告.md

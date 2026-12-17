@@ -13,10 +13,10 @@ precision:
   threshold: 0.01
   worst: 0.0
 perf:
-  mfu: 0.00061
-  mbu: 0.0404
+  mfu: 0.0005899999999999999
+  mbu: 0.039266999999999996
   target: 0.9
   met: false
 verdict: failed
-reason: 极小访存/时延型；v3 净冷 MBU 4.04% < 90%；launch floor 主导，实际搬运量极小
+reason: 极小访存/时延型；算术平均 MBU 3.93% < 90%；launch floor 主导，实际搬运量极小
 report: 验收报告.md

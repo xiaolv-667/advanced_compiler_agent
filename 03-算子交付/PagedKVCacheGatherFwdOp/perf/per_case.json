@@ -1,12 +1,7 @@
 {
   "op": "PagedKVCacheGatherFwdOp",
-  "caliber": "v3 净冷（512 MiB fp16 读扫描、kernel-only 中位、HBM 1.6 TB/s、按单元/dtype 分母、全用例时间加权）",
+  "caliber": "v3 净冷；逐 case 等权算术平均（验收口径）",
   "source": "reports/PagedKVCacheGatherFwdOp-生产版v3重测-20261216.md",
-  "weighted": {
-    "sum_t_us": 662.9,
-    "mfu_pct": 0.2558,
-    "mbu_pct": 92.26
-  },
   "cases": [
     {
       "case": "ds-v3-chunk-fp8",
@@ -50,5 +45,11 @@
       "mfu_pct": 0.0,
       "mbu_pct": 94.94
     }
-  ]
+  ],
+  "n_cases": 7,
+  "arithmetic_mean": {
+    "mfu_pct": 0.2583,
+    "mbu_pct": 71.4257
+  },
+  "sum_t_us": 662.9
 }

@@ -1,12 +1,7 @@
 {
   "op": "CausalConv1dFwdOp",
-  "caliber": "v3 净冷（512 MiB fp16 读扫描、kernel-only 中位、HBM 1.6 TB/s、按单元/dtype 分母、全用例时间加权）",
+  "caliber": "v3 净冷；逐 case 等权算术平均（验收口径）",
   "source": "reports/MFU-MBU-v3-重测-20261211.md",
-  "weighted": {
-    "sum_t_us": 2148.0,
-    "mfu_pct": 4.111,
-    "mbu_pct": 60.84
-  },
   "cases": [
     {
       "case": "mamba2-2.7b-prefill-4k-bf16",
@@ -38,5 +33,11 @@
       "mfu_pct": 4.275,
       "mbu_pct": 63.23
     }
-  ]
+  ],
+  "n_cases": 5,
+  "arithmetic_mean": {
+    "mfu_pct": 3.8578,
+    "mbu_pct": 57.164
+  },
+  "sum_t_us": 2148.0
 }

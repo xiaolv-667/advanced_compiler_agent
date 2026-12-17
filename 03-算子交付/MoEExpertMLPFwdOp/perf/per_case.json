@@ -1,12 +1,7 @@
 {
   "op": "MoEExpertMLPFwdOp",
-  "caliber": "v3 净冷（512 MiB fp16 读扫描、kernel-only 中位、HBM 1.6 TB/s、按单元/dtype 分母、全用例时间加权）",
+  "caliber": "v3 净冷；逐 case 等权算术平均（验收口径）",
   "source": "reports/MoE-深度诊断底料包-20261208/MoE-MBU90-分阶段优化-20261216.md",
-  "weighted": {
-    "sum_t_us": 86118.7,
-    "mfu_pct": 31.637,
-    "mbu_pct": 92.47
-  },
   "cases": [
     {
       "case": "qwen3-235b-decode-fp16",
@@ -74,5 +69,11 @@
       "mfu_pct": 44.66,
       "mbu_pct": 84.94
     }
-  ]
+  ],
+  "n_cases": 11,
+  "arithmetic_mean": {
+    "mfu_pct": 34.807,
+    "mbu_pct": 90.5736
+  },
+  "sum_t_us": 86118.7
 }

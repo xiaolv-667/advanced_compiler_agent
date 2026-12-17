@@ -1,12 +1,7 @@
 {
   "op": "GLARecurrentFwdOp",
-  "caliber": "v3 净冷（512 MiB fp16 读扫描、kernel-only 中位、HBM 1.6 TB/s、按单元/dtype 分母、全用例时间加权）",
+  "caliber": "v3 净冷；逐 case 等权算术平均（验收口径）",
   "source": "reports/GLA/2026-12-16-混合CubeVector微块探针与归档.md §3.6",
-  "weighted": {
-    "sum_t_us": 61.109,
-    "mfu_pct": 3.752,
-    "mbu_pct": 90.2
-  },
   "cases": [
     {
       "case": "serving-b1-h8",
@@ -56,5 +51,11 @@
       "mfu_pct": 4.179,
       "mbu_pct": 100.48
     }
-  ]
+  ],
+  "n_cases": 8,
+  "arithmetic_mean": {
+    "mfu_pct": 2.7881,
+    "mbu_pct": 67.0337
+  },
+  "sum_t_us": 61.109
 }

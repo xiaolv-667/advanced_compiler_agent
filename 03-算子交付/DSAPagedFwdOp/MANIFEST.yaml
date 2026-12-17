@@ -13,10 +13,10 @@ precision:
   threshold: 0.016
   worst: 0.0
 perf:
-  mfu: 0.235427
-  mbu: 0.179226
+  mfu: 0.229287
+  mbu: 0.178633
   target: 0.9
   met: false
 verdict: failed
-reason: 计算受限型；v3 净冷 MFU 23.5427% < 90%；向量段与矩阵段串行、缓冲无法双缓冲、工具链不支持重叠
+reason: 计算受限型；算术平均 MFU 22.929% < 90%；向量段与矩阵段串行、缓冲无法双缓冲、工具链不支持重叠
 report: 验收报告.md

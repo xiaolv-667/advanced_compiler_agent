@@ -1,9 +1,9 @@
 {
-  "mfu": 0.04111,
-  "mbu": 0.6084,
+  "mfu": 0.038578,
+  "mbu": 0.57164,
   "target": 0.9,
   "met": false,
   "source": "reports/MFU-MBU-v3-重测-20261211.md",
-  "caliber": "v3 净冷：512 MiB fp16 读扫描、kernel-only 中位、HBM 1.6T、按单元/dtype 分母、全 case 时间加权",
-  "note": "访存受限型；v3 净冷 MBU 60.84% < 90%；瓶颈是向量依赖链/32 寄存器，不是 HBM 总带宽"
+  "caliber": "v3 净冷；逐 case 等权算术平均（验收口径）",
+  "note": "访存受限型；算术平均 MBU 57.16% < 90%；瓶颈是向量依赖链/32 寄存器，不是 HBM 总带宽"
 }

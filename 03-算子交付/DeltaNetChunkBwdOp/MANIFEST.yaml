@@ -13,10 +13,10 @@ precision:
   threshold: 0.01
   worst: 0.0
 perf:
-  mfu: 0.069
-  mbu: 0.249
+  mfu: 0.064322
+  mbu: 0.236514
   target: 0.9
   met: false
 verdict: failed
-reason: 访存受限型；v3 净冷 MBU 约 24.9% < 90%；递推段逐块串行同步链与三段硬边界，带宽未饱和
+reason: 访存受限型；算术平均 MBU 23.65% < 90%；递推段逐块串行同步链与三段硬边界，带宽未饱和
 report: 验收报告.md

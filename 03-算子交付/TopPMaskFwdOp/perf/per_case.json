@@ -1,12 +1,7 @@
 {
   "op": "TopPMaskFwdOp",
-  "caliber": "v3 净冷（512 MiB fp16 读扫描、kernel-only 中位、HBM 1.6 TB/s、按单元/dtype 分母、全用例时间加权）",
+  "caliber": "v3 净冷；逐 case 等权算术平均（验收口径）",
   "source": "reports/TopP-深度诊断底料包-20261208/opt_deep_20261214/v8_topp_v8_report.md",
-  "weighted": {
-    "sum_t_us": 1421.9,
-    "mfu_pct": 1.165,
-    "mbu_pct": 19.69
-  },
   "cases": [
     {
       "case": "llama-8b-b1-bf16",
@@ -62,5 +57,11 @@
       "mfu_pct": 1.051,
       "mbu_pct": 17.75
     }
-  ]
+  ],
+  "n_cases": 9,
+  "arithmetic_mean": {
+    "mfu_pct": 0.9033,
+    "mbu_pct": 15.26
+  },
+  "sum_t_us": 1421.9
 }

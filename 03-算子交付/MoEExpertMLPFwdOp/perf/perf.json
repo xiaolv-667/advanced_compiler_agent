@@ -1,9 +1,9 @@
 {
-  "mfu": 0.31637,
-  "mbu": 0.9247,
+  "mfu": 0.34807000000000005,
+  "mbu": 0.905736,
   "target": 0.9,
-  "met": false,
+  "met": true,
   "source": "reports/MoE-深度诊断底料包-20261208/MoE-MBU90-分阶段优化-20261216.md",
-  "caliber": "v3 净冷：512 MiB fp16 读扫描、kernel-only 中位、HBM 1.6T、按单元/dtype 分母、全 case 时间加权",
-  "note": "访存/权重流受限型；v3 净冷 MBU 92.47%（3 组会话）≥ 90%，按 MBU 判据豁免达标"
+  "caliber": "v3 净冷；逐 case 等权算术平均（验收口径）",
+  "note": "访存/权重流受限型；v3 净冷逐 case 等权算术平均 MBU 90.57% ≥ 90%，按 MBU 判据达标"
 }

@@ -1,12 +1,7 @@
 {
   "op": "DeltaNetChunkBwdOp",
-  "caliber": "v3 净冷（512 MiB fp16 读扫描、kernel-only 中位、HBM 1.6 TB/s、按单元/dtype 分母、全用例时间加权）",
+  "caliber": "v3 净冷；逐 case 等权算术平均（验收口径）",
   "source": "reports/DeltaNetBwd-深度诊断底料包-20261209/DeltaNetBwd-最终收口-20261216.md + 第七阶段",
-  "weighted": {
-    "sum_t_us": 2116.7,
-    "mfu_pct": 6.9,
-    "mbu_pct": 24.9
-  },
   "cases": [
     {
       "case": "train-2k-fp16",
@@ -62,5 +57,11 @@
       "mfu_pct": 5.073,
       "mbu_pct": 15.261
     }
-  ]
+  ],
+  "n_cases": 9,
+  "arithmetic_mean": {
+    "mfu_pct": 6.4322,
+    "mbu_pct": 23.6514
+  },
+  "sum_t_us": 2116.7
 }
