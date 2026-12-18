@@ -60,7 +60,7 @@ kv1k、kv512 两行由两次独立测量折算。算力利用率从 0.010% 提�
 
 | 项 | 内容 |
 |---|---|
-| 算子类 | `MHADecodePagedWithKVCacheFwdOp` |
+| 算子类 | `MHAPagedFwdOp` |
 | kernel | `TileOPs/src/tileops/kernels/ascend/attention/mha_paged_decode.py` |
 | 结构 | 单 kernel，原路径全 Vector（SimtVF 串行点积）；12-02 起按 `works <= 8` 分流到 Cube 路径 |
 | 瓶颈类型 | latency-bound；单 work 串行 |
@@ -165,8 +165,8 @@ kv1k、kv512 两行由两次独立测量折算。算力利用率从 0.010% 提�
 ### 2.9 关联文件
 
 - 任务日志：`tasks/mha-page-gemm-opt/perf_opt/opt_log.md`
-- 候选源码：`tasks/mha-page-gemm-opt/perf_opt/MHADecodePagedWithKVCacheFwdOp_r*.py`
-- 基线存档：`tasks/mha-page-gemm-opt/perf_opt/MHADecodePagedWithKVCacheFwdOp.baseline.py`
+- 候选源码：`tasks/mha-page-gemm-opt/perf_opt/MHAPagedFwdOp_r*.py`
+- 基线存档：`tasks/mha-page-gemm-opt/perf_opt/MHAPagedFwdOp.baseline.py`
 - 性能记录：`tasks/mha-page-gemm-opt/perf_opt/perf_records.jsonl`（截至 11-30）
 - 冷 A/B 数据：`tasks/mha-page-gemm-opt/perf_opt/ab_padk16_lanes128/`、`ab_r10router/`
 - MFU/MBU 数据：`tasks/perf-baseline/optimized_mfu_mbu_20261130/MHADecodePaged*/summary.json`

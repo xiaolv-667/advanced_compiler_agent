@@ -4,7 +4,7 @@ import pytest
 import torch
 
 from tests.workload_test_base import FixtureBase, TestBase
-from tileops.ops import MHADecodePagedWithKVCacheFwdOp
+from tileops.ops import MHAPagedFwdOp
 from workloads.attention.mha import MHADecodePagedWorkload
 from workloads.numerics import compare_outputs
 
@@ -98,7 +98,7 @@ def test_mha_decode_paged_op(
     tune: bool,
 ) -> None:
     test = MHADecodePagedTest(batch, heads, seqlen_q, seqlen_kv, dim, page_size, is_causal, dtype)
-    op = MHADecodePagedWithKVCacheFwdOp(page_size=page_size, is_causal=is_causal)
+    op = MHAPagedFwdOp(page_size=page_size, is_causal=is_causal)
     if tune:
         op.request_tune()
     test.check(op, *test.gen_inputs())
@@ -149,7 +149,7 @@ def _check_partly_filled_cache(seqlen_q: int, is_causal: bool, real_lengths: lis
     k[~read] = float("nan")
     v[~read] = float("nan")
 
-    op = MHADecodePagedWithKVCacheFwdOp(page_size=page_size, is_causal=is_causal)
+    op = MHAPagedFwdOp(page_size=page_size, is_causal=is_causal)
     output = op(q, k, v, real_seqlen_kv, block_table)
 
     assert torch.isfinite(output).all(), "output is not finite for a partly filled cache"
@@ -163,7 +163,7 @@ def test_mha_decode_paged_table_width_is_independent_of_pool() -> None:
     test = MHADecodePagedTest(2, 8, 1, 1024, 64, 256, False, torch.float16)
     q, k, v, lengths, table = test.gen_inputs()
     lengths.fill_(512)
-    op = MHADecodePagedWithKVCacheFwdOp(page_size=256)
+    op = MHAPagedFwdOp(page_size=256)
     for width in (2, 4):
         block_table = table[:, :width].contiguous()
         output = op(q, k, v, lengths, block_table)
@@ -191,7 +191,7 @@ def _g2_edge_case(lens, *, causal=False, dtype=torch.float16, nan_unread=False):
         read[rows[pos < real_seqlen_kv[:, None]]] = True
         k[~read] = float("nan")
         v[~read] = float("nan")
-    op = MHADecodePagedWithKVCacheFwdOp(page_size=page_size, is_causal=causal)
+    op = MHAPagedFwdOp(page_size=page_size, is_causal=causal)
     return test, q, k, v, real_seqlen_kv, block_table, op
 
 
@@ -213,7 +213,7 @@ def test_mha_g2_causal_empty_rows() -> None:
     test2 = MHADecodePagedTest(batch, heads, seqlen_q, 128, dim, 128, True, torch.float16)
     q, k, v, _full, table = test2.gen_inputs()
     lens = torch.tensor([2, 0], dtype=torch.int32, device=q.device)
-    op = MHADecodePagedWithKVCacheFwdOp(page_size=128, is_causal=True)
+    op = MHAPagedFwdOp(page_size=128, is_causal=True)
     output = op(q, k, v, lens, table)
     ref = test2.ref_program(q, k, v, lens, table)
     assert torch.isfinite(output).all()
@@ -261,7 +261,7 @@ def test_mha_split_poisoned_table_tail() -> None:
     lens = torch.tensor([512, 512], dtype=torch.int32, device=q.device)
     table = table.clone()
     table[:, 2:] = 10**6  # beyond the pool; the kernel must not read it
-    op = MHADecodePagedWithKVCacheFwdOp(page_size=page_size)
+    op = MHAPagedFwdOp(page_size=page_size)
     output = op(q, k, v, lens, table)
     assert torch.isfinite(output).all()
     compare_outputs(output, test.ref_program(q, k, v, lens, table), test.verification(q))
@@ -277,6 +277,6 @@ def test_mha_g2_subpage_page256() -> None:
          255, 256, 257, 511, 512, 1023, 1025, 1500],
         dtype=torch.int32, device=q.device,
     )
-    op = MHADecodePagedWithKVCacheFwdOp(page_size=256)
+    op = MHAPagedFwdOp(page_size=256)
     output = op(q, k, v, lens, table)
     compare_outputs(output, test.ref_program(q, k, v, lens, table), test.verification(q))

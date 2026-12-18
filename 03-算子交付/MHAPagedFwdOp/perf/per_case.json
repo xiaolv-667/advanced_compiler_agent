@@ -1,7 +1,7 @@
 {
-  "op": "MHADecodePagedWithKVCacheFwdOp",
+  "op": "MHAPagedFwdOp",
   "caliber": "v3 净冷；逐 case 等权算术平均（验收口径）",
-  "source": "reports/MHA-深度诊断底料包-20261208/mha_opt_v9_report.md / mha_opt_v8_report.md",
+  "source": "reports/MHA-深度诊断底料包-20261208/mha_opt_v9_report.md / mha_opt_v8_report.md; TileOPs-yyttt6/MIGRATION_v10.md（v10 计算路径与 v8/v9 相同）",
   "n_cases": 7,
   "arithmetic_mean": {
     "mfu_pct": 2.2079,

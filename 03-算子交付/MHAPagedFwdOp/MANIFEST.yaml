@@ -1,0 +1,22 @@
+op: MHAPagedFwdOp
+owner: guoyihua
+category: other
+source_commit: 10f335b
+kernel_commit: 4230fb7
+correctness:
+  pass: true
+  cases: 7
+  detail: 项目 tests/ops/test_mha.py 19 passed / 1 skipped；7 个 manifest case 覆盖
+precision:
+  pass: true
+  metric: rel_err
+  threshold: 0.005
+  worst: null
+perf:
+  mfu: 0.022079
+  mbu: 0.413157
+  target: 0.9
+  met: false
+verdict: failed
+reason: 访存受限型；v3 净冷逐 case 等权算术平均 MBU 41.32% < 90%；b16 97.34% 贴墙、b1 69.11%，5 个小用例等权拉低平均；v10 新增 host fast path 不改变 kernel-only MFU/MBU
+report: 验收报告.md
