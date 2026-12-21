@@ -9,8 +9,8 @@
 
 | 文件 | 来源路径 | sha256 |
 |---|---|---|
-| `kernel/attention/dsa_cube.py` | `TileOPs/src/tileops/kernels/ascend/attention/dsa_cube.py` | `15a3a96e22cd0c8d13e1352eddaf1fcb39fd00fefd436f5d83be335425b496d6` |
-| `kernel/attention/dsa_paged.py` | `TileOPs/src/tileops/kernels/ascend/attention/dsa_paged.py` | `c0dc5120e49f329f294f9a39bdf23651856bc2062d131646e8345f3f5093b970` |
+| `kernel/attention/dsa_cube.py` | `TileOPs/src/tileops/kernels/ascend/attention/dsa_cube.py` | sha256 `dee263360b794fc905442afcc99496c2b4abb22529d6e6eac74447ae1956f23c`（md5 `ab13fb8d23f8c52a6c4ebf3066c8a017`，v21） |
+| `kernel/attention/dsa_paged.py` | `TileOPs/src/tileops/kernels/ascend/attention/dsa_paged.py` | sha256 `3b9f06befbff9085b00ec8a6759f93bece818813ad92dce0d71da5c3600939f5`（md5 `a950e14c78692e6404583a2d00b1b73d`） |
 
 ## TileOPs-ascend950 落点
 

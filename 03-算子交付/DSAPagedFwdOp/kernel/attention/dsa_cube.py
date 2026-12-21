@@ -84,6 +84,12 @@ _MAX_TILE_ROWS = 32
 _SMAX_ROWS = 4
 # The identity of a masked maximum, and the log-sum-exp an all-masked row keeps.
 _NEGATIVE_LARGE = -3.4028234663852886e38
+# Joint L2 budget for the 3-Kernel chain's intermediates (Vals + Scores + P + WS).
+_L2_JOINT_THRESH = 128 * 1024 * 1024
+
+
+def _cache_l2_ctrl(pages: int, page_size: int) -> int:
+    return 4 if pages * page_size * _ROW > 64 * 1024 * 1024 else 0
 
 # Cube geometry for the score stage. The output tile is (heads, keys) and the reduction
 # runs over the 576-wide embedding, which is nine 64-deep MAD slices.
@@ -562,7 +568,7 @@ def _softmax(tasks: int, heads: int, topk: int, batch: int, scale: float, blocks
                     one,
                     dist="ONEPT_B32",
                 )
-        T.ascend_pipe_barrier("PIPE_ALL")
+        T.ascend_pipe_barrier("PIPE_V")
         with T.SimdVF():
             full = T.simd.pset(32)
             one = T.simd.pset(32, "PAT_VL1")
@@ -588,16 +594,30 @@ def _softmax(tasks: int, heads: int, topk: int, batch: int, scale: float, blocks
                 T.simd.vsts(fold_sum[r, 0], red, one, dist="ONEPT_B32")
                 lg = T.simd.vln(T.simd.vdupv(red, full), full)
                 T.simd.vsts(fold_lse[r, 0], T.simd.vadd(mx, lg, full), one, dist="ONEPT_B32")
-        T.ascend_pipe_barrier("PIPE_ALL")
-        for r in T.serial(rows):
-            if fold_max[r, 0] < T.float32(_NEGATIVE_LARGE * 0.5):
-                fold_sum[r, 0] = T.float32(0.0)
-            inverse_sum[r, 0] = T.if_then_else(
-                fold_sum[r, 0] > T.float32(0.0),
-                T.float32(1.0) / fold_sum[r, 0],
-                T.float32(0.0),
-            )
-        T.ascend_pipe_barrier("PIPE_ALL")
+        # The reciprocal and the dead-row mask run on the vector pipe: `vdiv` with
+        # precision="exact" is the correctly-rounded fp32 quotient, i.e. the same value
+        # the scalar `1.0 / sum` produced, so `p` stays bit-identical.  No V<->S round
+        # trip, and therefore no PIPE_ALL, before pass 4.
+        with T.SimdVF():
+            full = T.simd.pset(32)
+            one_pt = T.simd.pset(32, "PAT_VL1")
+            zero = T.simd.vdup(T.float32(0.0), "float32")
+            onef = T.simd.vdup(T.float32(1.0), "float32")
+            for r in T.serial(rows):
+                s = T.simd.vld(fold_sum[r, 0], dist="BRC_B32")
+                mx = T.simd.vld(fold_max[r, 0], dist="BRC_B32")
+                alive = T.simd.pand(
+                    T.simd.vcmps(s, T.float32(0.0), full, op="gt"),
+                    T.simd.vcmps(mx, T.float32(_NEGATIVE_LARGE * 0.5), full, op="ge"),
+                    full,
+                )
+                inv = T.simd.vdiv(onef, s, full, precision="exact")
+                T.simd.vsts(inverse_sum[r, 0], T.simd.vsel(inv, zero, alive),
+                            one_pt, dist="ONEPT_B32")
+                # keep the "sum == 0 exactly on a dead row" contract the Lse write reads
+                T.simd.vsts(fold_sum[r, 0], T.simd.vsel(s, zero, alive),
+                            one_pt, dist="ONEPT_B32")
+        T.ascend_wait_flag("MTE3_V", 0)
         with T.SimdVF():
             full = T.simd.pset(32)
             half = T.simd.pset(16)
@@ -611,7 +631,13 @@ def _softmax(tasks: int, heads: int, topk: int, batch: int, scale: float, blocks
                         half,
                         dist="PK_B32",
                     )
-        T.ascend_pipe_barrier("PIPE_ALL")
+        # The compiler does not infer these two across the scalar loop, so make them
+        # explicit: V has finished writing fold_sum/fold_lse (read by the scalar Lse
+        # store) and p_buf (read by the MTE3 copy).  One set and one wait per step.
+        T.ascend_set_flag("V_S", 0)
+        T.ascend_set_flag("V_MTE3", 0)
+        T.ascend_wait_flag("V_S", 0)
+        T.ascend_wait_flag("V_MTE3", 0)
         for r in T.serial(rows):
             if first + r < rows_total:
                 g = first + r
@@ -621,7 +647,9 @@ def _softmax(tasks: int, heads: int, topk: int, batch: int, scale: float, blocks
                     T.float32(_NEGATIVE_LARGE),
                 )
                 if g % heads < heads:
-                    T.copy(p_buf[r, 0:topk], P[g // heads, g % heads, :])
+                    T.copy(p_buf[r, 0:topk], P[g // heads, g % heads, :],
+                           l2_cache_ctrl="NORMAL_FV")
+        T.ascend_set_flag("MTE3_V", 0)
 
     @T.prim_func
     def main(
@@ -658,7 +686,8 @@ def _softmax(tasks: int, heads: int, topk: int, batch: int, scale: float, blocks
                     if first + r < rows_total:
                         g = first + r
                         T.copy(Scores[g // heads, g % heads, :], row_a[r, 0:topk])
-                T.ascend_pipe_barrier("PIPE_ALL")
+                T.ascend_set_flag("MTE2_V", 0)
+                T.ascend_set_flag("MTE3_V", 0)
             for step in T.serial(n_groups):
                 first = (g_start + step) * rows
                 even = step % 2
@@ -685,13 +714,15 @@ def _softmax(tasks: int, heads: int, topk: int, batch: int, scale: float, blocks
                     lens_ub[0] = Lens[task // seq_len]
                     cached_task = task
                     T.ascend_pipe_barrier("PIPE_ALL")
+                if step + 1 < n_groups:
+                    T.ascend_set_flag("MTE2_V", 1 - even)
+                T.ascend_wait_flag("MTE2_V", even)
                 if even == 0:
                     if first < rows_total:
                         compute(row_a, p_a, first, index_ub, lens_ub, fold_max, fold_sum, fold_lse, inverse_sum, Lse, P)
                 else:
                     if first < rows_total:
                         compute(row_b, p_b, first, index_ub, lens_ub, fold_max, fold_sum, fold_lse, inverse_sum, Lse, P)
-                T.ascend_pipe_barrier("PIPE_ALL")
 
     return tilelang.compile(
         main,
@@ -789,6 +820,7 @@ def _value(tasks: int, heads: int, topk: int, dtype: str, plan: tuple, blocks: i
                         Keys[task, k0 : k0 + bk, v0 : v0 + bv],
                         v_l1[0:bv, 0:bk],
                         transpose=True,
+                        l2_cache_ctrl="NOTALLOC_KEEP",
                     )
                     T.copy(p_l1[0:bh, 0:bk], p_l0[0:bh, 0:bk])
                     T.copy(v_l1[0:bv, 0:bk], v_l0[0:bv, 0:bk])
@@ -832,44 +864,102 @@ _S01_NROW = 64
 _S01_BLOCKS = 28
 
 
-@T.macro
-def _s01_parse(Index, CacheFP8, CacheF32, Table, Lens, slots, latent, tail, lens_ub,
-               req, s, row0, page_size):
-    lens_ub[0] = Lens[req]
-    with T.SimtVF(threads=_S01_NROW):
-        for r in T.Parallel(_S01_NROW):
-            position = Index[req, s, row0 + r]
-            slots[r] = -1
-            if position >= 0 and position < lens_ub[0]:
-                slots[r] = Table[req, position // page_size] * page_size + position % page_size
-    for r in T.serial(_S01_NROW):
-        if slots[r] >= 0:
-            T.copy(CacheFP8[slots[r], 0:_LATENT], latent[r, 0:_LATENT])
-            T.copy(
-                CacheF32[slots[r], _TAIL_SRC_AT:_TAIL_SRC_AT + _TAIL_STRIDE],
-                tail[r, 0:_TAIL_STRIDE],
-            )
+# ---------------------------------------------------------------------------
+# P1-1: 32-row sub-blocks.  Each sid still owns 64 rows of the 128-row AIC tile,
+# but as two static halves with their own slots/latent/tail/keys buffers, so the
+# V->MTE3 store of the first half can overlap the second half's dequant.
+# The block table is staged in UB once per request and Index once per 64 rows.
+# ---------------------------------------------------------------------------
+_S01_SUB = 32
 
 
 @T.macro
-def _s01_dequant(slots, latent, tail, keys_ub):
+def _s01_resolve_load(CacheFlat, index_ub, table_ub, lens_ub, slots, raw,
+                      base, page_size, cache_rows, cache_l2):
+    limit = lens_ub[0]
+    edge = cache_rows - 1
+    for r0 in T.serial(0, _S01_SUB, 4):
+        position = index_ub[base + r0 + 0]
+        slots[r0 + 0] = -1
+        if position >= 0 and position < limit:
+            if page_size == 64:
+                s = (table_ub[position >> 6] << 6) + (position & 63)
+            else:
+                s = table_ub[position // page_size] * page_size + position % page_size
+            slots[r0 + 0] = s
+            if s < edge:
+                T.copy(CacheFlat[s * _ROW:s * _ROW + 672], raw[r0 + 0, 0:672], l2_cache_ctrl=cache_l2)
+            else:
+                T.copy(CacheFlat[s * _ROW:s * _ROW + _ROW], raw[r0 + 0, 0:_ROW], l2_cache_ctrl=cache_l2)
+        position = index_ub[base + r0 + 1]
+        slots[r0 + 1] = -1
+        if position >= 0 and position < limit:
+            if page_size == 64:
+                s = (table_ub[position >> 6] << 6) + (position & 63)
+            else:
+                s = table_ub[position // page_size] * page_size + position % page_size
+            slots[r0 + 1] = s
+            if s < edge:
+                T.copy(CacheFlat[s * _ROW:s * _ROW + 672], raw[r0 + 1, 0:672], l2_cache_ctrl=cache_l2)
+            else:
+                T.copy(CacheFlat[s * _ROW:s * _ROW + _ROW], raw[r0 + 1, 0:_ROW], l2_cache_ctrl=cache_l2)
+        position = index_ub[base + r0 + 2]
+        slots[r0 + 2] = -1
+        if position >= 0 and position < limit:
+            if page_size == 64:
+                s = (table_ub[position >> 6] << 6) + (position & 63)
+            else:
+                s = table_ub[position // page_size] * page_size + position % page_size
+            slots[r0 + 2] = s
+            if s < edge:
+                T.copy(CacheFlat[s * _ROW:s * _ROW + 672], raw[r0 + 2, 0:672], l2_cache_ctrl=cache_l2)
+            else:
+                T.copy(CacheFlat[s * _ROW:s * _ROW + _ROW], raw[r0 + 2, 0:_ROW], l2_cache_ctrl=cache_l2)
+        position = index_ub[base + r0 + 3]
+        slots[r0 + 3] = -1
+        if position >= 0 and position < limit:
+            if page_size == 64:
+                s = (table_ub[position >> 6] << 6) + (position & 63)
+            else:
+                s = table_ub[position // page_size] * page_size + position % page_size
+            slots[r0 + 3] = s
+            if s < edge:
+                T.copy(CacheFlat[s * _ROW:s * _ROW + 672], raw[r0 + 3, 0:672], l2_cache_ctrl=cache_l2)
+            else:
+                T.copy(CacheFlat[s * _ROW:s * _ROW + _ROW], raw[r0 + 3, 0:_ROW], l2_cache_ctrl=cache_l2)
+
+
+@T.macro
+def _s01_extract(slots, raw_u64, scale_u64, keys_u64):
+    with T.SimtVF(threads=128):
+        for idx in T.Parallel(_S01_SUB * 2):
+            r = idx >> 1
+            j = idx & 1
+            scale_u64[r, j] = raw_u64[r, 64 + j]
+        for idx in T.Parallel(_S01_SUB * 16):
+            r = idx // 16
+            j = idx % 16
+            keys_u64[r, 128 + j] = raw_u64[r, 66 + j]
+
+
+@T.macro
+def _s01_dequant(slots, raw, scale_ub, keys_ub):
     with T.SimdVF():
         full32 = T.simd.pset(32)
         full16 = T.simd.pset(16)
-        rope16 = T.simd.pset(16, "PAT_VL64")
         zero = T.simd.vcvt(
             T.simd.vdup(T.float32(0.0), "float32"), "bfloat16", part=0, sat=False
         )
-        for r in T.serial(_S01_NROW):
+        for r in T.serial(_S01_SUB):
             if slots[r] < 0:
                 for i in T.serial(_EMBED // _LANES):
                     T.simd.vsts(keys_ub[r, i * _LANES], zero, full16, dist="PK_B32")
             else:
                 for seg in T.serial(_LATENT // _GROUP):
-                    scale_v = T.simd.vld(tail[r, _TAIL_SCALE_AT + seg], dist="BRC_B32")
+                    scale_v = T.simd.vld(scale_ub[r, seg], dist="BRC_B32")
                     for half in T.serial(_GROUP // _LANES):
                         off = seg * _GROUP + half * _LANES
-                        packed = T.simd.vld(latent[r, off], dist="UNPK4_B8")
+                        packed = T.simd.vld(raw[r, off], dist="UNPK4_B8")
                         value = T.simd.vmul(
                             T.simd.vcvt(packed, "float32", part=0), scale_v, full32
                         )
@@ -879,19 +969,697 @@ def _s01_dequant(slots, latent, tail, keys_ub):
                             full16,
                             dist="PK_B32",
                         )
-                rv = T.simd.vld(tail[r, _TAIL_ROPE_AT])
-                T.simd.vsts(
-                    keys_ub[r, _LATENT],
-                    T.reinterpret(rv, "bfloat16x128"),
-                    rope16,
-                    dist="NORM_B16",
-                    extent=_TAIL,
-                )
+
+
+
+def s01_mix(
+    indices: torch.Tensor,
+    block_table: torch.Tensor,
+    kv_cache: torch.Tensor,
+    cache_seqlens: torch.Tensor,
+    queries: torch.Tensor,
+    *,
+    out_l2: int | None = None,
+):
+    """Fused s0+s1: return ``(scores[tasks, heads, topk], values[tasks, topk, 512])``."""
+    batch, seq_len, topk = indices.shape
+    tasks = batch * seq_len
+    heads = queries.shape[1]
+    pages, page_size, _ = kv_cache.shape
+    if heads > 128 or topk % _S01_KTILE:
+        raise ValueError("s01_mix requires heads <= 128 and topk % 128 == 0")
+    k_tiles = topk // _S01_KTILE
+    total_tiles = tasks * k_tiles
+    blocks = max(1, min(_S01_BLOCKS, total_tiles))
+    steps = -(-total_tiles // blocks)
+    tasks_padded = -(-(blocks * steps) // k_tiles)
+    logical_vals = tasks * topk * _LATENT * 2
+    cache_bytes = pages * page_size * _ROW
+    reverse_l2 = logical_vals <= 96 * 1024 * 1024 and cache_bytes <= 64 * 1024 * 1024
+    if out_l2 is None:
+        vals_bytes = tasks_padded * topk * _LATENT * 2
+        joint = (vals_bytes
+                 + tasks_padded * heads * topk * 4
+                 + tasks_padded * heads * topk * 2
+                 + blocks * 2 * _S01_KTILE * _EMBED * 2)
+        out_l2 = 0 if joint <= _L2_JOINT_THRESH or vals_bytes >= _L2_JOINT_THRESH else 4
+    cache_l2 = _cache_l2_ctrl(pages, page_size)
+    if reverse_l2:
+        cache_l2 = 4
+        out_l2 = 0
+    run = _s01_kernel(
+        batch, seq_len, heads, topk, pages, page_size, block_table.shape[1],
+        blocks, steps, k_tiles, tasks_padded, out_l2, _S01_SUB, cache_l2,
+    )
+    scores = torch.empty((tasks_padded, heads, topk), dtype=torch.float32, device=queries.device)
+    values = torch.empty((tasks_padded, topk, _LATENT), dtype=torch.bfloat16, device=queries.device)
+    ws = torch.empty((blocks, 2, _S01_KTILE, _EMBED), dtype=torch.bfloat16, device=queries.device)
+    run(
+        indices,
+        block_table,
+        cache_seqlens,
+        kv_cache.view(torch.float8_e4m3fn).view(-1),
+        kv_cache.view(torch.float32).view(-1, _F32_PER_ROW),
+        kv_cache.view(torch.bfloat16).view(-1, _BF16_PER_ROW),
+        queries,
+        scores,
+        values,
+        ws,
+    )
+    return scores[:tasks], values[:tasks]
+@functools.lru_cache(maxsize=64)
+def _s23_kernel_stream(batch, seq_len, heads, topk, blocks, steps, tasks_padded, scale, score_l2, vals_l2):
+    heads_sub = heads
+    groups = (heads_sub // 2) // 8
+    tasks = batch * seq_len
+    ht = _head_tile(heads)
+    bh = ht if ht <= heads else heads
+    k_chunks = topk // _S01_KTILE
+    NEG_INF = T.float32(-float("inf"))
+
+    @T.prim_func
+    def main(
+        Index: T.Tensor((batch, seq_len, topk), "int32"),
+        Lens: T.Tensor((batch,), "int32"),
+        Scores: T.Tensor((tasks_padded, heads, topk), "float32"),
+        Vals: T.Tensor((tasks_padded, topk, _LATENT), "bfloat16"),
+        OutO: T.Tensor((tasks_padded, heads, _LATENT), "bfloat16"),
+        LseOut: T.Tensor((tasks_padded, heads), "float32"),
+        WS_P0: T.Tensor((blocks, ht, topk), "bfloat16"),
+        WS_P1: T.Tensor((blocks, ht, topk), "bfloat16"),
+        WS_P2: T.Tensor((blocks, ht, topk), "bfloat16"),
+    ):
+        with T.MixedKernel(blocks, sids=2) as (bx, sid):
+            index_ub = T.alloc_shared((topk,), "int32")
+            lens_ub = T.alloc_shared((1,), "int32")
+            srow = T.alloc_shared((8, topk), "float32")
+            prow = T.alloc_shared((8, topk), "bfloat16")
+            fold = T.alloc_shared((8, 8), "float32")
+            p_l1 = T.alloc_l1((ht, 128), "bfloat16")
+            v_l1_0 = T.alloc_l1((128, 128), "bfloat16")
+            v_l1_1 = T.alloc_l1((128, 128), "bfloat16")
+            v_l1_2 = T.alloc_l1((128, 128), "bfloat16")
+            v_l1_3 = T.alloc_l1((128, 128), "bfloat16")
+            p_l0 = T.alloc_l0a((ht, 128), "bfloat16")
+            v_l0_a = T.alloc_l0b((128, 128), "bfloat16")
+            v_l0_b = T.alloc_l0b((128, 128), "bfloat16")
+            acc2_0 = T.alloc_l0c((ht, 128), "float32")
+            acc2_1 = T.alloc_l0c((ht, 128), "float32")
+            acc2_2 = T.alloc_l0c((ht, 128), "float32")
+            acc2_3 = T.alloc_l0c((ht, 128), "float32")
+            T.annotate_buffer_versions({
+                srow: 2, prow: 1, p_l1: 2, p_l0: 2,
+                v_l1_0: 2, v_l1_1: 2, v_l1_2: 2, v_l1_3: 2,
+            })
+            for step in T.Pipelined(steps, num_stages=2, annotations={"enable_offset": True}):
+                with T.Stage(0):
+                    tile = bx * steps + step
+                    if tile < tasks:
+                        task = tile
+                        rt = T.min(task, tasks - 1)
+                        h0 = sid * (heads // 2)
+                        T.copy(Index[rt // seq_len, rt % seq_len, 0:topk], index_ub[0:topk])
+                        lens_ub[0] = Lens[rt // seq_len]
+                        for g in T.Pipelined(groups, num_stages=2, annotations={"enable_offset": True}):
+                            for r in T.serial(8):
+                                T.copy(Scores[rt, h0 + g * 8 + r, 0:topk], srow[r, 0:topk],
+                                       l2_cache_ctrl=score_l2)
+                            # Pass 1: scale + index mask + true row max
+                            with T.SimdVF():
+                                full = T.simd.pset(32)
+                                one_pt = T.simd.pset(32, "PAT_VL1")
+                                for r in T.serial(8):
+                                    acc0 = T.simd.alloc_local(1, "float32")
+                                    neg = T.simd.vdup(T.float32(_NEGATIVE_LARGE), "float32")
+                                    acc0[0] = neg
+                                    for k in T.serial(k_chunks):
+                                        for j in T.serial(2):
+                                            off = (k * 2 + j) * 64
+                                            idx0 = T.simd.vld(index_ub[off])
+                                            valid = T.simd.pand(
+                                                T.simd.vcmps(idx0, T.int32(0), full, op="ge"),
+                                                T.simd.vcmps(idx0, lens_ub[0], full, op="lt"), full)
+                                            sel = T.simd.vsel(
+                                                T.simd.vmuls(T.simd.vld(srow[r, off]),
+                                                             T.float32(scale), full),
+                                                neg, valid)
+                                            T.simd.vsts(srow[r, off], sel, full)
+                                            acc0[0] = T.simd.vmax(acc0[0], sel, full)
+                                    T.simd.vsts(fold[r, 0], T.simd.vcmax(acc0[0], full), one_pt,
+                                                dist="ONEPT_B32")
+                            # Pass 2: fused vexpdif + sum + hardware reciprocal + lse
+                            with T.SimdVF():
+                                full = T.simd.pset(32)
+                                one_pt = T.simd.pset(32, "PAT_VL1")
+                                onef = T.simd.vdup(T.float32(1.0), "float32")
+                                for r in T.serial(8):
+                                    mx = T.simd.vld(fold[r, 0], dist="BRC_B32")
+                                    acc1 = T.simd.alloc_local(1, "float32")
+                                    acc1[0] = T.simd.vdup(T.float32(0.0), "float32")
+                                    for k in T.serial(k_chunks):
+                                        for j in T.serial(2):
+                                            off = (k * 2 + j) * 64
+                                            ev = T.simd.vexpdif(T.simd.vld(srow[r, off]), mx, full)
+                                            T.simd.vsts(srow[r, off], ev, full)
+                                            acc1[0] = T.simd.vadd(acc1[0], ev, full)
+                                    sm = T.simd.vcadd(acc1[0], full)
+                                    T.simd.vsts(fold[r, 1], sm, one_pt, dist="ONEPT_B32")
+                                    sm_b = T.simd.vdupv(sm, full, "POS_LOWEST", "MODE_ZEROING")
+                                    inv = T.simd.vdiv(onef, sm_b, full, precision="ftz_true")
+                                    T.simd.vsts(fold[r, 3], inv, one_pt, dist="ONEPT_B32")
+                                    T.simd.vsts(fold[r, 2], T.simd.vadd(mx, T.simd.vln(sm_b, full), full),
+                                                one_pt, dist="ONEPT_B32")
+                            # Pass 3: normalize e * inv_sum -> bf16
+                            with T.SimdVF():
+                                full = T.simd.pset(32)
+                                half = T.simd.pset(16)
+                                for r in T.serial(8):
+                                    inv = T.simd.vld(fold[r, 3], dist="BRC_B32")
+                                    for k in T.serial(k_chunks):
+                                        for j in T.serial(2):
+                                            off = (k * 2 + j) * 64
+                                            T.simd.vsts(prow[r, off],
+                                                        T.simd.vcvt(T.simd.vmul(
+                                                            T.simd.vld(srow[r, off]), inv, full),
+                                                            "bfloat16", part=0, sat=False),
+                                                        half, dist="PK_B32")
+                            for r in T.serial(8):
+                                if step % 3 == 0:
+                                    T.copy(prow[r, 0:topk], WS_P0[bx, h0 + g * 8 + r, 0:topk],
+                                           l2_cache_ctrl="NORMAL_FV")
+                                if step % 3 == 1:
+                                    T.copy(prow[r, 0:topk], WS_P1[bx, h0 + g * 8 + r, 0:topk],
+                                           l2_cache_ctrl="NORMAL_FV")
+                                if step % 3 == 2:
+                                    T.copy(prow[r, 0:topk], WS_P2[bx, h0 + g * 8 + r, 0:topk],
+                                           l2_cache_ctrl="NORMAL_FV")
+                                LseOut[rt, h0 + g * 8 + r] = T.if_then_else(
+                                    fold[r, 0] > T.float32(-1.0e30), fold[r, 2], NEG_INF)
+                        for ko in T.Pipelined(k_chunks, num_stages=2):
+                            if step % 3 == 0:
+                                T.copy(WS_P0[bx, 0:bh, ko * 128:(ko + 1) * 128], p_l1[0:bh, 0:128])
+                            if step % 3 == 1:
+                                T.copy(WS_P1[bx, 0:bh, ko * 128:(ko + 1) * 128], p_l1[0:bh, 0:128])
+                            if step % 3 == 2:
+                                T.copy(WS_P2[bx, 0:bh, ko * 128:(ko + 1) * 128], p_l1[0:bh, 0:128])
+                            T.copy(p_l1[0:bh, 0:128], p_l0)
+                            T.copy(Vals[rt, ko * 128:(ko + 1) * 128, 0:128],
+                                   v_l1_0, transpose=True, l2_cache_ctrl=vals_l2)
+                            T.copy(Vals[rt, ko * 128:(ko + 1) * 128, 128:256],
+                                   v_l1_1, transpose=True, l2_cache_ctrl=vals_l2)
+                            T.copy(Vals[rt, ko * 128:(ko + 1) * 128, 256:384],
+                                   v_l1_2, transpose=True, l2_cache_ctrl=vals_l2)
+                            T.copy(Vals[rt, ko * 128:(ko + 1) * 128, 384:512],
+                                   v_l1_3, transpose=True, l2_cache_ctrl=vals_l2)
+                            T.copy(v_l1_0, v_l0_a)
+                            T.gemm(p_l0, v_l0_a, acc2_0, transpose_B=True, clear_accum=ko == 0)
+                            T.copy(v_l1_1, v_l0_b)
+                            T.gemm(p_l0, v_l0_b, acc2_1, transpose_B=True, clear_accum=ko == 0)
+                            T.copy(v_l1_2, v_l0_a)
+                            T.gemm(p_l0, v_l0_a, acc2_2, transpose_B=True, clear_accum=ko == 0)
+                            T.copy(v_l1_3, v_l0_b)
+                            T.gemm(p_l0, v_l0_b, acc2_3, transpose_B=True, clear_accum=ko == 0)
+                        T.copy(acc2_0, OutO[rt, 0:bh, 0:128])
+                        T.copy(acc2_1, OutO[rt, 0:bh, 128:256])
+                        T.copy(acc2_2, OutO[rt, 0:bh, 256:384])
+                        T.copy(acc2_3, OutO[rt, 0:bh, 384:512])
+
+    return tilelang.compile(
+        main,
+        target="ascend",
+        out_idx=[],
+        pass_configs={
+            tilelang.PassConfigKey.TL_DISABLE_SHARED_MEMORY_REUSE: True,
+            "tl.enable_fast_math": False,
+        },
+    )
+
+
+@functools.lru_cache(maxsize=64)
+def _s23_kernel_cached(batch, seq_len, heads, topk, blocks, steps, tasks_padded, scale, score_l2, vals_l2):
+    heads_sub = heads
+    groups = (heads_sub // 2) // 8
+    tasks = batch * seq_len
+    ht = _head_tile(heads)
+    bh = ht if ht <= heads else heads
+    k_chunks = topk // _S01_KTILE
+
+    @T.prim_func
+    def main(
+        Index: T.Tensor((batch, seq_len, topk), "int32"),
+        Lens: T.Tensor((batch,), "int32"),
+        Scores: T.Tensor((tasks_padded, heads, topk), "float32"),
+        Vals: T.Tensor((tasks_padded, topk, _LATENT), "bfloat16"),
+        OutO: T.Tensor((tasks_padded, heads, _LATENT), "bfloat16"),
+        LseOut: T.Tensor((tasks_padded, heads), "float32"),
+        WS_P0: T.Tensor((blocks, ht, topk), "bfloat16"),
+        WS_P1: T.Tensor((blocks, ht, topk), "bfloat16"),
+        WS_P2: T.Tensor((blocks, ht, topk), "bfloat16"),
+    ):
+        with T.MixedKernel(blocks, sids=2) as (bx, sid):
+            index_ub = T.alloc_shared((topk,), "int32")
+            lens_ub = T.alloc_shared((1,), "int32")
+            srow = T.alloc_shared((8, topk), "float32")
+            prow = T.alloc_shared((8, topk), "bfloat16")
+            fold = T.alloc_shared((8, 8), "float32")
+            p_l1 = T.alloc_l1((ht, 128), "bfloat16")
+            v_l1_0 = T.alloc_l1((128, 128), "bfloat16")
+            v_l1_1 = T.alloc_l1((128, 128), "bfloat16")
+            v_l1_2 = T.alloc_l1((128, 128), "bfloat16")
+            v_l1_3 = T.alloc_l1((128, 128), "bfloat16")
+            p_l0 = T.alloc_l0a((ht, 128), "bfloat16")
+            v_l0_a = T.alloc_l0b((128, 128), "bfloat16")
+            v_l0_b = T.alloc_l0b((128, 128), "bfloat16")
+            acc2_0 = T.alloc_l0c((ht, 128), "float32")
+            acc2_1 = T.alloc_l0c((ht, 128), "float32")
+            acc2_2 = T.alloc_l0c((ht, 128), "float32")
+            acc2_3 = T.alloc_l0c((ht, 128), "float32")
+            T.annotate_buffer_versions({
+                srow: 2, prow: 1, p_l1: 2, p_l0: 2,
+                v_l1_0: 2, v_l1_1: 2, v_l1_2: 2, v_l1_3: 2,
+            })
+            for step in T.Pipelined(steps, num_stages=2, annotations={"enable_offset": True}):
+                with T.Stage(0):
+                    tile = bx * steps + step
+                    if tile < tasks:
+                        task = tile
+                        rt = T.min(task, tasks - 1)
+                        h0 = sid * (heads // 2)
+                        T.copy(Index[rt // seq_len, rt % seq_len, 0:topk], index_ub[0:topk])
+                        lens_ub[0] = Lens[rt // seq_len]
+                        for g in T.Pipelined(groups, num_stages=2, annotations={"enable_offset": True}):
+                            for r in T.serial(8):
+                                T.copy(Scores[rt, h0 + g * 8 + r, 0:topk], srow[r, 0:topk],
+                                       l2_cache_ctrl=score_l2)
+                            # Pass 1: scale + index mask + true row max
+                            with T.SimdVF():
+                                full = T.simd.pset(32)
+                                one_pt = T.simd.pset(32, "PAT_VL1")
+                                for r in T.serial(8):
+                                    acc0 = T.simd.alloc_local(1, "float32")
+                                    neg = T.simd.vdup(T.float32(_NEGATIVE_LARGE), "float32")
+                                    acc0[0] = neg
+                                    for k in T.serial(k_chunks):
+                                        for j in T.serial(2):
+                                            off = (k * 2 + j) * 64
+                                            idx0 = T.simd.vld(index_ub[off])
+                                            valid = T.simd.pand(
+                                                T.simd.vcmps(idx0, T.int32(0), full, op="ge"),
+                                                T.simd.vcmps(idx0, lens_ub[0], full, op="lt"), full)
+                                            sel = T.simd.vsel(
+                                                T.simd.vmuls(T.simd.vld(srow[r, off]),
+                                                             T.float32(scale), full),
+                                                neg, valid)
+                                            T.simd.vsts(srow[r, off], sel, full)
+                                            acc0[0] = T.simd.vmax(acc0[0], sel, full)
+                                    T.simd.vsts(fold[r, 0], T.simd.vcmax(acc0[0], full), one_pt,
+                                                dist="ONEPT_B32")
+                            # Pass 2: fused vexpdif + sum + hardware reciprocal + lse
+                            with T.SimdVF():
+                                full = T.simd.pset(32)
+                                one_pt = T.simd.pset(32, "PAT_VL1")
+                                onef = T.simd.vdup(T.float32(1.0), "float32")
+                                neg_inf_v = T.simd.vdup(T.float32(-float("inf")), "float32")
+                                for r in T.serial(8):
+                                    mx = T.simd.vld(fold[r, 0], dist="BRC_B32")
+                                    acc1 = T.simd.alloc_local(1, "float32")
+                                    acc1[0] = T.simd.vdup(T.float32(0.0), "float32")
+                                    for k in T.serial(k_chunks):
+                                        for j in T.serial(2):
+                                            off = (k * 2 + j) * 64
+                                            ev = T.simd.vexpdif(T.simd.vld(srow[r, off]), mx, full)
+                                            T.simd.vsts(srow[r, off], ev, full)
+                                            acc1[0] = T.simd.vadd(acc1[0], ev, full)
+                                    sm = T.simd.vcadd(acc1[0], full)
+                                    T.simd.vsts(fold[r, 1], sm, one_pt, dist="ONEPT_B32")
+                                    sm_b = T.simd.vdupv(sm, full, "POS_LOWEST", "MODE_ZEROING")
+                                    inv = T.simd.vdiv(onef, sm_b, full, precision="ftz_true")
+                                    T.simd.vsts(fold[r, 3], inv, one_pt, dist="ONEPT_B32")
+                                    lse_v = T.simd.vadd(mx, T.simd.vln(sm_b, full), full)
+                                    dead = T.simd.vcmps(mx, T.float32(-1.0e30), full, op="le")
+                                    lse_v = T.simd.vsel(neg_inf_v, lse_v, dead)
+                                    T.simd.vsts(fold[r, 2], lse_v, one_pt, dist="ONEPT_B32")
+                            # Pass 3: normalize e * inv_sum -> bf16
+                            with T.SimdVF():
+                                full = T.simd.pset(32)
+                                half = T.simd.pset(16)
+                                for r in T.serial(8):
+                                    inv = T.simd.vld(fold[r, 3], dist="BRC_B32")
+                                    for k in T.serial(k_chunks):
+                                        for j in T.serial(2):
+                                            off = (k * 2 + j) * 64
+                                            T.simd.vsts(prow[r, off],
+                                                        T.simd.vcvt(T.simd.vmul(
+                                                            T.simd.vld(srow[r, off]), inv, full),
+                                                            "bfloat16", part=0, sat=False),
+                                                        half, dist="PK_B32")
+                            for r in T.serial(8):
+                                if step % 3 == 0:
+                                    T.copy(prow[r, 0:topk], WS_P0[bx, h0 + g * 8 + r, 0:topk],
+                                           l2_cache_ctrl="NORMAL_FV")
+                                if step % 3 == 1:
+                                    T.copy(prow[r, 0:topk], WS_P1[bx, h0 + g * 8 + r, 0:topk],
+                                           l2_cache_ctrl="NORMAL_FV")
+                                if step % 3 == 2:
+                                    T.copy(prow[r, 0:topk], WS_P2[bx, h0 + g * 8 + r, 0:topk],
+                                           l2_cache_ctrl="NORMAL_FV")
+                                LseOut[rt, h0 + g * 8 + r] = fold[r, 2]
+                        for ko in T.Pipelined(k_chunks, num_stages=2):
+                            if step % 3 == 0:
+                                T.copy(WS_P0[bx, 0:bh, ko * 128:(ko + 1) * 128], p_l1[0:bh, 0:128])
+                            if step % 3 == 1:
+                                T.copy(WS_P1[bx, 0:bh, ko * 128:(ko + 1) * 128], p_l1[0:bh, 0:128])
+                            if step % 3 == 2:
+                                T.copy(WS_P2[bx, 0:bh, ko * 128:(ko + 1) * 128], p_l1[0:bh, 0:128])
+                            T.copy(p_l1[0:bh, 0:128], p_l0)
+                            T.copy(Vals[rt, ko * 128:(ko + 1) * 128, 0:128],
+                                   v_l1_0, transpose=True, l2_cache_ctrl=vals_l2)
+                            T.copy(Vals[rt, ko * 128:(ko + 1) * 128, 128:256],
+                                   v_l1_1, transpose=True, l2_cache_ctrl=vals_l2)
+                            T.copy(Vals[rt, ko * 128:(ko + 1) * 128, 256:384],
+                                   v_l1_2, transpose=True, l2_cache_ctrl=vals_l2)
+                            T.copy(Vals[rt, ko * 128:(ko + 1) * 128, 384:512],
+                                   v_l1_3, transpose=True, l2_cache_ctrl=vals_l2)
+                            T.copy(v_l1_0, v_l0_a)
+                            T.gemm(p_l0, v_l0_a, acc2_0, transpose_B=True, clear_accum=ko == 0)
+                            T.copy(v_l1_1, v_l0_b)
+                            T.gemm(p_l0, v_l0_b, acc2_1, transpose_B=True, clear_accum=ko == 0)
+                            T.copy(v_l1_2, v_l0_a)
+                            T.gemm(p_l0, v_l0_a, acc2_2, transpose_B=True, clear_accum=ko == 0)
+                            T.copy(v_l1_3, v_l0_b)
+                            T.gemm(p_l0, v_l0_b, acc2_3, transpose_B=True, clear_accum=ko == 0)
+                        T.copy(acc2_0, OutO[rt, 0:bh, 0:128])
+                        T.copy(acc2_1, OutO[rt, 0:bh, 128:256])
+                        T.copy(acc2_2, OutO[rt, 0:bh, 256:384])
+                        T.copy(acc2_3, OutO[rt, 0:bh, 384:512])
+
+    return tilelang.compile(
+        main,
+        target="ascend",
+        out_idx=[],
+        pass_configs={
+            tilelang.PassConfigKey.TL_DISABLE_SHARED_MEMORY_REUSE: True,
+            "tl.enable_fast_math": False,
+        },
+    )
+
+
+@functools.lru_cache(maxsize=64)
+def _s23_skip_p1_kernel(batch, seq_len, heads, topk, blocks, steps, tasks_padded, scale, score_l2, vals_l2):
+    heads_sub = heads
+    groups = (heads_sub // 2) // 8
+    tasks = batch * seq_len
+    ht = _head_tile(heads)
+    bh = ht if ht <= heads else heads
+
+    @T.prim_func
+    def main(
+        Index: T.Tensor((batch, seq_len, topk), "int32"),
+        Lens: T.Tensor((batch,), "int32"),
+        ChunkCount: T.Tensor((tasks_padded, 8), "int32"),
+        Scores: T.Tensor((tasks_padded, heads, topk), "float32"),
+        Vals: T.Tensor((tasks_padded, topk, _LATENT), "bfloat16"),
+        OutO: T.Tensor((tasks_padded, heads, _LATENT), "bfloat16"),
+        LseOut: T.Tensor((tasks_padded, heads), "float32"),
+        WS_P0: T.Tensor((blocks, ht, topk), "bfloat16"),
+        WS_P1: T.Tensor((blocks, ht, topk), "bfloat16"),
+        WS_P2: T.Tensor((blocks, ht, topk), "bfloat16"),
+    ):
+        with T.MixedKernel(blocks, sids=2) as (bx, sid):
+            index_ub = T.alloc_shared((topk,), "int32")
+            lens_ub = T.alloc_shared((1,), "int32")
+            srow = T.alloc_shared((8, topk), "float32")
+            prow = T.alloc_shared((8, topk), "bfloat16")
+            fold = T.alloc_shared((8, 8), "float32")
+            zrow = T.alloc_shared((_LATENT,), "bfloat16")
+            p_l1 = T.alloc_l1((ht, 128), "bfloat16")
+            v_l1_0 = T.alloc_l1((128, 128), "bfloat16")
+            v_l1_1 = T.alloc_l1((128, 128), "bfloat16")
+            v_l1_2 = T.alloc_l1((128, 128), "bfloat16")
+            v_l1_3 = T.alloc_l1((128, 128), "bfloat16")
+            p_l0 = T.alloc_l0a((ht, 128), "bfloat16")
+            v_l0_a = T.alloc_l0b((128, 128), "bfloat16")
+            v_l0_b = T.alloc_l0b((128, 128), "bfloat16")
+            acc2_0 = T.alloc_l0c((ht, 128), "float32")
+            acc2_1 = T.alloc_l0c((ht, 128), "float32")
+            acc2_2 = T.alloc_l0c((ht, 128), "float32")
+            acc2_3 = T.alloc_l0c((ht, 128), "float32")
+            T.annotate_buffer_versions({
+                srow: 2, prow: 1, p_l1: 2, p_l0: 2,
+                v_l1_0: 2, v_l1_1: 2, v_l1_2: 2, v_l1_3: 2,
+            })
+            if bx == 0 and sid == 0:
+                ChunkCount[0, 0] = ChunkCount[0, 0]
+            for step in T.Pipelined(steps, num_stages=2, annotations={"enable_offset": True}):
+                with T.Stage(0):
+                    tile = bx * steps + step
+                    if tile < tasks:
+                        task = tile
+                        rt = T.min(task, tasks - 1)
+                        h0 = sid * (heads // 2)
+                        T.copy(Index[rt // seq_len, rt % seq_len, 0:topk], index_ub[0:topk])
+                        lens_ub[0] = Lens[rt // seq_len]
+                        nact = T.alloc_var("int32", init=0)
+                        nact = ChunkCount[rt, 0]
+                        if nact > 0:
+                            for g in T.Pipelined(groups, num_stages=2, annotations={"enable_offset": True}):
+                                for r in T.serial(8):
+                                    T.copy(Scores[rt, h0 + g * 8 + r, 0:topk], srow[r, 0:topk],
+                                           l2_cache_ctrl=score_l2)
+                                # Pass 1: scale + index mask + true row max
+                                with T.SimdVF():
+                                    full = T.simd.pset(32)
+                                    one_pt = T.simd.pset(32, "PAT_VL1")
+                                    for r in T.serial(8):
+                                        acc0 = T.simd.alloc_local(1, "float32")
+                                        neg = T.simd.vdup(T.float32(_NEGATIVE_LARGE), "float32")
+                                        acc0[0] = neg
+                                        for k in T.serial(nact):
+                                            for j in T.serial(2):
+                                                off = (k * 2 + j) * 64
+                                                idx0 = T.simd.vld(index_ub[off])
+                                                valid = T.simd.pand(
+                                                    T.simd.vcmps(idx0, T.int32(0), full, op="ge"),
+                                                    T.simd.vcmps(idx0, lens_ub[0], full, op="lt"), full)
+                                                sel = T.simd.vsel(
+                                                    T.simd.vmuls(T.simd.vld(srow[r, off]),
+                                                                 T.float32(scale), full),
+                                                    neg, valid)
+                                                T.simd.vsts(srow[r, off], sel, full)
+                                                acc0[0] = T.simd.vmax(acc0[0], sel, full)
+                                        T.simd.vsts(fold[r, 0], T.simd.vcmax(acc0[0], full), one_pt,
+                                                    dist="ONEPT_B32")
+                                # Pass 2: fused vexpdif + sum + hardware reciprocal + lse
+                                with T.SimdVF():
+                                    full = T.simd.pset(32)
+                                    one_pt = T.simd.pset(32, "PAT_VL1")
+                                    onef = T.simd.vdup(T.float32(1.0), "float32")
+                                    neg_inf_v = T.simd.vdup(T.float32(-float("inf")), "float32")
+                                    for r in T.serial(8):
+                                        mx = T.simd.vld(fold[r, 0], dist="BRC_B32")
+                                        acc1 = T.simd.alloc_local(1, "float32")
+                                        acc1[0] = T.simd.vdup(T.float32(0.0), "float32")
+                                        for k in T.serial(nact):
+                                            for j in T.serial(2):
+                                                off = (k * 2 + j) * 64
+                                                ev = T.simd.vexpdif(T.simd.vld(srow[r, off]), mx, full)
+                                                T.simd.vsts(srow[r, off], ev, full)
+                                                acc1[0] = T.simd.vadd(acc1[0], ev, full)
+                                        sm = T.simd.vcadd(acc1[0], full)
+                                        T.simd.vsts(fold[r, 1], sm, one_pt, dist="ONEPT_B32")
+                                        sm_b = T.simd.vdupv(sm, full, "POS_LOWEST", "MODE_ZEROING")
+                                        inv = T.simd.vdiv(onef, sm_b, full, precision="ftz_true")
+                                        T.simd.vsts(fold[r, 3], inv, one_pt, dist="ONEPT_B32")
+                                        lse_v = T.simd.vadd(mx, T.simd.vln(sm_b, full), full)
+                                        dead = T.simd.vcmps(mx, T.float32(-1.0e30), full, op="le")
+                                        lse_v = T.simd.vsel(neg_inf_v, lse_v, dead)
+                                        T.simd.vsts(fold[r, 2], lse_v, one_pt, dist="ONEPT_B32")
+                                # Pass 3: normalize e * inv_sum -> bf16
+                                with T.SimdVF():
+                                    full = T.simd.pset(32)
+                                    half = T.simd.pset(16)
+                                    for r in T.serial(8):
+                                        inv = T.simd.vld(fold[r, 3], dist="BRC_B32")
+                                        for k in T.serial(nact):
+                                            for j in T.serial(2):
+                                                off = (k * 2 + j) * 64
+                                                T.simd.vsts(prow[r, off],
+                                                            T.simd.vcvt(T.simd.vmul(
+                                                                T.simd.vld(srow[r, off]), inv, full),
+                                                                "bfloat16", part=0, sat=False),
+                                                            half, dist="PK_B32")
+                                for r in T.serial(8):
+                                    if step % 3 == 0:
+                                        T.copy(prow[r, 0:topk], WS_P0[bx, h0 + g * 8 + r, 0:topk],
+                                               l2_cache_ctrl="NORMAL_FV")
+                                    if step % 3 == 1:
+                                        T.copy(prow[r, 0:topk], WS_P1[bx, h0 + g * 8 + r, 0:topk],
+                                               l2_cache_ctrl="NORMAL_FV")
+                                    if step % 3 == 2:
+                                        T.copy(prow[r, 0:topk], WS_P2[bx, h0 + g * 8 + r, 0:topk],
+                                               l2_cache_ctrl="NORMAL_FV")
+                                    LseOut[rt, h0 + g * 8 + r] = fold[r, 2]
+                            for ko in T.Pipelined(nact, num_stages=2):
+                                if step % 3 == 0:
+                                    T.copy(WS_P0[bx, 0:bh, ko * 128:(ko + 1) * 128], p_l1[0:bh, 0:128])
+                                if step % 3 == 1:
+                                    T.copy(WS_P1[bx, 0:bh, ko * 128:(ko + 1) * 128], p_l1[0:bh, 0:128])
+                                if step % 3 == 2:
+                                    T.copy(WS_P2[bx, 0:bh, ko * 128:(ko + 1) * 128], p_l1[0:bh, 0:128])
+                                T.copy(p_l1[0:bh, 0:128], p_l0)
+                                T.copy(Vals[rt, ko * 128:(ko + 1) * 128, 0:128],
+                                       v_l1_0, transpose=True, l2_cache_ctrl=vals_l2)
+                                T.copy(Vals[rt, ko * 128:(ko + 1) * 128, 128:256],
+                                       v_l1_1, transpose=True, l2_cache_ctrl=vals_l2)
+                                T.copy(Vals[rt, ko * 128:(ko + 1) * 128, 256:384],
+                                       v_l1_2, transpose=True, l2_cache_ctrl=vals_l2)
+                                T.copy(Vals[rt, ko * 128:(ko + 1) * 128, 384:512],
+                                       v_l1_3, transpose=True, l2_cache_ctrl=vals_l2)
+                                T.copy(v_l1_0, v_l0_a)
+                                T.gemm(p_l0, v_l0_a, acc2_0, transpose_B=True, clear_accum=ko == 0)
+                                T.copy(v_l1_1, v_l0_b)
+                                T.gemm(p_l0, v_l0_b, acc2_1, transpose_B=True, clear_accum=ko == 0)
+                                T.copy(v_l1_2, v_l0_a)
+                                T.gemm(p_l0, v_l0_a, acc2_2, transpose_B=True, clear_accum=ko == 0)
+                                T.copy(v_l1_3, v_l0_b)
+                                T.gemm(p_l0, v_l0_b, acc2_3, transpose_B=True, clear_accum=ko == 0)
+                            T.copy(acc2_0, OutO[rt, 0:bh, 0:128])
+                            T.copy(acc2_1, OutO[rt, 0:bh, 128:256])
+                            T.copy(acc2_2, OutO[rt, 0:bh, 256:384])
+                            T.copy(acc2_3, OutO[rt, 0:bh, 384:512])
+
+                        else:
+                            with T.SimdVF():
+                                half = T.simd.pset(16)
+                                z = T.simd.vcvt(T.simd.vdup(T.float32(0.0), "float32"),
+                                                "bfloat16", part=0, sat=False)
+                                for i in T.serial(_LATENT // 64):
+                                    T.simd.vsts(zrow[i * 64], z, half, dist="PK_B32")
+                            for g in T.serial(groups):
+                                for r in T.serial(8):
+                                    T.copy(zrow[0:_LATENT],
+                                           OutO[rt, h0 + g * 8 + r, 0:_LATENT])
+                                    LseOut[rt, h0 + g * 8 + r] = T.float32(-float("inf"))
+
+    return tilelang.compile(
+        main,
+        target="ascend",
+        out_idx=[],
+        pass_configs={
+            tilelang.PassConfigKey.TL_DISABLE_SHARED_MEMORY_REUSE: True,
+            "tl.enable_fast_math": False,
+        },
+    )
+
+
+@functools.lru_cache(maxsize=64)
+def _s00_count_kernel(tasks, seq_len, topk, blocks=56):
+    k_chunks = topk // _S01_KTILE
+
+    @T.prim_func
+    def main(
+        Index: T.Tensor((tasks // seq_len, seq_len, topk), "int32"),
+        Lens: T.Tensor((tasks // seq_len,), "int32"),
+        ChunkCount: T.Tensor((tasks, 8), "int32"),
+    ):
+        with T.Kernel(blocks) as bx:
+            idx_ub = T.alloc_shared((topk,), "int32")
+            lens_ub = T.alloc_shared((1,), "int32")
+            mask_ub = T.alloc_shared((k_chunks, 8), "float32")
+            cnt_ub = T.alloc_shared((8,), "int32")
+            for rep in T.serial(T.ceildiv(tasks, blocks)):
+                task = rep * blocks + bx
+                if task < tasks:
+                    req = task // seq_len
+                    s = task % seq_len
+                    T.copy(Index[req, s, 0:topk], idx_ub[0:topk])
+                    lens_ub[0] = Lens[req]
+                    with T.SimdVF():
+                        full = T.simd.pset(32)
+                        one_pt = T.simd.pset(32, "PAT_VL1")
+                        onev = T.simd.vdup(T.float32(1.0), "float32")
+                        zerov = T.simd.vdup(T.float32(0.0), "float32")
+                        for kk in T.serial(k_chunks):
+                            accm = T.simd.alloc_local(1, "float32")
+                            accm[0] = zerov
+                            for jj in T.serial(2):
+                                offm = kk * 128 + jj * 64
+                                idxv = T.simd.vld(idx_ub[offm])
+                                okv = T.simd.pand(
+                                    T.simd.vcmps(idxv, T.int32(0), full, op="ge"),
+                                    T.simd.vcmps(idxv, lens_ub[0], full, op="lt"), full)
+                                vmask = T.simd.vsel(onev, zerov, okv)
+                                accm[0] = T.simd.vmax(accm[0], vmask, full)
+                            T.simd.vsts(mask_ub[kk, 0], T.simd.vcmax(accm[0], full), one_pt,
+                                        dist="ONEPT_B32")
+                    nact = T.alloc_var("int32", init=0)
+                    for kk in T.serial(k_chunks):
+                        if mask_ub[kk, 0] > T.float32(0.5):
+                            nact = kk + 1
+                    for j in T.serial(8):
+                        cnt_ub[j] = T.int32(0)
+                    cnt_ub[0] = nact
+                    T.copy(cnt_ub[0:8], ChunkCount[task, 0:8])
+
+    return tilelang.compile(
+        main,
+        target="ascend",
+        out_idx=[],
+        pass_configs={
+            tilelang.PassConfigKey.TL_DISABLE_SHARED_MEMORY_REUSE: True,
+            "tl.enable_fast_math": False,
+        },
+    )
+
+
+@functools.lru_cache(maxsize=64)
+def _s00_compact_kernel(tasks, k_tiles, off_pad, active_pad):
+    @T.prim_func
+    def main(
+        ChunkCount: T.Tensor((tasks, 8), "int32"),
+        TaskOffset: T.Tensor((off_pad,), "int32"),
+        ActiveTiles: T.Tensor((active_pad,), "int32"),
+        TotalActiveTiles: T.Tensor((8,), "int32"),
+    ):
+        with T.Kernel(1) as _bx:
+            cnt_ub = T.alloc_shared((tasks, 8), "int32")
+            off_ub = T.alloc_shared((off_pad,), "int32")
+            tiles_ub = T.alloc_shared((active_pad,), "int32")
+            tot_ub = T.alloc_shared((8,), "int32")
+            T.copy(ChunkCount[0:tasks, 0:8], cnt_ub[0:tasks, 0:8])
+            total = T.alloc_var("int32", init=0)
+            for t in T.serial(tasks):
+                off_ub[t] = total
+                n = T.min(T.max(cnt_ub[t, 0], T.int32(0)), T.int32(k_tiles))
+                for kt in T.serial(n):
+                    tiles_ub[total] = (t << 5) + kt
+                    total = total + 1
+            off_ub[tasks] = total
+            for j in T.serial(tasks + 1, off_pad):
+                off_ub[j] = T.int32(0)
+            for j in T.serial(total, active_pad):
+                tiles_ub[j] = T.int32(0)
+            for j in T.serial(8):
+                tot_ub[j] = T.int32(0)
+            tot_ub[0] = total
+            T.copy(off_ub[0:off_pad], TaskOffset[0:off_pad])
+            T.copy(tiles_ub[0:active_pad], ActiveTiles[0:active_pad])
+            T.copy(tot_ub[0:8], TotalActiveTiles[0:8])
+
+    return tilelang.compile(
+        main,
+        target="ascend",
+        out_idx=[],
+        pass_configs={
+            tilelang.PassConfigKey.TL_DISABLE_SHARED_MEMORY_REUSE: True,
+            "tl.enable_fast_math": False,
+        },
+    )
 
 
 @functools.lru_cache(maxsize=64)
 def _s01_kernel(batch, seq_len, heads, topk, pages, page_size, table_width, blocks,
-                steps, k_tiles, tasks_padded, out_l2):
+                steps, k_tiles, tasks_padded, out_l2, sub=32, cache_l2=4):
     tasks = batch * seq_len
     cache_rows = pages * page_size
     ht = _head_tile(heads)
@@ -902,7 +1670,7 @@ def _s01_kernel(batch, seq_len, heads, topk, pages, page_size, table_width, bloc
         Index: T.Tensor((batch, seq_len, topk), "int32"),
         Table: T.Tensor((batch, table_width), "int32"),
         Lens: T.Tensor((batch,), "int32"),
-        CacheFP8: T.Tensor((cache_rows, _ROW), "float8_e4m3fn"),
+        CacheFP8: T.Tensor((cache_rows * _ROW,), "float8_e4m3fn"),
         CacheF32: T.Tensor((cache_rows, _F32_PER_ROW), "float32"),
         CacheBf16: T.Tensor((cache_rows, _BF16_PER_ROW), "bfloat16"),
         Q: T.Tensor((tasks, heads, _EMBED), "bfloat16"),
@@ -911,20 +1679,33 @@ def _s01_kernel(batch, seq_len, heads, topk, pages, page_size, table_width, bloc
         WS: T.Tensor((blocks, 2, _S01_KTILE, _EMBED), "bfloat16"),
     ):
         with T.MixedKernel(blocks, sids=2) as (bx, sid):
-            slots_a = T.alloc_shared((_S01_NROW,), "int32")
-            slots_b = T.alloc_shared((_S01_NROW,), "int32")
+            index_ub = T.alloc_shared((_S01_NROW,), "int32")
+            table_ub = T.alloc_shared((table_width,), "int32")
             lens_ub = T.alloc_shared((1,), "int32")
-            latent_a = T.alloc_shared((_S01_NROW, _LATENT), "float8_e4m3fn")
-            latent_b = T.alloc_shared((_S01_NROW, _LATENT), "float8_e4m3fn")
-            tail_a = T.alloc_shared((_S01_NROW + 1, _TAIL_STRIDE), "float32")
-            tail_b = T.alloc_shared((_S01_NROW + 1, _TAIL_STRIDE), "float32")
-            keys_ub = T.alloc_shared((_S01_NROW, _EMBED), "bfloat16")
+            slots_a = T.alloc_shared((_S01_SUB,), "int32")
+            slots_b = T.alloc_shared((_S01_SUB,), "int32")
+            raw_a = T.alloc_shared((_S01_SUB, 672), "float8_e4m3fn")
+            raw_b = T.alloc_shared((_S01_SUB, 672), "float8_e4m3fn")
+            scale_ub_a = T.alloc_shared((_S01_SUB, 8), "float32")
+            scale_ub_b = T.alloc_shared((_S01_SUB, 8), "float32")
+            raw_u64_a = T.view(raw_a, (_S01_SUB, 84), "uint64")
+            raw_u64_b = T.view(raw_b, (_S01_SUB, 84), "uint64")
+            scale_u64_a = T.view(scale_ub_a, (_S01_SUB, 4), "uint64")
+            scale_u64_b = T.view(scale_ub_b, (_S01_SUB, 4), "uint64")
+            keys_a = T.alloc_shared((_S01_SUB, _EMBED), "bfloat16")
+            keys_b = T.alloc_shared((_S01_SUB, _EMBED), "bfloat16")
+            keys_u64_a = T.view(keys_a, (_S01_SUB, 144), "uint64")
+            keys_u64_b = T.view(keys_b, (_S01_SUB, 144), "uint64")
             q_l1 = T.alloc_l1((ht, _EMBED), "bfloat16")
             k_l1 = T.alloc_l1((_S01_KTILE, _EMBED), "bfloat16")
             q_l0 = T.alloc_l0a((ht, 64), "bfloat16")
             k_l0 = T.alloc_l0b((_S01_KTILE, 64), "bfloat16")
             acc = T.alloc_l0c((ht, _S01_KTILE), "float32")
+            # P1: two static versions of the L0 operands (each 50% of L0A/L0B), so the
+            # L1->L0 copy of slice ko+1 can run while MAD of slice ko is in flight.
+            T.annotate_buffer_versions({q_l0: 2, k_l0: 2})
             cached_task = T.alloc_var("int32", init=-1)
+            cached_req = T.alloc_var("int32", init=-1)
             for step in T.Pipelined(steps, num_stages=2, annotations={"enable_offset": True}):
                 with T.Stage(0):
                     tile = bx * steps + step
@@ -934,36 +1715,40 @@ def _s01_kernel(batch, seq_len, heads, topk, pages, page_size, table_width, bloc
                     req = rt // seq_len
                     s = rt % seq_len
                     row0 = k0 + sid * _S01_NROW
-                    even = step % 2
-                    if step == 0:
-                        _s01_parse(Index, CacheFP8, CacheF32, Table, Lens,
-                                   slots_a, latent_a, tail_a, lens_ub, req, s, row0, page_size)
-                    ntile = tile + 1
-                    ntask = ntile // k_tiles
-                    nk0 = (ntile % k_tiles) * _S01_KTILE
-                    nrt = T.min(ntask, tasks - 1)
-                    nreq = nrt // seq_len
-                    ns = nrt % seq_len
-                    nrow0 = nk0 + sid * _S01_NROW
-                    if step + 1 < steps:
-                        if even == 0:
-                            _s01_parse(Index, CacheFP8, CacheF32, Table, Lens,
-                                       slots_b, latent_b, tail_b, lens_ub, nreq, ns, nrow0, page_size)
-                        else:
-                            _s01_parse(Index, CacheFP8, CacheF32, Table, Lens,
-                                       slots_a, latent_a, tail_a, lens_ub, nreq, ns, nrow0, page_size)
-                    if even == 0:
-                        _s01_dequant(slots_a, latent_a, tail_a, keys_ub)
-                    else:
-                        _s01_dequant(slots_b, latent_b, tail_b, keys_ub)
+                    if req != cached_req:
+                        T.copy(Table[req, 0:table_width], table_ub)
+                        lens_ub[0] = Lens[req]
+                        cached_req = req
+                    T.copy(Index[req, s, row0:row0 + _S01_NROW], index_ub)
+                    _s01_resolve_load(CacheFP8, index_ub, table_ub, lens_ub,
+                                       slots_a, raw_a, 0, page_size, cache_rows, cache_l2)
+                    _s01_resolve_load(CacheFP8, index_ub, table_ub, lens_ub,
+                                       slots_b, raw_b, _S01_SUB, page_size, cache_rows, cache_l2)
+                    _s01_extract(slots_a, raw_u64_a, scale_u64_a, keys_u64_a)
+                    _s01_dequant(slots_a, raw_a, scale_ub_a, keys_a)
                     T.copy(
-                        keys_ub,
-                        WS[bx, step & 1, sid * _S01_NROW:sid * _S01_NROW + _S01_NROW, 0:_EMBED],
+                        keys_a,
+                        WS[bx, step & 1, sid * _S01_NROW:sid * _S01_NROW + _S01_SUB, 0:_EMBED],
                         l2_cache_ctrl="NORMAL_FV",
                     )
                     T.copy(
-                        keys_ub[0:_S01_NROW, 0:_LATENT],
-                        Vals[task, k0 + sid * _S01_NROW:k0 + sid * _S01_NROW + _S01_NROW, 0:_LATENT],
+                        keys_a[0:_S01_SUB, 0:_LATENT],
+                        Vals[task, k0 + sid * _S01_NROW:k0 + sid * _S01_NROW + _S01_SUB, 0:_LATENT],
+                        l2_cache_ctrl=out_l2,
+                    )
+                    _s01_extract(slots_b, raw_u64_b, scale_u64_b, keys_u64_b)
+                    _s01_dequant(slots_b, raw_b, scale_ub_b, keys_b)
+                    T.copy(
+                        keys_b,
+                        WS[bx, step & 1,
+                           sid * _S01_NROW + _S01_SUB:sid * _S01_NROW + 2 * _S01_SUB, 0:_EMBED],
+                        l2_cache_ctrl="NORMAL_FV",
+                    )
+                    T.copy(
+                        keys_b[0:_S01_SUB, 0:_LATENT],
+                        Vals[task,
+                             k0 + sid * _S01_NROW + _S01_SUB:
+                             k0 + sid * _S01_NROW + 2 * _S01_SUB, 0:_LATENT],
                         l2_cache_ctrl=out_l2,
                     )
                 with T.Stage(1):
@@ -975,7 +1760,7 @@ def _s01_kernel(batch, seq_len, heads, topk, pages, page_size, table_width, bloc
                         T.copy(Q[qt, 0:bh, 0:_EMBED], q_l1)
                         cached_task = task
                     T.copy(WS[bx, step & 1, 0:_S01_KTILE, 0:_EMBED], k_l1)
-                    for ko in T.serial(9):
+                    for ko in T.Pipelined(9, num_stages=2):
                         T.copy(q_l1[0:bh, ko * 64:(ko + 1) * 64], q_l0)
                         T.copy(k_l1[0:_S01_KTILE, ko * 64:(ko + 1) * 64], k_l0)
                         T.gemm(
@@ -988,48 +1773,362 @@ def _s01_kernel(batch, seq_len, heads, topk, pages, page_size, table_width, bloc
                     T.copy(acc, Scores[task, 0:bh, k0:k0 + _S01_KTILE])
 
     return tilelang.compile(
-        main, target="ascend", out_idx=[], pass_configs={"tl.enable_fast_math": False}
+        main,
+        target="ascend",
+        out_idx=[],
+        pass_configs={
+            tilelang.PassConfigKey.TL_DISABLE_SHARED_MEMORY_REUSE: True,
+            "tl.enable_fast_math": False,
+        },
     )
 
 
-def s01_mix(
+
+@functools.lru_cache(maxsize=64)
+def _s01_active_kernel(batch, seq_len, heads, topk, pages, page_size, table_width, blocks,
+                steps, k_tiles, tasks_padded, out_l2, active_pad, sub=32, cache_l2=4):
+    tasks = batch * seq_len
+    cache_rows = pages * page_size
+    ht = _head_tile(heads)
+    bh = ht if ht <= heads else heads
+
+    @T.prim_func
+    def main(
+        Index: T.Tensor((batch, seq_len, topk), "int32"),
+        Table: T.Tensor((batch, table_width), "int32"),
+        Lens: T.Tensor((batch,), "int32"),
+        CacheFP8: T.Tensor((cache_rows * _ROW,), "float8_e4m3fn"),
+        CacheF32: T.Tensor((cache_rows, _F32_PER_ROW), "float32"),
+        CacheBf16: T.Tensor((cache_rows, _BF16_PER_ROW), "bfloat16"),
+        Q: T.Tensor((tasks, heads, _EMBED), "bfloat16"),
+        Scores: T.Tensor((tasks_padded, heads, topk), "float32"),
+        Vals: T.Tensor((tasks_padded, topk, _LATENT), "bfloat16"),
+        ActiveTiles: T.Tensor((active_pad,), "int32"),
+        TotalActiveTiles: T.Tensor((8,), "int32"),
+        WS: T.Tensor((blocks, 2, _S01_KTILE, _EMBED), "bfloat16"),
+    ):
+        with T.MixedKernel(blocks, sids=2) as (bx, sid):
+            index_ub = T.alloc_shared((_S01_NROW,), "int32")
+            table_ub = T.alloc_shared((table_width,), "int32")
+            lens_ub = T.alloc_shared((1,), "int32")
+            slots_a = T.alloc_shared((_S01_SUB,), "int32")
+            slots_b = T.alloc_shared((_S01_SUB,), "int32")
+            raw_a = T.alloc_shared((_S01_SUB, 672), "float8_e4m3fn")
+            raw_b = T.alloc_shared((_S01_SUB, 672), "float8_e4m3fn")
+            scale_ub_a = T.alloc_shared((_S01_SUB, 8), "float32")
+            scale_ub_b = T.alloc_shared((_S01_SUB, 8), "float32")
+            raw_u64_a = T.view(raw_a, (_S01_SUB, 84), "uint64")
+            raw_u64_b = T.view(raw_b, (_S01_SUB, 84), "uint64")
+            scale_u64_a = T.view(scale_ub_a, (_S01_SUB, 4), "uint64")
+            scale_u64_b = T.view(scale_ub_b, (_S01_SUB, 4), "uint64")
+            keys_a = T.alloc_shared((_S01_SUB, _EMBED), "bfloat16")
+            keys_b = T.alloc_shared((_S01_SUB, _EMBED), "bfloat16")
+            keys_u64_a = T.view(keys_a, (_S01_SUB, 144), "uint64")
+            keys_u64_b = T.view(keys_b, (_S01_SUB, 144), "uint64")
+            q_l1 = T.alloc_l1((ht, _EMBED), "bfloat16")
+            k_l1 = T.alloc_l1((_S01_KTILE, _EMBED), "bfloat16")
+            q_l0 = T.alloc_l0a((ht, 64), "bfloat16")
+            k_l0 = T.alloc_l0b((_S01_KTILE, 64), "bfloat16")
+            acc = T.alloc_l0c((ht, _S01_KTILE), "float32")
+            # P1: two static versions of the L0 operands (each 50% of L0A/L0B), so the
+            # L1->L0 copy of slice ko+1 can run while MAD of slice ko is in flight.
+            T.annotate_buffer_versions({q_l0: 2, k_l0: 2})
+            if bx == 0 and sid == 0:
+                TotalActiveTiles[0] = TotalActiveTiles[0]
+                ActiveTiles[0] = ActiveTiles[0]
+            cached_task = T.alloc_var("int32", init=-1)
+            cached_req = T.alloc_var("int32", init=-1)
+            total_active = T.alloc_var("int32", init=0)
+            total_active = TotalActiveTiles[0]
+            for step in T.Pipelined(steps, num_stages=2, annotations={"enable_offset": True}):
+                with T.Stage(0):
+                    tile_slot = bx + step * blocks
+                    if tile_slot < total_active:
+                        packed = ActiveTiles[tile_slot]
+                        task = packed >> 5
+                        kt = packed & 31
+                        k0 = kt * _S01_KTILE
+                        rt = task
+                        req = rt // seq_len
+                        s = rt % seq_len
+                        row0 = k0 + sid * _S01_NROW
+                        if req != cached_req:
+                            T.copy(Table[req, 0:table_width], table_ub)
+                            lens_ub[0] = Lens[req]
+                            cached_req = req
+                        T.copy(Index[req, s, row0:row0 + _S01_NROW], index_ub)
+                        _s01_resolve_load(CacheFP8, index_ub, table_ub, lens_ub,
+                                           slots_a, raw_a, 0, page_size, cache_rows, cache_l2)
+                        _s01_resolve_load(CacheFP8, index_ub, table_ub, lens_ub,
+                                           slots_b, raw_b, _S01_SUB, page_size, cache_rows, cache_l2)
+                        _s01_extract(slots_a, raw_u64_a, scale_u64_a, keys_u64_a)
+                        _s01_dequant(slots_a, raw_a, scale_ub_a, keys_a)
+                        T.copy(
+                            keys_a,
+                            WS[bx, step & 1, sid * _S01_NROW:sid * _S01_NROW + _S01_SUB, 0:_EMBED],
+                            l2_cache_ctrl="NORMAL_FV",
+                        )
+                        T.copy(
+                            keys_a[0:_S01_SUB, 0:_LATENT],
+                            Vals[task, k0 + sid * _S01_NROW:k0 + sid * _S01_NROW + _S01_SUB, 0:_LATENT],
+                            l2_cache_ctrl=out_l2,
+                        )
+                        _s01_extract(slots_b, raw_u64_b, scale_u64_b, keys_u64_b)
+                        _s01_dequant(slots_b, raw_b, scale_ub_b, keys_b)
+                        T.copy(
+                            keys_b,
+                            WS[bx, step & 1,
+                               sid * _S01_NROW + _S01_SUB:sid * _S01_NROW + 2 * _S01_SUB, 0:_EMBED],
+                            l2_cache_ctrl="NORMAL_FV",
+                        )
+                        T.copy(
+                            keys_b[0:_S01_SUB, 0:_LATENT],
+                            Vals[task,
+                                 k0 + sid * _S01_NROW + _S01_SUB:
+                                 k0 + sid * _S01_NROW + 2 * _S01_SUB, 0:_LATENT],
+                            l2_cache_ctrl=out_l2,
+                        )
+                with T.Stage(1):
+                    tile_slot = bx + step * blocks
+                    if tile_slot < total_active:
+                        packed = ActiveTiles[tile_slot]
+                        task = packed >> 5
+                        kt = packed & 31
+                        k0 = kt * _S01_KTILE
+                        qt = task
+                        if task != cached_task:
+                            T.copy(Q[qt, 0:bh, 0:_EMBED], q_l1)
+                            cached_task = task
+                        T.copy(WS[bx, step & 1, 0:_S01_KTILE, 0:_EMBED], k_l1)
+                        for ko in T.Pipelined(9, num_stages=2):
+                            T.copy(q_l1[0:bh, ko * 64:(ko + 1) * 64], q_l0)
+                            T.copy(k_l1[0:_S01_KTILE, ko * 64:(ko + 1) * 64], k_l0)
+                            T.gemm(
+                                q_l0[0:bh, 0:64],
+                                k_l0[0:_S01_KTILE, 0:64],
+                                acc,
+                                transpose_B=True,
+                                clear_accum=ko == 0,
+                            )
+                        T.copy(acc, Scores[task, 0:bh, k0:k0 + _S01_KTILE])
+
+    return tilelang.compile(
+        main,
+        target="ascend",
+        out_idx=[],
+        pass_configs={
+            tilelang.PassConfigKey.TL_DISABLE_SHARED_MEMORY_REUSE: True,
+            "tl.enable_fast_math": False,
+        },
+    )
+
+
+def _s00_active_plan(indices, lens, tasks, k_tiles):
+    batch, seq_len, topk = indices.shape
+    blocks = 56
+    ChunkCount = torch.empty((tasks, 8), dtype=torch.int32, device=indices.device)
+    off_pad = ((tasks + 1 + 7) // 8) * 8
+    max_tiles = tasks * k_tiles
+    active_pad = ((max_tiles + 7) // 8) * 8
+    TaskOffset = torch.empty((off_pad,), dtype=torch.int32, device=indices.device)
+    ActiveTiles = torch.empty((active_pad,), dtype=torch.int32, device=indices.device)
+    TotalActiveTiles = torch.empty((8,), dtype=torch.int32, device=indices.device)
+    run_count = _s00_count_kernel(tasks, seq_len, topk, blocks)
+    run_count(indices, lens, ChunkCount)
+    run_compact = _s00_compact_kernel(tasks, k_tiles, off_pad, active_pad)
+    run_compact(ChunkCount, TaskOffset, ActiveTiles, TotalActiveTiles)
+    return ChunkCount, TaskOffset, ActiveTiles, TotalActiveTiles, active_pad
+
+# ---------------------------------------------------------------------------
+# s23_mix: fused softmax + value GEMM (s2 + s3) over the s01_mix outputs.
+# ---------------------------------------------------------------------------
+_S23_MIN_TASKS = 48
+
+
+def _s23_plan(tasks: int) -> tuple[int, int]:
+    if tasks == 32:
+        return 16, 2
+    if tasks % _S01_BLOCKS == 0:
+        blocks = _S01_BLOCKS
+    elif tasks % 24 == 0:
+        blocks = 24
+    else:
+        blocks = max(1, min(_S01_BLOCKS, tasks))
+    return blocks, -(-tasks // blocks)
+
+
+def _s23_plan_sub(tasks, heads):
+    blocks, steps = _s23_plan(tasks)
+    return blocks, steps
+
+
+def s23_mix(
     indices: torch.Tensor,
     block_table: torch.Tensor,
     kv_cache: torch.Tensor,
     cache_seqlens: torch.Tensor,
     queries: torch.Tensor,
-    *,
-    out_l2: int = 0,
+    scale: float = _EMBED**-0.5,
 ):
-    """Fused s0+s1: return ``(scores[tasks, heads, topk], values[tasks, topk, 512])``.
-
-    ``queries`` is ``(tasks, heads, 576)`` bf16.  ``values`` is the dequantized
-    latent (first 512 columns); the rope suffix lives only in the score path.
-    The extra padded task rows are scratch and are sliced away.
-    """
+    """Fused s0+s1+s2+s3 chain: ``s01_mix`` followed by a guarded softmax+PV kernel."""
     batch, seq_len, topk = indices.shape
     tasks = batch * seq_len
     heads = queries.shape[1]
     pages, page_size, _ = kv_cache.shape
-    if heads > 128 or topk % _S01_KTILE:
-        raise ValueError("s01_mix requires heads <= 128 and topk % 128 == 0")
+    if heads not in (64, 128) or topk % _S01_KTILE:
+        raise ValueError("s23_mix requires heads in (64, 128) and topk % 128 == 0")
     k_tiles = topk // _S01_KTILE
-    total_tiles = tasks * k_tiles
-    blocks = max(1, min(_S01_BLOCKS, total_tiles))
-    steps = -(-total_tiles // blocks)
-    tasks_padded = -(-(blocks * steps) // k_tiles)
-    run = _s01_kernel(
-        batch, seq_len, heads, topk, pages, page_size, block_table.shape[1],
-        blocks, steps, k_tiles, tasks_padded, out_l2,
+    logical_vals = tasks * topk * _LATENT * 2
+    logical_scores = tasks * heads * topk * 4
+    _SUB = 32
+    do_split = (
+        tasks > _SUB
+        and tasks % _SUB == 0
+        and seq_len == 1
+        and (logical_vals + logical_scores) > 120 * 1024 * 1024
     )
+    if do_split:
+        sub = _SUB
+        total_tiles_sub = sub * k_tiles
+        s01_blocks_sub = max(1, min(_S01_BLOCKS, total_tiles_sub))
+        s01_steps_sub = -(-total_tiles_sub // s01_blocks_sub)
+        tasks_padded_sub = -(-(s01_blocks_sub * s01_steps_sub) // k_tiles)
+        pad = tasks_padded_sub - sub
+        out_padded = torch.empty((tasks + pad, heads, _LATENT), dtype=torch.bfloat16, device=queries.device)
+        lse_padded = torch.empty((tasks + pad, heads), dtype=torch.float32, device=queries.device)
+        scores = torch.empty((tasks_padded_sub, heads, topk), dtype=torch.float32, device=queries.device)
+        values = torch.empty((tasks_padded_sub, topk, _LATENT), dtype=torch.bfloat16, device=queries.device)
+        ws = torch.empty((s01_blocks_sub, 2, _S01_KTILE, _EMBED), dtype=torch.bfloat16, device=queries.device)
+        blocks_sub, steps_sub = _s23_plan(sub)
+        ws_p0 = torch.empty((blocks_sub, _head_tile(heads), topk), dtype=torch.bfloat16, device=queries.device)
+        ws_p1 = torch.empty((blocks_sub, _head_tile(heads), topk), dtype=torch.bfloat16, device=queries.device)
+        ws_p2 = torch.empty((blocks_sub, _head_tile(heads), topk), dtype=torch.bfloat16, device=queries.device)
+        cache_l2 = _cache_l2_ctrl(pages, page_size)
+        # macro sub-batch: s01 writes Vals/Scores into L2 (store 0); s23 consumes with NOTALLOC_DROP(6).
+        out_l2_sub = 0
+        score_l2_sub = "NORMAL_FV"
+        vals_l2_sub = "NOTALLOC_DROP"
+        run_s01 = _s01_kernel(
+            sub // seq_len, seq_len, heads, topk, pages, page_size, block_table.shape[1],
+            s01_blocks_sub, s01_steps_sub, k_tiles, tasks_padded_sub, out_l2_sub, _S01_SUB, cache_l2,
+        )
+        run_s23 = _s23_kernel_cached(
+            sub // seq_len, seq_len, heads, topk, blocks_sub, steps_sub, tasks_padded_sub,
+            float(scale), score_l2_sub, vals_l2_sub,
+        )
+        # sub-batches are contiguous in the flattened (B, S_q) task dimension; seq_len==1 => batch slices.
+        b_sub = sub // seq_len
+        for start in range(0, tasks, sub):
+            b0 = start // seq_len
+            b1 = b0 + b_sub
+            run_s01(
+                indices[b0:b1],
+                block_table[b0:b1],
+                cache_seqlens[b0:b1],
+                kv_cache.view(torch.float8_e4m3fn).view(-1),
+                kv_cache.view(torch.float32).view(-1, _F32_PER_ROW),
+                kv_cache.view(torch.bfloat16).view(-1, _BF16_PER_ROW),
+                queries[start:start + sub],
+                scores,
+                values,
+                ws,
+            )
+            run_s23(
+                indices[b0:b1],
+                cache_seqlens[b0:b1],
+                scores,
+                values,
+                out_padded[start:start + tasks_padded_sub],
+                lse_padded[start:start + tasks_padded_sub],
+                ws_p0,
+                ws_p1,
+                ws_p2,
+            )
+        return out_padded[:tasks], lse_padded[:tasks]
+
+    total_tiles = tasks * k_tiles
+    s01_blocks = max(1, min(_S01_BLOCKS, total_tiles))
+    s01_steps = -(-total_tiles // s01_blocks)
+    tasks_padded = -(-(s01_blocks * s01_steps) // k_tiles)
+    if tasks_padded < tasks:
+        raise ValueError("s01 padding must cover every task")
+    vals_bytes = tasks_padded * topk * _LATENT * 2
+    joint = (vals_bytes
+             + tasks_padded * heads * topk * 4
+             + tasks_padded * heads * topk * 2
+             + s01_blocks * 2 * _S01_KTILE * _EMBED * 2)
+    cache_bytes = pages * page_size * _ROW
+    reverse_l2 = logical_vals <= 96 * 1024 * 1024 and cache_bytes <= 64 * 1024 * 1024
+    out_l2 = 0 if joint <= _L2_JOINT_THRESH or vals_bytes >= _L2_JOINT_THRESH else 4
+    if tasks >= _S23_MIN_TASKS and logical_vals > 96 * 1024 * 1024:
+        out_l2 = 4
+    cache_l2 = _cache_l2_ctrl(pages, page_size)
+    vals_l2 = "NOTALLOC_KEEP"
+    if reverse_l2:
+        cache_l2 = 4
+        out_l2 = 0
+        vals_l2 = "NOTALLOC_DROP"
+    run_s01 = _s01_kernel(
+        batch, seq_len, heads, topk, pages, page_size, block_table.shape[1],
+        s01_blocks, s01_steps, k_tiles, tasks_padded, out_l2, _S01_SUB, cache_l2,
+    )
+    blocks, steps = _s23_plan(tasks)
+    scores_bytes = tasks_padded * heads * topk * 4
+    score_l2 = "NOTALLOC_DROP" if scores_bytes >= 64 * 1024 * 1024 else "NORMAL_FV"
+    use_skip = heads == 64
+    if use_skip:
+        # P1: plan active tiles, s01 active schedule, s23 reads ChunkCount from plan.
+        ChunkCount, TaskOffset, ActiveTiles, TotalActiveTiles, active_pad = _s00_active_plan(
+            indices, cache_seqlens, tasks, k_tiles
+        )
+        scores = torch.empty((tasks, heads, topk), dtype=torch.float32, device=queries.device)
+        values = torch.empty((tasks, topk, _LATENT), dtype=torch.bfloat16, device=queries.device)
+        run_s01 = _s01_active_kernel(
+            batch, seq_len, heads, topk, pages, page_size, block_table.shape[1],
+            s01_blocks, s01_steps, k_tiles, tasks, out_l2, active_pad, _S01_SUB, cache_l2,
+        )
+        ws = torch.empty((s01_blocks, 2, _S01_KTILE, _EMBED), dtype=torch.bfloat16, device=queries.device)
+        run_s01(
+            indices,
+            block_table,
+            cache_seqlens,
+            kv_cache.view(torch.float8_e4m3fn).view(-1),
+            kv_cache.view(torch.float32).view(-1, _F32_PER_ROW),
+            kv_cache.view(torch.bfloat16).view(-1, _BF16_PER_ROW),
+            queries,
+            scores,
+            values,
+            ActiveTiles,
+            TotalActiveTiles,
+            ws,
+        )
+        run_s23 = _s23_skip_p1_kernel(
+            batch, seq_len, heads, topk, blocks, steps, tasks, float(scale), score_l2, vals_l2
+        )
+        out = torch.empty((tasks, heads, _LATENT), dtype=torch.bfloat16, device=queries.device)
+        lse = torch.empty((tasks, heads), dtype=torch.float32, device=queries.device)
+        ws_p0 = torch.empty((blocks, _head_tile(heads), topk), dtype=torch.bfloat16, device=queries.device)
+        ws_p1 = torch.empty((blocks, _head_tile(heads), topk), dtype=torch.bfloat16, device=queries.device)
+        ws_p2 = torch.empty((blocks, _head_tile(heads), topk), dtype=torch.bfloat16, device=queries.device)
+        run_s23(indices, cache_seqlens, ChunkCount, scores, values, out, lse, ws_p0, ws_p1, ws_p2)
+        return out, lse
+    stream_scores = scores_bytes >= 64 * 1024 * 1024
+    if stream_scores:
+        run_s23 = _s23_kernel_stream(
+            batch, seq_len, heads, topk, blocks, steps, tasks_padded, float(scale), score_l2, vals_l2
+        )
+    else:
+        run_s23 = _s23_kernel_cached(
+            batch, seq_len, heads, topk, blocks, steps, tasks_padded, float(scale), score_l2, vals_l2
+        )
     scores = torch.empty((tasks_padded, heads, topk), dtype=torch.float32, device=queries.device)
     values = torch.empty((tasks_padded, topk, _LATENT), dtype=torch.bfloat16, device=queries.device)
-    ws = torch.empty((blocks, 2, _S01_KTILE, _EMBED), dtype=torch.bfloat16, device=queries.device)
-    run(
+    ws = torch.empty((s01_blocks, 2, _S01_KTILE, _EMBED), dtype=torch.bfloat16, device=queries.device)
+    run_s01(
         indices,
         block_table,
         cache_seqlens,
-        kv_cache.view(torch.float8_e4m3fn).view(-1, _ROW),
+        kv_cache.view(torch.float8_e4m3fn).view(-1),
         kv_cache.view(torch.float32).view(-1, _F32_PER_ROW),
         kv_cache.view(torch.bfloat16).view(-1, _BF16_PER_ROW),
         queries,
@@ -1037,4 +2136,14 @@ def s01_mix(
         values,
         ws,
     )
-    return scores[:tasks], values[:tasks]
+    out = torch.empty((tasks_padded, heads, _LATENT), dtype=torch.bfloat16, device=queries.device)
+    lse = torch.empty((tasks_padded, heads), dtype=torch.float32, device=queries.device)
+    ws_p0 = torch.empty((blocks, _head_tile(heads), topk), dtype=torch.bfloat16, device=queries.device)
+    ws_p1 = torch.empty((blocks, _head_tile(heads), topk), dtype=torch.bfloat16, device=queries.device)
+    ws_p2 = torch.empty((blocks, _head_tile(heads), topk), dtype=torch.bfloat16, device=queries.device)
+    if use_skip:
+        chunk_count = torch.empty((tasks_padded, 8), dtype=torch.int32, device=queries.device)
+        run_s23(indices, cache_seqlens, chunk_count, scores, values, out, lse, ws_p0, ws_p1, ws_p2)
+    else:
+        run_s23(indices, cache_seqlens, scores, values, out, lse, ws_p0, ws_p1, ws_p2)
+    return out[:tasks], lse[:tasks]

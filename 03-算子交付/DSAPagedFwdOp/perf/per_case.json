@@ -1,31 +1,31 @@
 {
   "op": "DSAPagedFwdOp",
   "caliber": "v3 净冷；逐 case 等权算术平均（验收口径）",
-  "source": "reports/DSA-深度诊断底料包-20261208/DSA-进阶优化-v18-20261215.md / v19",
+  "source": "reports/DSA-深度诊断底料包-20261208/DSA-进阶优化-v21-20261219.md",
   "cases": [
     {
       "case": "ds-v32-32k",
-      "t_us": 350.821,
-      "mfu_pct": 27.612,
-      "mbu_pct": 18.62
+      "t_us": 322.366,
+      "mfu_pct": 30.05,
+      "mbu_pct": 20.259
     },
     {
       "case": "ds-v32-mtp-128k",
-      "t_us": 165.412,
-      "mfu_pct": 29.281,
-      "mbu_pct": 19.63
+      "t_us": 160.752,
+      "mfu_pct": 30.13,
+      "mbu_pct": 20.201
     },
     {
       "case": "ds-v32-tp2-1k",
-      "t_us": 204.034,
-      "mfu_pct": 11.893,
-      "mbu_pct": 15.34
+      "t_us": 175.46,
+      "mfu_pct": 13.83,
+      "mbu_pct": 17.843
     }
   ],
   "n_cases": 3,
   "arithmetic_mean": {
-    "mfu_pct": 22.9287,
-    "mbu_pct": 17.8633
+    "mfu_pct": 24.67,
+    "mbu_pct": 19.4343
   },
-  "sum_t_us": 720.267
+  "sum_t_us": 658.578
 }

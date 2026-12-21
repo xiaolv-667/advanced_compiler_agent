@@ -9,8 +9,8 @@
 
 | 文件 | 来源路径 | sha256 |
 |---|---|---|
-| `kernel/sampling/masks.py` | `TileOPs/src/tileops/kernels/ascend/sampling/masks.py` | `5c371f1b66f419fbe2c4f40a7bc6469346466fef73e81c65e12fe85668edb223` |
-| `kernel/sampling/radix_reduce.py` | `TileOPs/src/tileops/kernels/ascend/sampling/radix_reduce.py` | `076887647555f70d8de0276743957b93e0a9e0b134e6be329e1bbda389336732` |
+| `kernel/sampling/masks.py` | `TileOPs/src/tileops/kernels/ascend/sampling/masks.py` | sha256 `b2d993eb5daf36210694845e0d5142b91ba3fd51d58e0c4cd4e26d3b6a16dfcf`（md5 `f0e17e7e10728376446f09f2280b537f`，v13） |
+| `kernel/sampling/radix_reduce.py` | `TileOPs/src/tileops/kernels/ascend/sampling/radix_reduce.py` | sha256 `f42f12a55663c874c86c75c68566af21ad9b4d120c6cc1d8b61ef432e4d92205`（md5 `33e5aef8a9e7d2dac6fc65dad161c6b2`, v13） |
 
 ## TileOPs-ascend950 落点
 

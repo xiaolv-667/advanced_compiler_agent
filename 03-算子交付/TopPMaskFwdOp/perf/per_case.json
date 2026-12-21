@@ -1,67 +1,67 @@
 {
   "op": "TopPMaskFwdOp",
   "caliber": "v3 净冷；逐 case 等权算术平均（验收口径）",
-  "source": "reports/TopP-深度诊断底料包-20261208/opt_deep_20261214/v8_topp_v8_report.md",
+  "source": "reports/TopP-深度诊断底料包-20261208/opt_deep_20261214/v13_topp_v13_report.md",
   "cases": [
     {
       "case": "llama-8b-b1-bf16",
-      "t_us": 17.75,
-      "mfu_pct": 0.107,
-      "mbu_pct": 1.81
+      "t_us": 17.16,
+      "mfu_pct": 0.111,
+      "mbu_pct": 1.87
     },
     {
       "case": "llama-8b-b1-fp32",
-      "t_us": 18.23,
-      "mfu_pct": 0.208,
-      "mbu_pct": 3.52
+      "t_us": 17.68,
+      "mfu_pct": 0.214,
+      "mbu_pct": 3.63
     },
     {
       "case": "llama-8b-b64-bf16",
-      "t_us": 105.87,
-      "mfu_pct": 1.147,
-      "mbu_pct": 19.38
+      "t_us": 71.1,
+      "mfu_pct": 1.708,
+      "mbu_pct": 28.86
     },
     {
       "case": "llama-8b-b256-fp16",
-      "t_us": 356.53,
-      "mfu_pct": 1.363,
-      "mbu_pct": 23.02
+      "t_us": 286.44,
+      "mfu_pct": 1.697,
+      "mbu_pct": 28.65
     },
     {
       "case": "llama-8b-b256-bf16",
-      "t_us": 398.0,
-      "mfu_pct": 1.221,
-      "mbu_pct": 20.62
+      "t_us": 239.23,
+      "mfu_pct": 2.031,
+      "mbu_pct": 34.3
     },
     {
       "case": "qwen3-235b-b128-bf16",
-      "t_us": 167.23,
-      "mfu_pct": 1.721,
-      "mbu_pct": 29.07
+      "t_us": 142.73,
+      "mfu_pct": 2.016,
+      "mbu_pct": 34.06
     },
     {
       "case": "gpt-oss-120b-b64-bf16",
-      "t_us": 184.66,
-      "mfu_pct": 1.031,
-      "mbu_pct": 17.42
+      "t_us": 103.38,
+      "mfu_pct": 1.842,
+      "mbu_pct": 31.12
     },
     {
       "case": "deepseek-v3-b17-bf16",
-      "t_us": 115.68,
-      "mfu_pct": 0.281,
-      "mbu_pct": 4.75
+      "t_us": 35.36,
+      "mfu_pct": 0.919,
+      "mbu_pct": 15.54
     },
     {
       "case": "llama2-7b-b100-fp16",
-      "t_us": 45.06,
-      "mfu_pct": 1.051,
-      "mbu_pct": 17.75
+      "t_us": 34.51,
+      "mfu_pct": 1.372,
+      "mbu_pct": 23.18
     }
   ],
   "n_cases": 9,
   "arithmetic_mean": {
-    "mfu_pct": 0.9033,
-    "mbu_pct": 15.26
+    "mfu_pct": 1.3233,
+    "mbu_pct": 22.3567
   },
-  "sum_t_us": 1421.9
+  "sum_t_us": 947.3
 }

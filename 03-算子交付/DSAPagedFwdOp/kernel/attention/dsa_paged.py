@@ -25,6 +25,7 @@ from tileops.kernels.ascend.attention.dsa_cube import (
     _value_plan,
     gather_keys,
     s01_mix,
+    s23_mix,
     scores,
     softmax_rows,
     value_rows,
@@ -193,16 +194,28 @@ class AscendDSAPagedKernel(Kernel, DSAPagedFwdInterface):
         tasks = c.batch * c.seq_len
         if _score_plan(c.heads, c.topk) is not None and _value_plan(c.heads, c.topk) is not None:
             if c.heads <= 128 and c.topk % 128 == 0:
-                # Fused s0+s1: one MixedKernel dequantizes 128-row tiles and scores
-                # them; the score and the 512-wide latent value both stay on-chip.
-                score, values = s01_mix(
-                    indices, block_table, kv_cache, cache_seqlens,
-                    q.view(tasks, c.heads, _EMBED),
-                )
-                probs, flat_lse = softmax_rows(
-                    score, indices.view(tasks, c.topk), cache_seqlens, self.scale
-                )
-                out = value_rows(probs, values)
+                if (
+                    tasks >= 32
+                    and c.heads in (64, 128)
+                    and c.topk <= 2048
+                ):
+                    # Large task counts amortize a fused softmax + value MixedKernel;
+                    # it reads the s01_mix outputs directly in their padded layout.
+                    out, flat_lse = s23_mix(
+                        indices, block_table, kv_cache, cache_seqlens,
+                        q.view(tasks, c.heads, _EMBED), self.scale,
+                    )
+                else:
+                    # Fused s0+s1: one MixedKernel dequantizes 128-row tiles and scores
+                    # them; the score and the 512-wide latent value both stay on-chip.
+                    score, values = s01_mix(
+                        indices, block_table, kv_cache, cache_seqlens,
+                        q.view(tasks, c.heads, _EMBED),
+                    )
+                    probs, flat_lse = softmax_rows(
+                        score, indices.view(tasks, c.topk), cache_seqlens, self.scale
+                    )
+                    out = value_rows(probs, values)
             else:
                 # The matrix-unit pipeline: dequantize the selected keys once, score them
                 # all against each head, run the masked softmax, then contract with values.

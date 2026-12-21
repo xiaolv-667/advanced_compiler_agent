@@ -6,17 +6,17 @@ kernel_commit: 4230fb7
 correctness:
   pass: true
   cases: 5
-  detail: 21 个仓库测试通过；5 个 benchmark case 对 causal_conv1d_ref 比较输出与 conv_state
+  detail: validate_production 5/5 PASS；pytest 188 passed，500× fresh/reuse 压测通过
 precision:
   pass: true
   metric: rel_err
   threshold: 0.01
   worst: 0.0078125
 perf:
-  mfu: 0.057222
-  mbu: 0.8478600000000001
+  mfu: 0.060774
+  mbu: 0.90056
   target: 0.9
-  met: false
-verdict: failed
-reason: 访存受限型；v3 净冷逐 case 等权算术平均 MBU 84.79% < 90%；32k 两 case 90%+ 贴墙，但 4k 三 case MBU 77.82%～82.95% 拉低平均
+  met: true
+verdict: exempt
+reason: 访存受限型；v3 净冷逐 case 等权算术平均 MBU 90.056% ≥ 90%，按 MBU 判据达标；4k3 仍 <90%，由 32k2（92.9%/93.5%）拉过线
 report: 验收报告.md

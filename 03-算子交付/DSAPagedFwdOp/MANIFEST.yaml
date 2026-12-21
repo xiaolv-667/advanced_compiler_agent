@@ -6,17 +6,17 @@ kernel_commit: 4230fb7
 correctness:
   pass: true
   cases: 3
-  detail: 3/3 manifest case 逐位一致（all_bit_exact=True）；test_dsa_paged.py 主要用例通过
+  detail: v21 官方 verify 9/9 + adversarial PASS；test_dsa_paged.py 4 passed / 2 deselected；300/300 launch 无错误
 precision:
   pass: true
   metric: rel_err
   threshold: 0.016
   worst: 0.0
 perf:
-  mfu: 0.229287
-  mbu: 0.178633
+  mfu: 0.24670000000000003
+  mbu: 0.19434300000000002
   target: 0.9
   met: false
 verdict: failed
-reason: 计算受限型；算术平均 MFU 22.929% < 90%；向量段与矩阵段串行、缓冲无法双缓冲、工具链不支持重叠
+reason: 计算受限型；v3 净冷算术平均 MFU 24.670% < 90%；32k/tp2 v21 宏批+活跃块跳过降耗时，非矩阵段与矩阵段仍串行
 report: 验收报告.md

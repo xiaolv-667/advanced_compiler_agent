@@ -9,7 +9,7 @@
 
 | 文件 | 来源路径 | sha256 |
 |---|---|---|
-| `kernel/mamba/causal_conv.py` | `TileOPs/src/tileops/kernels/ascend/mamba/causal_conv.py` | `56161d09abd891cc4fc6528e17666a23aa09a5960bdebdc6a3ac02dbba571ae2` |
+| `kernel/mamba/causal_conv.py` | `TileOPs/src/tileops/kernels/ascend/mamba/causal_conv.py` | sha256 `7a92aac872d9ed96dac141ed46ee68f8afd2fd2a8e51c7ce46bdddef5b0b936e`（md5 `b26b7a67504f32ef78573d01a730e936`，Round 15 final） |
 
 ## TileOPs-ascend950 落点
 
