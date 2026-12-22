@@ -36,7 +36,7 @@ if T is not None:
         return T.reinterpret(bits, "float32")
 
     @T.macro
-    def _long_max(x, y, width: int, out_dtype: str):
+    def _long_max(x, y, width: int, out_dtype: str, yoff: int):
         with T.SimdVF():
             mask = T.simd.pset(32)
             a = T.simd.alloc_local(1, "int32")
@@ -111,14 +111,14 @@ if T is not None:
             value = T.reinterpret(decoded, "float32x64")
             if out_dtype == "float32":
                 one = T.simd.pset(32, "PAT_VL1")
-                T.simd.vsts(y[0, 0], value, one, extent=1)
+                T.simd.vsts(y[yoff, 0], value, one, extent=1)
             else:
                 one = T.simd.pset(16, "PAT_VL1")
                 narrowed = T.simd.vcvt(value, out_dtype)
-                T.simd.vsts(y[0, 0], narrowed, one, extent=1)
+                T.simd.vsts(y[yoff, 0], narrowed, one, extent=1)
 
     @T.macro
-    def _row_max(x, y, width: int, rows: int, dtype: str, out_dtype: str):
+    def _row_max(x, y, width: int, rows: int, dtype: str, out_dtype: str, yoff: int):
         with T.SimdVF():
             for r in range(rows):
                 mask = T.simd.pset(32)
@@ -209,14 +209,14 @@ if T is not None:
                 value = T.reinterpret(decoded, "float32x64")
                 if out_dtype == "float32":
                     one = T.simd.pset(32, "PAT_VL1")
-                    T.simd.vsts(y[r, 0], value, one, extent=1)
+                    T.simd.vsts(y[yoff + r, 0], value, one, extent=1)
                 else:
                     one = T.simd.pset(16, "PAT_VL1")
                     narrowed = T.simd.vcvt(value, out_dtype)
-                    T.simd.vsts(y[r, 0], narrowed, one, extent=1)
+                    T.simd.vsts(y[yoff + r, 0], narrowed, one, extent=1)
 
     @T.macro
-    def _row_max_narrow(x, y, width: int, rows: int, dtype: str):
+    def _row_max_narrow(x, y, width: int, rows: int, dtype: str, yoff: int):
         with T.SimdVF():
             for r in range(rows):
                 mask = T.simd.pset(16)
@@ -254,7 +254,7 @@ if T is not None:
                 )
                 value = T.reinterpret(decoded, dtype + "x128")
                 one = T.simd.pset(16, "PAT_VL1")
-                T.simd.vsts(y[r, 0], value, one, extent=1)
+                T.simd.vsts(y[yoff + r, 0], value, one, extent=1)
 
     @functools.lru_cache(maxsize=256)
     def build(m, n, dtype, out_dtype):
@@ -270,46 +270,100 @@ if T is not None:
         # One block per vector core: a wider grid runs a second wave.
         blocks = min(get_num_vector_cores(), groups * chunks)
 
+        # Balanced per-block row ranges: a persistent linear mapping over 4-row groups
+        # gives ceil(groups/blocks)*rows rows per slowest block (e.g. 10*4=40 rows for
+        # m=2048/blocks=56), while every block can be given floor/ceil(m/blocks) rows
+        # (36/37 rows here) with the final step carrying only the remaining 1-3 rows.
+        max_block_rows = (m + blocks - 1) // blocks
+        steps = (
+            (max_block_rows + rows - 1) // rows
+            if chunks == 1
+            else (groups * chunks + blocks - 1) // blocks
+        )
+
         @T.prim_func
         def main(X: T.Tensor((m, n), dtype), Y: T.Tensor((m, chunks), out_dtype)):
             with T.Kernel(blocks) as bx:
                 x = T.alloc_shared((rows, pitch), dtype)
-                y = T.alloc_shared((rows, 16), out_dtype)
-                T.annotate_buffer_versions({x: 2, y: 2})
-                for step in T.Pipelined((groups * chunks + blocks - 1) // blocks, num_stages=2):
-                    work = step * blocks + bx
-                    if work < groups * chunks:
-                        row = (work // chunks) * rows
-                        chunk = work % chunks
-                        valid_rows = T.min(rows, m - row)
-                        valid_cols = T.min(width, n - chunk * width)
-                        T.copy(
-                            X[row : row + valid_rows, chunk * width : chunk * width + valid_cols],
-                            x[:valid_rows, :valid_cols],
-                        )
-                        if native_rows:
-                            if dtype != "float32" and dtype == out_dtype:
-                                _row_max_narrow(x, y, n, rows, dtype)
+                if chunks == 1:
+                    # Accumulate this block's outputs in UB and write them once at the end:
+                    # per-step 2-8 byte stores from 56 blocks land in the same cache line and
+                    # serialize coherence traffic (measured ~4 us on same-line 2-byte stores).
+                    yacc = T.alloc_shared((steps * rows, 16), out_dtype)
+                    T.annotate_buffer_versions({x: 2})
+                    row_start = bx * m // blocks
+                    row_end = (bx + 1) * m // blocks
+                    for step in T.Pipelined(steps, num_stages=2):
+                        row = row_start + step * rows
+                        if row < row_end:
+                            valid_rows = T.min(rows, row_end - row)
+                            valid_cols = T.min(width, n)
+                            T.copy(
+                                X[row : row + valid_rows, 0:valid_cols],
+                                x[:valid_rows, :valid_cols],
+                            )
+                            if native_rows:
+                                if dtype != "float32" and dtype == out_dtype:
+                                    _row_max_narrow(x, yacc, n, rows, dtype, step * rows)
+                                else:
+                                    _row_max(x, yacc, n, rows, dtype, out_dtype, step * rows)
+                            elif native:
+                                _long_max(x, yacc, width, out_dtype, step * rows)
                             else:
-                                _row_max(x, y, n, rows, dtype, out_dtype)
-                        elif native:
-                            _long_max(x, y, width, out_dtype)
-                        else:
-                            with T.SimtVF(threads=min(256, width)):
-                                acc = T.alloc_reducer((rows,), "int32", op="max")
-                                T.reducer_init(acc)
-                                for r, i in T.Parallel(rows, width, coalesced_width=T.int32(1)):
-                                    if r < valid_rows and i < valid_cols:
-                                        T.reducer_update(acc[r], ordered_key(x[r, i]))
-                                result = T.alloc_fragment((rows,), "int32")
-                                T.finalize_reducer(acc, result)
-                                for r in T.Parallel(rows):
-                                    y[r, 0] = ordered_value(result[r])
+                                with T.SimtVF(threads=min(256, width)):
+                                    acc = T.alloc_reducer((rows,), "int32", op="max")
+                                    T.reducer_init(acc)
+                                    for r, i in T.Parallel(rows, width, coalesced_width=T.int32(1)):
+                                        if r < valid_rows and i < valid_cols:
+                                            T.reducer_update(acc[r], ordered_key(x[r, i]))
+                                    result = T.alloc_fragment((rows,), "int32")
+                                    T.finalize_reducer(acc, result)
+                                    for r in T.Parallel(rows):
+                                        yacc[step * rows + r, 0] = ordered_value(result[r])
+                    count = row_end - row_start
+                    if count > 0:
                         T.copy(
-                            y[:valid_rows, :1],
-                            Y[row : row + valid_rows, chunk : chunk + 1],
+                            yacc[0:count, 0:1],
+                            Y[row_start:row_end, 0:1],
                             l2_cache_ctrl=0,
                         )
+                else:
+                    y = T.alloc_shared((rows, 16), out_dtype)
+                    T.annotate_buffer_versions({x: 2, y: 2})
+                    for step in T.Pipelined(steps, num_stages=2):
+                        work = step * blocks + bx
+                        if work < groups * chunks:
+                            row = (work // chunks) * rows
+                            chunk = work % chunks
+                            valid_rows = T.min(rows, m - row)
+                            valid_cols = T.min(width, n - chunk * width)
+                            T.copy(
+                                X[row : row + valid_rows, chunk * width : chunk * width + valid_cols],
+                                x[:valid_rows, :valid_cols],
+                            )
+                            if native_rows:
+                                if dtype != "float32" and dtype == out_dtype:
+                                    _row_max_narrow(x, y, n, rows, dtype, 0)
+                                else:
+                                    _row_max(x, y, n, rows, dtype, out_dtype, 0)
+                            elif native:
+                                _long_max(x, y, width, out_dtype, 0)
+                            else:
+                                with T.SimtVF(threads=min(256, width)):
+                                    acc = T.alloc_reducer((rows,), "int32", op="max")
+                                    T.reducer_init(acc)
+                                    for r, i in T.Parallel(rows, width, coalesced_width=T.int32(1)):
+                                        if r < valid_rows and i < valid_cols:
+                                            T.reducer_update(acc[r], ordered_key(x[r, i]))
+                                    result = T.alloc_fragment((rows,), "int32")
+                                    T.finalize_reducer(acc, result)
+                                    for r in T.Parallel(rows):
+                                        y[r, 0] = ordered_value(result[r])
+                            T.copy(
+                                y[:valid_rows, :1],
+                                Y[row : row + valid_rows, chunk : chunk + 1],
+                                l2_cache_ctrl=0,
+                            )
 
         return tilelang.compile(main, target="ascend", out_idx=[1]), chunks
 

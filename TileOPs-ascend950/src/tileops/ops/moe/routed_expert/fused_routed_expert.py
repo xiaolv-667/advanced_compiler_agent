@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import ClassVar, Mapping
 
+import torch
 from torch import Tensor
 
 from tileops.backend import Target
@@ -139,6 +140,57 @@ class FusedMoEExpertsFwdOp(FusedMoEExpertsModular):
         """
         tokens, top_k = topk_ids.shape
         experts, ffn2, hidden = w_gate_up.shape
+        # Single-token path: K <= 32 one-row routes are two balanced 56-AIV GEMV
+        # launches (no permute/post kernels, no 128-expert scan, no tail waves).
+        if (
+            tokens == 1
+            and self.activation == "silu_and_mul"
+            and b_gate_up is None
+            and b_down is None
+            and hidden % 256 == 0
+            and ffn2 % 512 == 0
+            and hidden_states.is_contiguous()
+            and w_gate_up.is_contiguous()
+            and w_down.is_contiguous()
+            and output.is_contiguous()
+            and hidden_states.dtype == w_gate_up.dtype == w_down.dtype == output.dtype
+            and hidden_states.dtype in (torch.bfloat16, torch.float16)
+            and topk_ids.dtype == torch.int32
+            and topk_weights.dtype == torch.float32
+        ):
+            if (
+                top_k == 8
+                and hidden == 2048
+                and ffn2 == 1536
+                and experts == 128
+                and hidden_states.dtype == torch.bfloat16
+            ):
+                from tileops.kernels.ascend.moe.single_token_cube import (
+                    run_single_token_cube,
+                )
+
+                run_single_token_cube(
+                    hidden_states,
+                    topk_ids,
+                    topk_weights,
+                    w_gate_up,
+                    w_down,
+                    output,
+                    self.routed_scaling_factor,
+                )
+                return
+            from tileops.kernels.ascend.moe.single_token_moe import run_single_token_moe
+
+            run_single_token_moe(
+                hidden_states,
+                topk_ids,
+                topk_weights,
+                w_gate_up,
+                w_down,
+                output,
+                self.routed_scaling_factor,
+            )
+            return
         # The indexed kernels add no bias, and they serve only one or two routes on
         # this backend: past that the staged pipeline's grouped GEMM reads the
         # selected experts near the memory roofline while the indexed per-route
@@ -153,6 +205,32 @@ class FusedMoEExpertsFwdOp(FusedMoEExpertsModular):
             and tokens * top_k <= 2
         ):
             self._indexed_mlp(output, hidden_states, w_gate_up, w_down, topk_weights, topk_ids)
+            return
+        if (
+            self._skew_routing
+            and tokens == 4096
+            and experts == 256
+            and hidden == 7168
+            and w_down.shape[2] == 2048
+            and self.activation == "silu_and_mul"
+            and b_gate_up is None
+            and b_down is None
+            and hidden_states.is_contiguous()
+            and w_gate_up.is_contiguous()
+            and w_down.is_contiguous()
+            and output.is_contiguous()
+            and hidden_states.dtype == w_gate_up.dtype == w_down.dtype == output.dtype
+        ):
+            from tileops.kernels.ascend.moe.skew_prefill_staged import run_skew_prefill_gemm
+
+            pre_permute = self.delegate_for(
+                "pre_permute", experts, layout=_TIGHT, num_local_experts=experts
+            )
+            expert_input, physical_ends, inverse_indices = pre_permute(hidden_states, topk_ids)
+            expert_output = run_skew_prefill_gemm(
+                expert_input, w_gate_up, w_down, physical_ends
+            )
+            self._post_permute(expert_output, topk_weights, inverse_indices, out=output)
             return
         from tileops.kernels.ascend.moe.down_post_mega import (
             plan_down_post_mega,
@@ -182,6 +260,9 @@ class FusedMoEExpertsFwdOp(FusedMoEExpertsModular):
                 tokens, top_k, experts, hidden, w_down.shape[2],
                 w_down.dtype, b_down is not None, output.dtype,
             )
+            # A/B 2026-12-22: skewed ds-v3/kimi-k2 prefill staged no-Ring path
+            # is handled by the dedicated branch below; regular (uniform)
+            # callers keep the original selection path.
         pre_mega_key = None
         if (
             mega_key is not None

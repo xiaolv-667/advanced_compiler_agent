@@ -98,14 +98,14 @@ def _build_fused_decode(
                 acc0c = T.alloc_l0c((fb, fa), "float32")
                 for tile in T.Persistent([pair_tiles], blocks, bx):
                     base = tile * rows_tile
-                    T.copy(X[base * fa : (base + 1) * fa, :], x0_l1)
-                    T.copy(X[(base + 1) * fa : (base + 2) * fa, :], x1_l1)
+                    T.copy(X[base * fa : (base + 1) * fa, :], x0_l1, l2_cache_ctrl="NOTALLOC_KEEP")
+                    T.copy(X[(base + 1) * fa : (base + 2) * fa, :], x1_l1, l2_cache_ctrl="NOTALLOC_KEEP")
                     T.gemm(wfb_l1, x0_l1, acc0a, transpose_B=True, clear_accum=True)
                     T.gemm(wfb_l1, x1_l1, acc0b, transpose_B=True, clear_accum=True)
 
                     if tile < tail_rows:
                         tail = pair_tiles * rows_tile + tile
-                        T.copy(X[tail * fa : (tail + 1) * fa, :], x2_l1)
+                        T.copy(X[tail * fa : (tail + 1) * fa, :], x2_l1, l2_cache_ctrl="NOTALLOC_KEEP")
                         T.gemm(wfb_l1, x2_l1, acc0c, transpose_B=True, clear_accum=True)
 
                     T.dual_copy(acc0a, y_f32)
@@ -137,15 +137,15 @@ def _build_fused_decode(
                         T.dual_copy(y_bf16, y2_l1)
 
                     T.gemm(wfa_l1, y0_l1, acc1, transpose_B=True, clear_accum=True)
-                    T.copy(acc1, Y[base * fa, 0])
+                    T.copy(acc1, Y[base * fa, 0], l2_cache_ctrl="WBH_FV")
 
                     T.gemm(wfa_l1, y1_l1, acc1, transpose_B=True, clear_accum=True)
-                    T.copy(acc1, Y[(base + 1) * fa, 0])
+                    T.copy(acc1, Y[(base + 1) * fa, 0], l2_cache_ctrl="WBH_FV")
 
                     if tile < tail_rows:
                         tail_out = pair_tiles * rows_tile + tile
                         T.gemm(wfa_l1, y2_l1, acc1, transpose_B=True, clear_accum=True)
-                        T.copy(acc1, Y[tail_out * fa, 0])
+                        T.copy(acc1, Y[tail_out * fa, 0], l2_cache_ctrl="WBH_FV")
             else:
                 for tile in T.Persistent([rows // rows_tile], blocks, bx):
                     base = tile * rows_tile

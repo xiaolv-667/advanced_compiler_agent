@@ -37,6 +37,79 @@ def _pick_tokens_per_block(tokens: int) -> int:
     return 1
 
 
+def _make_t1_simd_main(experts: int, top_k: int):
+    """T==1 softmax top-k routing with a single 64-lane SIMD vector pair.
+
+    Restricted to experts==128, float32 logits, no bias, num_expert_group==1,
+    renormalize=True and routed_scaling_factor==1.0 (the qwen3-decode-b1 shape).
+    Selection repeats a vector argmax (vcmax -> vcmp(eq) -> index mask -> vcmin
+    of the index candidates) for ``top_k`` ranks; the rank weights are
+    ``exp(logit - max)`` renormalized over the selected ranks, matching the
+    SimtVF kernel's renormalized weights.
+    """
+
+    @T.prim_func
+    def main(
+        logits_gm: T.Tensor((1, experts), "float32"),
+        bias_gm: T.Tensor((experts,), "float32"),
+        weights_gm: T.Tensor((1, top_k), "float32"),
+        ids_gm: T.Tensor((1, top_k), "int32"),
+    ):
+        with T.Kernel(1) as bx:
+            x_ub = T.alloc_shared((experts,), "float32")
+            w_ub = T.alloc_shared((1, top_k), "float32")
+            i_ub = T.alloc_shared((1, top_k), "int32")
+            sel_val = T.alloc_shared((64,), "float32")
+            T.copy(logits_gm[0, 0:experts], x_ub)
+            with T.SimdVF():
+                full = T.simd.pset(32)
+                one = T.simd.pset(32, "PAT_VL1")
+                v0 = T.simd.vld(x_ub[0])
+                v1 = T.simd.vld(x_ub[64])
+                mx = T.simd.vmax(v0, v1, full)
+                lmax = T.simd.vdupv(T.simd.vcmax(mx, full), full)
+                psel = T.simd.alloc_local(2, "float32")
+                psel[0] = T.simd.vexp(T.simd.vsub(v0, lmax, full), full)
+                psel[1] = T.simd.vexp(T.simd.vsub(v1, lmax, full), full)
+                idx0 = T.simd.vci(T.int32(0), "int32")
+                idx1 = T.simd.vci(T.int32(64), "int32")
+                big = T.simd.vdup(T.int32(2147483647), "int32", full)
+                neg = T.simd.vdup(T.float32(-3.0e38), "float32", full)
+                for k in T.serial(top_k):
+                    m = T.simd.vdupv(
+                        T.simd.vcmax(T.simd.vmax(psel[0], psel[1], full), full), full
+                    )
+                    eq0 = T.simd.vcmp(psel[0], m, full, op="eq")
+                    eq1 = T.simd.vcmp(psel[1], m, full, op="eq")
+                    c0 = T.simd.vsel(idx0, big, eq0)
+                    c1 = T.simd.vsel(idx1, big, eq1)
+                    minidx = T.simd.vdupv(
+                        T.simd.vcmin(T.simd.vmin(c0, c1, full), full), full
+                    )
+                    T.simd.vsts(i_ub[0, k], minidx, one, "ONEPT_B32", extent=1)
+                    T.simd.vsts(sel_val[k], m, one, "ONEPT_B32", extent=1)
+                    rm0 = T.simd.vcmp(idx0, minidx, full, op="eq")
+                    rm1 = T.simd.vcmp(idx1, minidx, full, op="eq")
+                    psel[0] = T.simd.vsel(neg, psel[0], rm0)
+                    psel[1] = T.simd.vsel(neg, psel[1], rm1)
+                T.simd.mem_bar("VST_VLD")
+                acc = T.simd.alloc_local(1, "float32")
+                zero = T.simd.vdup(T.float32(0.0), "float32", full)
+                acc[0] = zero
+                for k in T.serial(top_k):
+                    sv = T.simd.vld(sel_val[k], dist="BRC_B32")
+                    acc[0] = T.simd.vadd(acc[0], sv, full)
+                ssum = acc[0]
+                for k in T.serial(top_k):
+                    sv = T.simd.vld(sel_val[k], dist="BRC_B32")
+                    wv = T.simd.vdiv(sv, ssum, full, precision="exact")
+                    T.simd.vsts(w_ub[0, k], wv, one, "ONEPT_B32", extent=1)
+            T.copy(w_ub, weights_gm)
+            T.copy(i_ub, ids_gm)
+
+    return main
+
+
 def make_fused_topk(
     tokens: int,
     experts: int,
@@ -72,6 +145,20 @@ def make_fused_topk(
         )
     if num_expert_group > 1 and with_bias and group_size < 2:
         raise ValueError("a biased group score sums two experts; each group needs two")
+
+    if (
+        tokens == 1
+        and experts == 128
+        and dtype == "float32"
+        and scoring_func == "softmax"
+        and renormalize
+        and not with_bias
+        and num_expert_group == 1
+        and topk_group == 1
+        and routed_scaling_factor == 1.0
+        and top_k <= 64
+    ):
+        return _make_t1_simd_main(experts, top_k)
 
     tokens_per_block = _pick_tokens_per_block(tokens)
     elems_per_thread = experts // _WARP_LANES  # exact: E % 32 == 0

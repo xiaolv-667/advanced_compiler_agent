@@ -51,7 +51,7 @@ def _h8_butterfly(reg, tmp, full):
     reg[7] = T.simd.vsub(tmp[0], reg[7], full)
 
 
-def build_prefill8192(rows: int, n: int = 8192, tile_r: int = 4, dtype: str = "bfloat16"):
+def build_prefill8192(rows: int, n: int = 8192, tile_r: int = 2, dtype: str = "bfloat16"):
     fa = 128
     chunks = n // fa
     if chunks != 64:
@@ -93,7 +93,7 @@ def build_prefill8192(rows: int, n: int = 8192, tile_r: int = 4, dtype: str = "b
                 tile = step * grid + bx
                 if tile < total_tiles:
                     m0 = tile * block_m
-                    T.copy(X[m0 : m0 + block_m, 0:fa], a_l1)
+                    T.copy(X[m0 : m0 + block_m, 0:fa], a_l1, l2_cache_ctrl="NOTALLOC_KEEP")
                     T.copy(a_l1, a_l0)
                     T.gemm(a_l0, b_l0, c_l0c, transpose_B=True, clear_accum=True)
                     T.dual_copy(c_l0c, c_ub)
@@ -131,6 +131,6 @@ def build_prefill8192(rows: int, n: int = 8192, tile_r: int = 4, dtype: str = "b
                             T.simd.vsts(o_ub[r, 64], vh1, full, dist="PK_B32", extent=64)
 
                     out0 = m0 + sid * half_m
-                    T.copy(o_ub, O[out0 : out0 + half_m, 0:fa])
+                    T.copy(o_ub, O[out0 : out0 + half_m, 0:fa], l2_cache_ctrl="WBH_FV")
 
     return tilelang.compile(main, target="ascend", out_idx=[])

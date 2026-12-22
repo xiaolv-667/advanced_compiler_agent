@@ -36,8 +36,8 @@ _CONFIGS = {
 # Grouped/skewed routing (routed_scaling_factor != 1 on FusedMoEFwdOp manifests):
 # larger tile_m avoids repeated hot-expert weight reloads and ring_rows covers skew spans.
 _SKEW_CONFIGS = {
-    (4096, 8, 256, 7168, 2048, "float16"): (7, 256, 256, 256, 2, 2560),
-    (4096, 8, 256, 7168, 2048, "bfloat16"): (7, 256, 256, 256, 2, 2560),
+    (4096, 8, 256, 7168, 2048, "float16"): (8, 256, 256, 256, 2, 2560),
+    (4096, 8, 256, 7168, 2048, "bfloat16"): (8, 256, 256, 256, 2, 2560),
 }
 # A/B (2026-12-22): NORMAL_PREF for skewed B caused L2 thrash; keep NOTALLOC_KEEP.
 _SKEW_B_L2_CTRL = "NOTALLOC_KEEP"

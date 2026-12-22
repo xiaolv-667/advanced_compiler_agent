@@ -291,7 +291,14 @@ def _m_grouped_program_ends(
             a_l0 = T.alloc_l0a((tile_m, mad_k), dtype)
             b_l0 = T.alloc_l0b((tile_n, mad_k), dtype)
             acc = T.alloc_l0c((tile_m, tile_n), "float32")
-            T.annotate_buffer_versions({a_l1: stages, b_l1: stages, a_l0: 2, b_l0: 2})
+            T.annotate_buffer_versions(
+                {
+                    a_l1: stages,
+                    b_l1: stages,
+                    a_l0: _l0_versions(tile_m, mad_k),
+                    b_l0: _l0_versions(tile_n, mad_k),
+                }
+            )
             group = T.alloc_var("int32", init=0)
             rem = T.alloc_var("int32", init=bx)
             prev_end = T.alloc_var("int32", init=0)
@@ -862,6 +869,179 @@ def _m_grouped_program_swigluoai_tail(
 
     return main
 
+
+
+def _m_grouped_program_swigluoai_tail_ends(
+    numel: int,
+    experts: int,
+    n: int,
+    k: int,
+    trans_b: bool,
+    dtype: str,
+    tile_m: int,
+    tile_n: int,
+    tile_k: int,
+    stages: int,
+    blocks: int,
+):
+    """Ragged-row M-grouped walk with bias + swigluoai fused into the tail (ends metadata).
+
+    Groups may end at any row count ``rows <= tile_m``.  The L0C tile is
+    N-split across the two AIVs so each vector core owns half the columns for
+    every live row; the bias is loaded with the same split and the output UB
+    region is stored with a runtime row extent, so only the live rows are
+    written.  Only the activation result is written to HBM (no fp32 plane).
+    """
+    mad_k = _mad_k_for(tile_m, tile_n, tile_k)
+    if n % 2 or tile_n % 4:
+        raise ValueError("swigluoai tail requires even n and tile_n divisible by 4")
+    n_out = n // 2
+    tile_out = tile_n // 2
+    if n_out % tile_out:
+        raise ValueError("tile_out must divide n_out")
+    n_tiles = n // tile_n
+    k_tiles = -(-k // tile_k)
+    b_shape = (experts, n, k) if trans_b else (experts, k, n)
+    if k % tile_k or tile_k % mad_k:
+        raise ValueError(f"this schedule requires whole K tiles and MAD slices, got k={k}")
+    if 2 * (tile_m + tile_n) * tile_k * stages > 512 * 1024:
+        raise ValueError("L1 operand versions exceed the 512 KiB capacity")
+    if 4 * tile_m * tile_n > 256 * 1024:
+        raise ValueError("FP32 accumulator exceeds the 256 KiB L0C capacity")
+
+    @T.prim_func
+    def main(
+        A: T.Tensor((numel, k), dtype),
+        B: T.Tensor(b_shape, dtype),
+        Ends: T.Tensor((experts,), "int32"),
+        Bias: T.Tensor((experts, n), dtype),
+        D: T.Tensor((numel, n_out), dtype),
+    ):
+        T.func_attr({"tilelang_callee_allocated_outputs": 0})
+        with T.Kernel(blocks) as bx:
+            a_l1 = T.alloc_l1((tile_m, tile_k), dtype)
+            b_l1 = T.alloc_l1((tile_n, tile_k), dtype)
+            a_l0 = T.alloc_l0a((tile_m, mad_k), dtype)
+            b_l0 = T.alloc_l0b((tile_n, mad_k), dtype)
+            acc = T.alloc_l0c((tile_m, tile_n), "float32")
+            half_n = tile_n // 2
+            local_out = tile_n // 4
+            c_ub = T.alloc_shared((tile_m, half_n + 64), "float32")
+            d_ub = T.alloc_shared((tile_m, local_out + 64), dtype)
+            bias_ub = T.alloc_shared((1, half_n + 64), dtype)
+            T.annotate_buffer_versions(
+                {
+                    a_l1: stages,
+                    b_l1: stages,
+                    a_l0: _l0_versions(tile_m, mad_k),
+                    b_l0: _l0_versions(tile_n, mad_k),
+                }
+            )
+            total = T.alloc_var("int32", init=0)
+            tile = T.alloc_var("int32", init=bx)
+            group = T.alloc_var("int32", init=0)
+            g_base = T.alloc_var("int32", init=0)
+            g_tiles = T.alloc_var("int32")
+            rem = T.alloc_var("int32")
+            for g in range(experts):
+
+                g_prev = T.if_then_else(g == 0, T.int32(0), Ends[g - 1])
+
+                total = total + T.ceildiv(Ends[g] - g_prev, tile_m)
+            total = total * n_tiles
+            # Monotonic group cursor (same as _m_grouped_program): avoid an
+            # experts-wide Ends scan from global memory on every tile.
+            g_tiles = T.ceildiv(Ends[0], tile_m) * n_tiles
+            while tile < total:
+                while tile >= g_base + g_tiles:
+                    g_base = g_base + g_tiles
+                    group = group + 1
+
+                    g_prev2 = T.if_then_else(group == 0, T.int32(0), Ends[group - 1])
+
+                    g_tiles = T.ceildiv(Ends[group] - g_prev2, tile_m) * n_tiles
+                rem = tile - g_base
+                m_tile = rem // n_tiles
+                n_tile = rem % n_tiles
+                group_start = T.if_then_else(group == 0, T.int32(0), Ends[group - 1])
+
+                row = group_start + m_tile * tile_m
+
+                rows = T.min(Ends[group] - group_start - m_tile * tile_m, tile_m)
+                n_start = n_tile * tile_n
+                out_start = n_tile * tile_out
+                T.assume(group >= 0 and group < experts)
+                T.assume(rows > 0 and row >= 0 and row + rows <= numel)
+                T.assume(n_start >= 0 and n_start + tile_n <= n)
+                T.assume(out_start >= 0 and out_start + tile_out <= n_out)
+                for ki in T.Pipelined(k_tiles, num_stages=stages):
+                    start = ki * tile_k
+                    T.copy(A[row : row + rows, start : start + tile_k], a_l1[0:rows, 0:tile_k])
+                    if trans_b:
+                        T.copy(
+                            B[group, n_start : n_start + tile_n, start : start + tile_k],
+                            b_l1[0:tile_n, 0:tile_k],
+                            l2_cache_ctrl="NOTALLOC_KEEP",
+                        )
+                    else:
+                        T.copy(
+                            B[group, start : start + tile_k, n_start : n_start + tile_n],
+                            b_l1[0:tile_n, 0:tile_k],
+                            transpose=True,
+                            l2_cache_ctrl="NOTALLOC_KEEP",
+                        )
+                    for m_slice in range(tile_k // mad_k):
+                        k_slice = m_slice * mad_k
+                        T.copy(a_l1[0:rows, k_slice : k_slice + mad_k], a_l0[0:rows, 0:mad_k])
+                        T.copy(b_l1[0:tile_n, k_slice : k_slice + mad_k], b_l0[0:tile_n, 0:mad_k])
+                        T.gemm(
+                            a_l0[0:rows, 0:mad_k],
+                            b_l0[0:tile_n, 0:mad_k],
+                            acc[0:rows, 0:tile_n],
+                            transpose_B=True,
+                            clear_accum=ki == 0 and m_slice == 0,
+                        )
+                T.dual_copy(acc[0:rows, 0:tile_n], c_ub[0:rows, 0:half_n])
+                T.dual_copy(Bias[group : group + 1, n_start : n_start + tile_n], bias_ub[0:1, 0:half_n])
+                with T.SimdVF():
+                    full = T.simd.pset(32, "PAT_ALL")
+                    one = T.simd.vdup(T.float32(1.0), "float32", full)
+                    chunks = (local_out + 63) // 64
+                    for i in T.serial(rows):
+                        for chunk in T.serial(chunks):
+                            j0 = chunk * 64
+                            r0 = T.min(64, local_out - j0)
+                            mask = T.simd.update_mask(r0, 32)
+                            gate, up = T.simd.vld2(c_ub[i, 2 * j0], dist="DINTLV_B32")
+                            bpack = T.simd.vld(bias_ub[0, 2 * j0])
+                            bg = T.simd.vcvt(bpack, "float32", part=0)
+                            bu = T.simd.vcvt(bpack, "float32", part=1)
+                            gate = T.simd.vadd(gate, bg, mask)
+                            up = T.simd.vadd(up, bu, mask)
+                            gc = T.simd.vmins(gate, T.float32(7.0), mask)
+                            uc = T.simd.vadds(
+                                T.simd.vmaxs(
+                                    T.simd.vmins(up, T.float32(7.0), mask),
+                                    T.float32(-7.0),
+                                    mask,
+                                ),
+                                T.float32(1.0),
+                                mask,
+                            )
+                            ex = T.simd.vexp(T.simd.vmuls(gc, T.float32(-1.702), mask), mask)
+                            den = T.simd.vadds(ex, T.float32(1.0), mask)
+                            sig = T.simd.vdiv(one, den, mask, precision="exact")
+                            val = T.simd.vmul(T.simd.vmul(gc, sig, mask), uc, mask)
+                            val16 = T.simd.vcvt(val, dtype)
+                            T.simd.vsts(d_ub[i, j0], val16, mask, dist="PK_B32", extent=64)
+                T.dual_copy(
+                    d_ub[0:rows, 0:local_out],
+                    D[row : row + rows, out_start : out_start + tile_out],
+                    l2_cache_ctrl="WBH_FV",
+                )
+                tile = tile + blocks
+
+    return main
 
 def _m_grouped_program_bias_tail(
     numel: int,
