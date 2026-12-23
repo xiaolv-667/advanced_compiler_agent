@@ -104,7 +104,7 @@ def build_fp16_prefill(rows: int, n: int, tile_r: int = 8, dtype: str = "float16
                 tile = step * grid + bx
                 if tile < total_tiles:
                     m0 = tile * block_m
-                    T.copy(X[m0 : m0 + block_m, 0:fb], a_l1)
+                    T.copy(X[m0 : m0 + block_m, 0:fb], a_l1, l2_cache_ctrl="NOTALLOC_KEEP")
                     T.copy(a_l1, a_l0)
                     T.gemm(a_l0, b_l0, c_l0c, transpose_B=True, clear_accum=True)
                     T.dual_copy(c_l0c, c_ub)
@@ -134,6 +134,6 @@ def build_fp16_prefill(rows: int, n: int, tile_r: int = 8, dtype: str = "float16
                             T.simd.vsts(o_ub[r, 0], vh, full, dist="PK_B32", extent=64)
 
                     out0 = m0 + sid * half_m
-                    T.copy(o_ub, O[out0 : out0 + half_m, 0:fb])
+                    T.copy(o_ub, O[out0 : out0 + half_m, 0:fb], l2_cache_ctrl="WBH_FV")
 
     return tilelang.compile(main, target="ascend", out_idx=[])

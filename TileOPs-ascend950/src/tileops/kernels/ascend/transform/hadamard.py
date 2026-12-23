@@ -98,45 +98,54 @@ def _build_fused_decode(
                 acc0c = T.alloc_l0c((fb, fa), "float32")
                 for tile in T.Persistent([pair_tiles], blocks, bx):
                     base = tile * rows_tile
-                    T.copy(X[base * fa : (base + 1) * fa, :], x0_l1)
-                    T.copy(X[(base + 1) * fa : (base + 2) * fa, :], x1_l1)
+                    T.copy(X[base * fa : (base + 1) * fa, :], x0_l1, l2_cache_ctrl="NOTALLOC_KEEP")
+                    T.copy(X[(base + 1) * fa : (base + 2) * fa, :], x1_l1, l2_cache_ctrl="NOTALLOC_KEEP")
                     T.gemm(wfb_l1, x0_l1, acc0a, transpose_B=True, clear_accum=True)
                     T.gemm(wfb_l1, x1_l1, acc0b, transpose_B=True, clear_accum=True)
 
                     if tile < tail_rows:
                         tail = pair_tiles * rows_tile + tile
-                        T.copy(X[tail * fa : (tail + 1) * fa, :], x2_l1)
+                        T.copy(X[tail * fa : (tail + 1) * fa, :], x2_l1, l2_cache_ctrl="NOTALLOC_KEEP")
                         T.gemm(wfb_l1, x2_l1, acc0c, transpose_B=True, clear_accum=True)
 
                     T.dual_copy(acc0a, y_f32)
-                    with T.SimtVF(threads=128):
-                        for i, j in T.Parallel(fb // 2, fa):
-                            y_bf16[i, j] = T.cast(y_f32[i, j], dtype)
+                    with T.SimdVF():
+                        full = T.simd.pset(32, "PAT_ALL")
+                        for r in T.serial(fb // 2):
+                            vf = T.simd.vld(y_f32[r, 0])
+                            vh = T.simd.vcvt(vf, dtype, full, round="ROUND_R", sat=False, part=0)
+                            T.simd.vsts(y_bf16[r, 0], vh, full, dist="PK_B32", extent=64)
                     T.dual_copy(y_bf16, y0_l1)
 
                     T.dual_copy(acc0b, y_f32)
-                    with T.SimtVF(threads=128):
-                        for i, j in T.Parallel(fb // 2, fa):
-                            y_bf16[i, j] = T.cast(y_f32[i, j], dtype)
+                    with T.SimdVF():
+                        full = T.simd.pset(32, "PAT_ALL")
+                        for r in T.serial(fb // 2):
+                            vf = T.simd.vld(y_f32[r, 0])
+                            vh = T.simd.vcvt(vf, dtype, full, round="ROUND_R", sat=False, part=0)
+                            T.simd.vsts(y_bf16[r, 0], vh, full, dist="PK_B32", extent=64)
                     T.dual_copy(y_bf16, y1_l1)
 
                     if tile < tail_rows:
                         T.dual_copy(acc0c, y_f32)
-                        with T.SimtVF(threads=128):
-                            for i, j in T.Parallel(fb // 2, fa):
-                                y_bf16[i, j] = T.cast(y_f32[i, j], dtype)
+                        with T.SimdVF():
+                            full = T.simd.pset(32, "PAT_ALL")
+                            for r in T.serial(fb // 2):
+                                vf = T.simd.vld(y_f32[r, 0])
+                                vh = T.simd.vcvt(vf, dtype, full, round="ROUND_R", sat=False, part=0)
+                                T.simd.vsts(y_bf16[r, 0], vh, full, dist="PK_B32", extent=64)
                         T.dual_copy(y_bf16, y2_l1)
 
                     T.gemm(wfa_l1, y0_l1, acc1, transpose_B=True, clear_accum=True)
-                    T.copy(acc1, Y[base * fa, 0])
+                    T.copy(acc1, Y[base * fa, 0], l2_cache_ctrl="WBH_FV")
 
                     T.gemm(wfa_l1, y1_l1, acc1, transpose_B=True, clear_accum=True)
-                    T.copy(acc1, Y[(base + 1) * fa, 0])
+                    T.copy(acc1, Y[(base + 1) * fa, 0], l2_cache_ctrl="WBH_FV")
 
                     if tile < tail_rows:
                         tail_out = pair_tiles * rows_tile + tile
                         T.gemm(wfa_l1, y2_l1, acc1, transpose_B=True, clear_accum=True)
-                        T.copy(acc1, Y[tail_out * fa, 0])
+                        T.copy(acc1, Y[tail_out * fa, 0], l2_cache_ctrl="WBH_FV")
             else:
                 for tile in T.Persistent([rows // rows_tile], blocks, bx):
                     base = tile * rows_tile
@@ -147,15 +156,21 @@ def _build_fused_decode(
                     T.gemm(wfb_l1, x1_l1, acc0b, transpose_B=True, clear_accum=True)
 
                     T.dual_copy(acc0a, y_f32)
-                    with T.SimtVF(threads=128):
-                        for i, j in T.Parallel(fb // 2, fa):
-                            y_bf16[i, j] = T.cast(y_f32[i, j], dtype)
+                    with T.SimdVF():
+                        full = T.simd.pset(32, "PAT_ALL")
+                        for r in T.serial(fb // 2):
+                            vf = T.simd.vld(y_f32[r, 0])
+                            vh = T.simd.vcvt(vf, dtype, full, round="ROUND_R", sat=False, part=0)
+                            T.simd.vsts(y_bf16[r, 0], vh, full, dist="PK_B32", extent=64)
                     T.dual_copy(y_bf16, y0_l1)
 
                     T.dual_copy(acc0b, y_f32)
-                    with T.SimtVF(threads=128):
-                        for i, j in T.Parallel(fb // 2, fa):
-                            y_bf16[i, j] = T.cast(y_f32[i, j], dtype)
+                    with T.SimdVF():
+                        full = T.simd.pset(32, "PAT_ALL")
+                        for r in T.serial(fb // 2):
+                            vf = T.simd.vld(y_f32[r, 0])
+                            vh = T.simd.vcvt(vf, dtype, full, round="ROUND_R", sat=False, part=0)
+                            T.simd.vsts(y_bf16[r, 0], vh, full, dist="PK_B32", extent=64)
                     T.dual_copy(y_bf16, y1_l1)
 
                     T.gemm(wfa_l1, y0_l1, acc1, transpose_B=True, clear_accum=True)
@@ -172,6 +187,20 @@ def _fp16_prefill_kernel(rows: int, n: int, dtype: str):
     from tileops.kernels.ascend.transform.hadamard_fp16 import build_fp16_prefill
 
     return build_fp16_prefill(rows, n, dtype=dtype)
+
+
+@functools.lru_cache(maxsize=8)
+def _fp16_prefill_tile_kernel(rows: int, n: int, dtype: str, tile_r: int):
+    from tileops.kernels.ascend.transform.hadamard_fp16 import build_fp16_prefill
+
+    return build_fp16_prefill(rows, n, tile_r=tile_r, dtype=dtype)
+
+
+@functools.lru_cache(maxsize=8)
+def _prefill8192_kernel(rows: int, n: int, dtype: str):
+    from tileops.kernels.ascend.transform.hadamard_prefill8192 import build_prefill8192
+
+    return build_prefill8192(rows, n, dtype=dtype)
 
 
 class AscendHadamardTransformKernel(Kernel, HadamardTransformFwdInterface):
@@ -360,7 +389,21 @@ class AscendHadamardTransformKernel(Kernel, HadamardTransformFwdInterface):
         if (
             x.dtype == torch.bfloat16
             and base == 1
-            and (rows, c.n) in ((64, 4096), (64, 8192))
+            and (rows, c.n) == (64, 4096)
+            and x.is_contiguous()
+        ):
+            out = torch.empty_like(x)
+            w = self._weight(
+                64, x.device, x.dtype, scale=scale, transpose=True, contiguous=True
+            )
+            _fp16_prefill_tile_kernel(rows, c.n, "bfloat16", 4)(
+                x.view(rows * 64, 64), w, out.view(rows * 64, 64)
+            )
+            return out
+        if (
+            x.dtype == torch.bfloat16
+            and base == 1
+            and (rows, c.n) == (64, 8192)
         ):
             fa = math.isqrt(c.n)
             while c.n % fa:
@@ -391,6 +434,22 @@ class AscendHadamardTransformKernel(Kernel, HadamardTransformFwdInterface):
             dtype = "float16" if x.dtype == torch.float16 else "bfloat16"
             _fp16_prefill_kernel(rows, c.n, dtype)(
                 x.view(rows * 64, 64), w, out.view(rows * 64, 64)
+            )
+            return out
+        if (
+            x.dtype == torch.bfloat16
+            and base == 1
+            and c.n == 8192
+            and rows > 0
+            and rows % 4 == 0
+            and x.is_contiguous()
+        ):
+            out = torch.empty_like(x)
+            w = self._weight(
+                128, x.device, x.dtype, scale=scale, transpose=True, contiguous=True
+            )
+            _prefill8192_kernel(rows, c.n, "bfloat16")(
+                x.view(rows * 64, 128), w, out.view(rows * 64, 128)
             )
             return out
         # bfloat16 works in its storage dtype: the input is already rounded to it,
