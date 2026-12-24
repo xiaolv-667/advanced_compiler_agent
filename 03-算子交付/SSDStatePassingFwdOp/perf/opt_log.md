@@ -345,3 +345,25 @@ flat 81.05 µs（理论 50.9 µs）、2p7b 19.89 µs（理论 11.3 µs）。降�
 
 - 复盘与经验沉淀：`reports/SSDStatePassing-复盘-第九轮收口-20261203.md`
 - 通用方法论：`reports/Ascend950PR-TileLangAscend-纯Vector算子优化手册-20261203.md`
+
+
+---
+
+## 2026-12-22 ~ 12-24 优化续（fanfangfei，DSH 子 agent + 人工复核）
+
+> 起点：默认 `chunks_v2.passing_v2` 算术平均 9.85%（12-22 13:55）；交付版快照 38.64%。终点：**63.65%**（median 65.84%）。
+
+| 步骤 | 变更 | 6-case MBU |
+|---|---|---:|
+| 0 | `passing_v2` 默认 | 9.85% |
+| 1 | `ssd_passing_simd`：整平面 UB（一条 2D DMA）+ SimdVF 递推（`vmadd`，逐位同值） | 37.42% |
+| 2 | 换成 guoyihua 交付版（`scans.py`/`chunks.py`） | 38.64% |
+| 3 | `ssd_passing_route`（chunks≤16→simd、2p7b→tuned）+ tuned slab **depth=32** + 小 case **32 blocks**（2 works/块一排） | 44.47% |
+| 4 | L2 store `4→0`（只放行 fp32）：flat 92.5→**134.3%** | ≈50.9% |
+| 5 | **MH**（1p3b 2 head/work，256 列、32 works、fast_exp 内嵌）+ **tuned L2**（2p7b Y/Final store=0） | ≈55.7–58.3% |
+| 6 | **L2 load `0→4`**（NOTALLOC_KEEP，只放行 num_chunks>16 或 fp32）：2p7b 117→**151%** | 62.41% |
+| 7 | flat **blocks=works//2**（512→256，每块 2 work） | **63.65%**（median 65.84%） |
+
+**负结果/边界**：1p3b 减 grid（8/16/24，3.36/2.56/1.10+）、cols 512/1024、exp 去重、免 A DMA（SimtVF 读 GM，2.89 vs 2.49）、2-slab 重叠、flat fast_exp/cols/blocks/双缓冲、2p7b 重扫（depth16/blocks28/56/tile1024/store8 全反向）、`load=6`（会破坏输入张量，禁用）、store=8（2p7b 100%）。
+**1p3b 分段**（干净窗，median）：地板 1.23 + 载入 0.47（A 128B 单值 0.20 + X 0.19）+ VF 0.59（vexp 0.23 + 其余 0.36）+ 写回 0.35（Y 0.32 + Final 0.03）；全程仅 2 个 sync——已到串行下限。
+**口径**：kernel-only + read-flush，5 repeats，`peak_cal` 实测；mean 会被 1p3b 首样本（3.0~3.5µs）抬，median 更稳。

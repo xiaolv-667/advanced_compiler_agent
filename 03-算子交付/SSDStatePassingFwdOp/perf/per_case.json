@@ -1,48 +1,47 @@
 {
   "op": "SSDStatePassingFwdOp",
-  "caliber": "v3 净冷（512 MiB fp16 读扫描、kernel-only 中位、HBM 1.6 TB/s、按单元/dtype 分母、全用例时间加权）",
-  "source": "reports/SSDStatePassingFwd-深度诊断底料包-20261210/REPORT.md §22.3",
-  "weighted": {
-    "sum_t_us": 68.703,
-    "mfu_pct": 1.08,
-    "mbu_pct": 82.38
-  },
+  "caliber": "kernel-only + read-flush，逐 case 算术平均（mean 主口径；median 见 perf.json）",
+  "window": "2026-12-24 15:49 retest（卡 6，5 reps）",
   "cases": [
     {
-      "case": "flat-fp32",
-      "t_us": 47.04,
-      "mfu_pct": 1.51,
-      "mbu_pct": 94.74
+      "case": "mamba2-1p3b-float16",
+      "latency_ms": 0.00249,
+      "mbu_pct": 21.02,
+      "mfu_pct": 0.015
     },
     {
-      "case": "2p7b-fp16",
-      "t_us": 10.226,
-      "mfu_pct": 1.09,
-      "mbu_pct": 97.13
+      "case": "mamba2-1p3b-bfloat16",
+      "latency_ms": 0.0026,
+      "mbu_pct": 20.1,
+      "mfu_pct": 0.027
     },
     {
-      "case": "1p3b-fp16",
-      "t_us": 2.923,
-      "mfu_pct": 0.19,
-      "mbu_pct": 17.6
+      "case": "mamba2-2p7b-float16",
+      "latency_ms": 0.00669,
+      "mbu_pct": 150.9,
+      "mfu_pct": 0.212
     },
     {
-      "case": "1p3b-bf16",
-      "t_us": 2.914,
-      "mfu_pct": 0.19,
-      "mbu_pct": 17.66
+      "case": "mamba2-1p3b-init-float16",
+      "latency_ms": 0.00267,
+      "mbu_pct": 20.34,
+      "mfu_pct": 0.027
     },
     {
-      "case": "1p3b-init-fp16",
-      "t_us": 2.642,
-      "mfu_pct": 0.21,
-      "mbu_pct": 20.25
+      "case": "mamba2-1p3b-init-bfloat16",
+      "latency_ms": 0.00244,
+      "mbu_pct": 22.31,
+      "mfu_pct": 0.029
     },
     {
-      "case": "1p3b-init-bf16",
-      "t_us": 2.958,
-      "mfu_pct": 0.19,
-      "mbu_pct": 18.09
+      "case": "mamba2-1p3b-flat-float32",
+      "latency_ms": 0.03074,
+      "mbu_pct": 147.23,
+      "mfu_pct": 0.147
     }
-  ]
+  ],
+  "mean": {
+    "mbu_pct": 63.65,
+    "mfu_pct": 0.0762
+  }
 }
