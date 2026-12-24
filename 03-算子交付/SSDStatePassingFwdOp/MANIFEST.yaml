@@ -1,22 +1,26 @@
 op: SSDStatePassingFwdOp
-owner: guoyihua
+owner: fanfangfei
 category: other
 source_commit: 10f335b
-kernel_commit: 4230fb7
+kernel_commit: "4230fb7 (scans/chunks 交付快照) + 2026-12-22..24 fanfangfei 优化增量（同步仓 main 9f473925）"
 correctness:
   pass: true
   cases: 6
-  detail: verify_cases.py 6/6；pytest -k ssd_state_passing 8 passed
+  detail: "6/6 manifest case；各变体与默认 bit-exact（ssd_load_probe/ssd_opt6_probe/ssd_opt7_probe，maxdiff 0）；test_mamba.py -k state_passing 8 passed；test_mamba2_ascend*.py 11 passed"
 precision:
   pass: true
   metric: rel_err
   threshold: 0.016
   worst: 5.96e-07
 perf:
-  mfu: 0.0108
-  mbu: 0.8238
+  metric: MBU
+  aggregation: arithmetic_mean
+  mfu: 0.00076
+  mbu: 0.6365
   target: 0.9
   met: false
+  cases: 6
+  cases_met: 2
 verdict: failed
-reason: 访存受限型；v3 净冷 MBU 82.38% < 90%；主路径 95.17%，差距来自 4×1.3B 固定发射/DMA 与 flat 尾核不均
+reason: "逐 case 算术平均 MBU 63.65% < 90%：2p7b 150.9%、flat 147.2% 已超读墙（写被 L2 写分配吸收，实测 2.38 TB/s > 只读峰值）；1p3b 四例 20.1~22.3% 受空 kernel 地板 1.23us + 载入 0.47 + VF 0.59 + 写回 0.35 的串行下限锁死（90% 目标延迟 0.579us < 地板本身）"
 report: 验收报告.md

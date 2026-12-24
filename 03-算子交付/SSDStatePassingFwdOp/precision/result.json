@@ -1,9 +1,10 @@
 {
+  "op": "SSDStatePassingFwdOp",
   "metric": "rel_err",
   "threshold": 0.016,
   "worst": 5.96e-07,
   "pass": true,
   "case_count": 6,
-  "reference": "PyTorch golden (workloads.*.ref_program)，非 GPU",
-  "note": "A/B 逐位一致，容差未放宽；Stage 4 manifest 容差 fp32 1e-5 / fp16 1e-3 / bf16 1.6e-2，最大差 5.96e-07。参考为 PyTorch golden，非 GPU。 GPU-vs-NPU 逐 case 比对待有 GPU 的机器补。"
+  "reference": "PyTorch golden（verify_cases.py / manifest）；16-bit 3e-3 + 额外容差",
+  "note": "12-22..24 的各变体（整平面 UB、route/tuned、MH、load4、FLATBLK）与默认 bit-exact（maxdiff 0）；与 torch 参考的差异为 fp32 舍入级（≤5.96e-7；flat 1 ulp）。"
 }
