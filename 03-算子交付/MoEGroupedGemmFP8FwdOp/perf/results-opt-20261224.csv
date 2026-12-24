@@ -1,0 +1,15 @@
+case,cold_us,mfu_pct,actual_mbu_pct,qualified_windows
+ds-v3-e8-up-masked,175.83,33.88,44.39,3
+ds-v3-e8-down-masked,82.25,36.22,32.99,3
+ds-v3-dec-b64-up,510.16,0.98,86.13,3
+ds-v3-dec-b64-down,257.66,0.97,95.08,2
+ds-v3-dec-b256-up,590.55,3.37,94.88,3
+ds-v3-dec-b256-down,294.11,3.37,90.94,3
+qwen3-235b-dec-b64-up,129.06,1.65,90.68,3
+qwen3-235b-dec-b64-down,68.09,1.57,84.94,3
+qwen3-235b-dec-b256-up,130.10,6.54,82.80,3
+qwen3-235b-dec-b256-down,68.56,6.20,86.05,3
+kimi-k2-dec-b64-up,637.51,0.78,94.66,3
+kimi-k2-dec-b64-down,322.00,0.77,94.81,3
+kimi-k2-dec-b256-up,876.11,2.27,95.19,2
+kimi-k2-dec-b256-down,438.74,2.26,90.92,1

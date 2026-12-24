@@ -1,0 +1,41 @@
+{
+  "op": "MoEGroupedGemmFP8FwdOp",
+  "date": "2026-12-24",
+  "owner": "duanyingjun",
+  "kernel_sha256": "6d915e40e5cb7161d1206d57c4ccfd29874fa7a6cc7e57a720f8d15d00dfa18b",
+  "environment": {
+    "device": "Ascend950PR_9579 (28 Cube / 56 Vector)",
+    "physical_card": 6,
+    "note": "健康验收卡 1 在本机为 Alarm/占用且 /home/db 预约环境缺失；本轮用同口径本地复刻脚本在物理卡 6 采集，非正式卡 1 验收。"
+  },
+  "hbm_protocol": "32-call NPUGraph replay; msprof --sys-devices=6 --sys-period=30 --sys-hardware-mem=on --sys-hardware-mem-freq=100 --sys-lp=on; same validity filters as perf/analyze_hbm.py; MBU = whole-device HBM read+write bytes / valid_time / 1.6e12",
+  "cases": [
+    {"case": "ds-v3-e8-up-masked", "mbu_pct": 44.39, "qualified_windows": 3, "values_pct": [44.39, 45.72, 44.20], "cold_us": 175.83, "mfu_pct": 33.88},
+    {"case": "ds-v3-e8-down-masked", "mbu_pct": 32.99, "qualified_windows": 3, "values_pct": [32.99, 33.38, 32.75], "cold_us": 82.25, "mfu_pct": 36.22},
+    {"case": "ds-v3-dec-b64-up", "mbu_pct": 86.13, "qualified_windows": 3, "values_pct": [83.92, 89.09, 86.13], "cold_us": 510.16, "mfu_pct": 0.98},
+    {"case": "ds-v3-dec-b64-down", "mbu_pct": 95.08, "qualified_windows": 2, "values_pct": [97.32, 92.84], "cold_us": 257.66, "mfu_pct": 0.97},
+    {"case": "ds-v3-dec-b256-up", "mbu_pct": 94.88, "qualified_windows": 3, "values_pct": [94.88, 94.88, 96.16], "cold_us": 590.55, "mfu_pct": 3.37},
+    {"case": "ds-v3-dec-b256-down", "mbu_pct": 90.94, "qualified_windows": 3, "values_pct": [90.94, 96.51, 90.66], "cold_us": 294.11, "mfu_pct": 3.37},
+    {"case": "qwen3-235b-dec-b64-up", "mbu_pct": 90.68, "qualified_windows": 3, "values_pct": [91.11, 90.48, 90.68], "cold_us": 129.06, "mfu_pct": 1.65},
+    {"case": "qwen3-235b-dec-b64-down", "mbu_pct": 84.94, "qualified_windows": 3, "values_pct": [84.94, 81.74, 86.78], "cold_us": 68.09, "mfu_pct": 1.57},
+    {"case": "qwen3-235b-dec-b256-up", "mbu_pct": 82.80, "qualified_windows": 3, "values_pct": [83.97, 82.80, 81.75], "cold_us": 130.10, "mfu_pct": 6.54},
+    {"case": "qwen3-235b-dec-b256-down", "mbu_pct": 86.05, "qualified_windows": 3, "values_pct": [84.49, 86.28, 86.05], "cold_us": 68.56, "mfu_pct": 6.20},
+    {"case": "kimi-k2-dec-b64-up", "mbu_pct": 94.66, "qualified_windows": 3, "values_pct": [95.70, 94.66, 92.72], "cold_us": 637.51, "mfu_pct": 0.78},
+    {"case": "kimi-k2-dec-b64-down", "mbu_pct": 94.81, "qualified_windows": 3, "values_pct": [94.81, 95.33, 92.68], "cold_us": 322.00, "mfu_pct": 0.77},
+    {"case": "kimi-k2-dec-b256-up", "mbu_pct": 95.19, "qualified_windows": 2, "values_pct": [95.91, 94.48], "cold_us": 876.11, "mfu_pct": 2.27},
+    {"case": "kimi-k2-dec-b256-down", "mbu_pct": 90.92, "qualified_windows": 1, "values_pct": [90.92], "cold_us": 438.74, "mfu_pct": 2.26}
+  ],
+  "mean_actual_mbu_pct": 83.18,
+  "decode12_mean_actual_mbu_pct": 90.59,
+  "mean_mfu_pct": 7.20,
+  "sum_cold_us": 4580.73,
+  "prev_sum_cold_us": 4841.097,
+  "prev_mean_mfu_pct": 6.73,
+  "prev_mean_actual_mbu_pct": 61.27,
+  "notes": [
+    "cold_us 为同进程 profiler 设备忙碌并集、1 GiB flush、5 次中位数；mfu_pct 按 P=756.9408e12 计算。",
+    "ds-v3-dec-b64-down / kimi-k2-dec-b256-up 为 2 个合格窗口，kimi-k2-dec-b256-down 为 1 个合格窗口（其余窗口因相邻 idle 背景流量或覆盖率被原过滤规则剔除）；未做背景扣除。",
+    "ds-v3-e8-up/down 的 B 权重仅 235/117 MB，graph replay 每调用 wall time 约 255/125 us（含图节点间隔与小体积 L2 驻留），实际 HBM 流量已接近一次完整权重读取；MBU 受 replay 墙钟与小流量限制，低于 decode。",
+    "NOTALLOC_DROP 实验：e8 HBM MBU 可升至 54.18/55.68%，但冷缓存时延 e8-up 172.7→199.0 us、e8-down 83.1→99.6 us（退化 15%-20%），因此未采用，保留 NOTALLOC_KEEP。"
+  ]
+}

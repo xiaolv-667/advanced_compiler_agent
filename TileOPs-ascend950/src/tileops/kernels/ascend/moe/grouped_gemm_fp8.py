@@ -47,11 +47,17 @@ def make_grouped_gemm_fp8(num_groups: int, max_m: int, n: int, k: int, num_block
     """Build the masked FP8 grouped GEMM over ``[E, max_m, ...]`` slabs."""
     tile_m = tile_m_for(max_m)
     if tile_m is not None and num_groups >= 16:
-        tile_m = 32 if num_groups < 32 else 16
+        # E=16 keeps a 32-row tile only when the slab can hold >64 rows;
+        # otherwise every manifest slab fits one 16-row tile and the smaller
+        # tile halves padded vector/output work.
+        tile_m = 32 if num_groups < 32 and max_m > 64 else 16
     if tile_m is None:
         raise ValueError(f"needs max_m divisible by one of {_TILE_M_CHOICES}, got {max_m}")
     scale_k = k // _SCALE_BLOCK
     scale_k_pad = (scale_k + 7) // 8 * 8
+    # Short K runs (few K tiles) and the prefill E=8 slabs gain from a deeper
+    # pipeline; the 14-tile K=7168 decode shapes are HBM-bound at 2 stages.
+    num_stages = 3 if (num_groups < 16 or k <= 2048) else _NUM_STAGES
     tile_n = _SCALE_BLOCK
     if n % 256 == 0:
         wide_k_group = 2 if num_groups < 16 else _K_GROUP
@@ -91,8 +97,8 @@ def make_grouped_gemm_fp8(num_groups: int, max_m: int, n: int, k: int, num_block
             sfb_ub = T.alloc_shared((tile_n // _SCALE_BLOCK, scale_k_pad), "float32")
             out_ub = T.alloc_shared((rows_per_aiv, tile_n), "bfloat16")
             versions = {
-                a_l1: _NUM_STAGES,
-                b_l1: _NUM_STAGES,
+                a_l1: num_stages,
+                b_l1: num_stages,
                 acc_ub: 1,
                 sfa_ub: 1,
                 sfb_ub: 1,
@@ -152,7 +158,7 @@ def make_grouped_gemm_fp8(num_groups: int, max_m: int, n: int, k: int, num_block
                 )
                 with T.SimdVF():
                     T.fill(acc_ub, T.float32(0.0))
-                for kg in T.Pipelined(scale_k // k_group, num_stages=_NUM_STAGES):
+                for kg in T.Pipelined(scale_k // k_group, num_stages=num_stages):
                     T.copy(
                         A[
                             group,
@@ -168,6 +174,9 @@ def make_grouped_gemm_fp8(num_groups: int, max_m: int, n: int, k: int, num_block
                             kg * k_group * _SCALE_BLOCK : (kg + 1) * k_group * _SCALE_BLOCK,
                         ],
                         b_l1,
+                        # Streaming expert weights: each 128-K block is consumed once;
+                        # keep L2 for A/scales and avoid caching large slabs.
+                        l2_cache_ctrl="NOTALLOC_KEEP",
                     )
                     for j in tuple(range(k_group)):
                         kk = kg * k_group + j
