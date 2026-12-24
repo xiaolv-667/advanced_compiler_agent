@@ -15,6 +15,8 @@ result.
 """
 
 import functools
+import math
+
 import torch
 
 from tileops.backend import register_kernel_type
@@ -25,6 +27,7 @@ from ..gemm.grouped import (
     _m_grouped_program,
     _m_grouped_program_bias_full,
     _m_grouped_program_bias_tail,
+    _m_grouped_program_ends,
     _m_grouped_program_silu_tail,
     _m_grouped_program_swigluoai_full,
     _m_grouped_program_swigluoai_tail,
@@ -40,6 +43,34 @@ except ImportError:  # pragma: no cover - CPU-only environments
 _DTYPE_STR = {torch.float16: "float16", torch.bfloat16: "bfloat16"}
 # One MAD step of the schedule; tile_k must be a multiple of it.
 _MAD_K = 64
+# Optional grid override: when set, a built kernel uses this many cube blocks
+# instead of the detected core count (round-7 shared x routed overlap).  Tiling
+# and every other knob are unchanged, so results stay bitwise identical.
+_BLOCKS_OVERRIDE = None
+
+
+@functools.lru_cache(None)
+def _compact_ranges(experts):
+    @T.prim_func
+    def ranges(
+        Ends: T.Tensor((experts,), "int32"),
+        Sizes: T.Tensor((experts,), "int32"),
+        Starts: T.Tensor((experts,), "int32"),
+    ):
+        with T.Kernel(1) as bx:
+            end = T.alloc_shared((experts,), "int32")
+            size = T.alloc_shared((experts,), "int32")
+            first = T.alloc_shared((experts,), "int32")
+            T.copy(Ends, end)
+            with T.SimtVF(threads=experts):
+                for i in T.Parallel(experts):
+                    prev = T.Select(i == 0, T.int32(0), end[T.max(i - 1, 0)])
+                    first[i] = prev
+                    size[i] = end[i] - prev
+            T.copy(size, Sizes)
+            T.copy(first, Starts)
+
+    return tilelang.compile(ranges, target="ascend", out_idx=[1, 2])
 
 
 def _lowp_gated(call) -> bool:
@@ -89,7 +120,13 @@ def _rows_per_expert(call) -> int:
 
 
 def _tiles(
-    n: int, k: int, cores: int, rows_per_expert: int, ragged_rows: bool = False
+    n: int,
+    k: int,
+    cores: int,
+    rows_per_expert: int,
+    ragged_rows: bool = False,
+    gated: bool = False,
+    allow_n_tail: bool = False,
 ) -> tuple[int, int, int, int, int] | None:
     """Pick (tile_m, tile_n, tile_k, stages, blocks) for a MoE grouped GEMM.
 
@@ -131,6 +168,37 @@ def _tiles(
     wide_n = next((t for t in (192, 160) if n % t == 0), None)
     if rows_per_expert >= 256 and wide_n is not None:
         tile_m, tile_n, stages = 256, wide_n, 2
+        cover = (rows_per_expert + 4 * math.isqrt(rows_per_expert) + 63) // 64 * 64
+        if cover > tile_m:
+            # Cover the Poisson tail (four standard deviations) so groups above
+            # the average do not take a second M tile re-reading the expert
+            # weight, as long as N does not narrow to make room in L0C.
+            cand_n = next(
+                (
+                    t
+                    for t in (256, 192, 160, 128, 96, 64, 48, 32, 16)
+                    if n % t == 0 and 4 * cover * t <= 256 * 1024
+                ),
+                None,
+            )
+            if cand_n is not None and cand_n >= tile_n:
+                tile_m, tile_n = cover, cand_n
+        # Same L1 trade as the ragged split-M branch: at (320,192) four 128-deep
+        # K stages fill the 512 KiB L1 exactly and overlap MTE2 better than two
+        # 256-deep stages; the tile_k probe below lives under this branch so it
+        # can pick 128 when stages rise to 4.
+        if 2 * (tile_m + tile_n) * 128 * 4 <= 512 * 1024 and k % 128 == 0:
+            stages = 4
+        tile_k = next(
+            (
+                t
+                for t in (256, 320, 192, 128, 64)
+                if k % t == 0
+                and t % _MAD_K == 0
+                and 2 * (tile_m + tile_n) * t * stages <= 512 * 1024
+            ),
+            tile_k,
+        )
     elif ragged_rows and rows_per_expert >= 128:
         # Real top-k routing leaves group sizes Poisson around the average, so
         # groups just above 128 rows need a second M tile and re-read the whole
@@ -141,6 +209,59 @@ def _tiles(
         # 192 over 320 at tile_m=256).
         tile_m = 192 if rows_per_expert < 192 else 256
         stages = 2
+        # A gated activation's tail splits N across two accumulators/UB halves,
+        # so a wider N tile still fits L0C and UB where a plain bias epilogue
+        # would overflow (gpt-oss prefill gate_up: 192x320 with n_tiles 30 -> 18
+        # took the GEMM from 78.7% to 81.8% MBU, 2026-12-21).
+        if gated and n % 320 == 0 and 4 * tile_m * 320 <= 256 * 1024:
+            tile_n = 320
+        if rows_per_expert < 192:
+            # 160 rows still covers the observed 128-row Poisson tails (max
+            # 157/158/159) and frees L0C for a wider N tile: gpt-oss prefill
+            # gate_up 192x320 -> 160x384 (n_tiles 18 -> 15) went 3387 -> 3312 us
+            # and down 192x192 -> 160x320 (n_tiles 15 -> 9) 1820 -> 1802 us;
+            # ds-v3 prefill down 192x256 N-tail -> 160x320 N-tail (n_tiles 28 ->
+            # 23) went 5704 -> 5615 us (measured 2026-12-21).  A plain program
+            # narrows its N tail in the copies and fixpipe pitch together, so a
+            # non-dividing wider tile is legal only when allow_n_tail is set;
+            # prefer 320 there (384 tested slower at 5714 us).
+            wide_tiles = (320, 384) if (allow_n_tail and not gated) else (384, 320)
+            wide_n = next(
+                (
+                    t
+                    for t in wide_tiles
+                    if (n % t == 0 or (allow_n_tail and not gated))
+                    and (gated or t % 32 == 0)
+                    and 4 * 160 * t <= 256 * 1024
+                ),
+                None,
+            )
+            if wide_n is not None and wide_n > tile_n:
+                tile_m, tile_n = 160, wide_n
+        if allow_n_tail and rows_per_expert >= 192:
+            # A plain program narrows its N tail in the copies and the fixpipe
+            # pitch together, so a non-dividing tile_n is legal: a wider M tile
+            # covering the Poisson tail plus a multiple-of-32 N tile removes the
+            # second M tile's weight re-read (qwen3-235b prefill down: 1718 ->
+            # 1651 us at 320x192 with the split-M L0A path, 2026-12-21).
+            cover = (rows_per_expert + 4 * math.isqrt(rows_per_expert) + 63) // 64 * 64
+            if cover > tile_m:
+                wide_cand = next(
+                    (
+                        t
+                        for t in (256, 224, 192, 160, 128, 96, 64, 32, 16)
+                        if t % 32 == 0 and 4 * cover * t <= 256 * 1024
+                    ),
+                    None,
+                )
+                if wide_cand is not None:
+                    tile_m, tile_n = cover, wide_cand
+                    # With L1 at 2*(320+192)*128*4 = 512 KiB, four K stages beat
+                    # two 256-deep stages on the split-M path (qwen3-235b prefill
+                    # down 1651 -> 1608 us, 2026-12-21); the tile_k selection
+                    # below re-checks k % tile_k and the L1 bound.
+                    if 2 * (tile_m + tile_n) * 128 * 4 <= 512 * 1024 and k % 128 == 0:
+                        stages = 4
         tile_k = next(
             (
                 t
@@ -409,6 +530,187 @@ def _build_bias_epilogue(rows: int, n: int, experts: int, dtype: str):
     return tilelang.compile(main, target="ascend")
 
 
+def _m_grouped_program_gated(
+    numel: int,
+    experts: int,
+    n_out: int,
+    k: int,
+    dtype: str,
+    tile_m: int,
+    tile_o: int,
+    tile_k: int,
+    stages: int,
+    blocks: int,
+    l2_b=None,
+    l2_d=None,
+    l2_b_single=None,
+    nmajor: bool = False,
+):
+    """M-grouped gate_up GEMM with the gated epilogue fused into the tile.
+
+    ``B`` is ``[E, 2*n_out, k]`` with the gate rows first and the up rows second.
+    Each tile computes a paired (gate, up) block of ``tile_o`` output columns in
+    two fp32 L0C accumulators, copies both to the two AIVs (N split), applies
+    ``silu(gate) * up`` on the vector cores and stores the operand-dtype output.
+    """
+    mad_k = 64
+    n_tiles = n_out // tile_o
+    k_tiles = k // tile_k
+    itemsize = 2
+    if k % tile_k or tile_k % mad_k:
+        raise ValueError(f"requires whole K tiles and MAD slices, got k={k}")
+    if n_out % tile_o:
+        raise ValueError(f"n_out={n_out} must be divisible by tile_o={tile_o}")
+    if 2 * tile_m * tile_o * 4 > 256 * 1024:
+        raise ValueError("two-accumulator footprint exceeds the 256 KiB L0C capacity")
+    if stages * (tile_m + 2 * tile_o) * tile_k * itemsize > 512 * 1024:
+        raise ValueError("L1 operand versions exceed the 512 KiB capacity")
+    a0_versions = 2 if 2 * tile_m * mad_k * itemsize <= 65536 else 1
+    b0_versions = 2 if 2 * tile_o * mad_k * itemsize <= 65536 else 1
+    if 2 * b0_versions * tile_o * mad_k * itemsize > 65536:
+        b0_versions = 1
+
+    @T.prim_func
+    def main(
+        A: T.Tensor((numel, k), dtype),
+        B: T.Tensor((experts, 2 * n_out, k), dtype),
+        Ends: T.Tensor((experts,), "int32"),
+        D: T.Tensor((numel, n_out), dtype),
+    ):
+        T.func_attr({"tilelang_callee_allocated_outputs": 0})
+        with T.Kernel(blocks) as bx:
+            a_l1 = T.alloc_l1((tile_m, tile_k), dtype)
+            bg_l1 = T.alloc_l1((tile_o, tile_k), dtype)
+            bu_l1 = T.alloc_l1((tile_o, tile_k), dtype)
+            a_l0 = T.alloc_l0a((tile_m, mad_k), dtype)
+            bg_l0 = T.alloc_l0b((tile_o, mad_k), dtype)
+            bu_l0 = T.alloc_l0b((tile_o, mad_k), dtype)
+            acc_g = T.alloc_l0c((tile_m, tile_o), "float32")
+            acc_u = T.alloc_l0c((tile_m, tile_o), "float32")
+            ub_g = T.alloc_shared((tile_m, tile_o // 2), "float32")
+            ub_u = T.alloc_shared((tile_m, tile_o // 2), "float32")
+            out_ub = T.alloc_shared((tile_m, tile_o // 2), dtype)
+            T.annotate_buffer_versions(
+                {
+                    a_l1: stages,
+                    bg_l1: stages,
+                    bu_l1: stages,
+                    a_l0: a0_versions,
+                    bg_l0: b0_versions,
+                    bu_l0: b0_versions,
+                }
+            )
+            group = T.alloc_var("int32", init=0)
+            rem = T.alloc_var("int32", init=bx)
+            prev_end = T.alloc_var("int32", init=0)
+            while group < experts:
+                g_end = Ends[group]
+                rows_total = g_end - prev_end
+                tiles_g = T.ceildiv(rows_total, tile_m) * n_tiles
+                if rem >= tiles_g:
+                    rem = rem - tiles_g
+                    prev_end = g_end
+                    group = group + 1
+                else:
+                    if nmajor:
+                        m_tiles = T.ceildiv(rows_total, tile_m)
+                        n_tile = rem // m_tiles
+                        m_tile = rem % m_tiles
+                    else:
+                        m_tile = rem // n_tiles
+                        n_tile = rem % n_tiles
+                    row = prev_end + m_tile * tile_m
+                    rows = T.min(rows_total - m_tile * tile_m, tile_m)
+                    n_start = n_tile * tile_o
+                    T.assume(group >= 0 and group < experts)
+                    T.assume(rows > 0 and rows <= tile_m)
+                    T.assume(row >= 0 and row + rows <= numel)
+                    T.assume(n_start >= 0 and n_start + tile_o <= n_out)
+                    if rows_total <= tile_m:
+                        for ki in T.Pipelined(k_tiles, num_stages=stages):
+                            start = ki * tile_k
+                            T.copy(A[row : row + rows, start : start + tile_k], a_l1[0:rows, 0:tile_k])
+                            T.copy(
+                                B[group, n_start : n_start + tile_o, start : start + tile_k],
+                                bg_l1[0:tile_o, 0:tile_k],
+                                l2_cache_ctrl=l2_b_single,
+                            )
+                            T.copy(
+                                B[group, n_out + n_start : n_out + n_start + tile_o, start : start + tile_k],
+                                bu_l1[0:tile_o, 0:tile_k],
+                                l2_cache_ctrl=l2_b_single,
+                            )
+                            for ms in range(tile_k // mad_k):
+                                k_slice = ms * mad_k
+                                T.copy(a_l1[0:rows, k_slice : k_slice + mad_k], a_l0[0:rows, 0:mad_k])
+                                T.copy(bg_l1[0:tile_o, k_slice : k_slice + mad_k], bg_l0[0:tile_o, 0:mad_k])
+                                T.copy(bu_l1[0:tile_o, k_slice : k_slice + mad_k], bu_l0[0:tile_o, 0:mad_k])
+                                T.gemm(
+                                    a_l0[0:rows, 0:mad_k],
+                                    bg_l0[0:tile_o, 0:mad_k],
+                                    acc_g[0:rows, 0:tile_o],
+                                    transpose_B=True,
+                                    clear_accum=(ki == 0 and ms == 0),
+                                )
+                                T.gemm(
+                                    a_l0[0:rows, 0:mad_k],
+                                    bu_l0[0:tile_o, 0:mad_k],
+                                    acc_u[0:rows, 0:tile_o],
+                                    transpose_B=True,
+                                    clear_accum=(ki == 0 and ms == 0),
+                                )
+                    else:
+                        for ki in T.Pipelined(k_tiles, num_stages=stages):
+                            start = ki * tile_k
+                            T.copy(A[row : row + rows, start : start + tile_k], a_l1[0:rows, 0:tile_k])
+                            T.copy(
+                                B[group, n_start : n_start + tile_o, start : start + tile_k],
+                                bg_l1[0:tile_o, 0:tile_k],
+                            )
+                            T.copy(
+                                B[group, n_out + n_start : n_out + n_start + tile_o, start : start + tile_k],
+                                bu_l1[0:tile_o, 0:tile_k],
+                            )
+                            for ms in range(tile_k // mad_k):
+                                k_slice = ms * mad_k
+                                T.copy(a_l1[0:rows, k_slice : k_slice + mad_k], a_l0[0:rows, 0:mad_k])
+                                T.copy(bg_l1[0:tile_o, k_slice : k_slice + mad_k], bg_l0[0:tile_o, 0:mad_k])
+                                T.copy(bu_l1[0:tile_o, k_slice : k_slice + mad_k], bu_l0[0:tile_o, 0:mad_k])
+                                T.gemm(
+                                    a_l0[0:rows, 0:mad_k],
+                                    bg_l0[0:tile_o, 0:mad_k],
+                                    acc_g[0:rows, 0:tile_o],
+                                    transpose_B=True,
+                                    clear_accum=(ki == 0 and ms == 0),
+                                )
+                                T.gemm(
+                                    a_l0[0:rows, 0:mad_k],
+                                    bu_l0[0:tile_o, 0:mad_k],
+                                    acc_u[0:rows, 0:tile_o],
+                                    transpose_B=True,
+                                    clear_accum=(ki == 0 and ms == 0),
+                                )
+                    T.dual_copy(acc_g[0:rows, :], ub_g[0:rows, :])
+                    T.dual_copy(acc_u[0:rows, :], ub_u[0:rows, :])
+                    with T.SimtVF(threads=128):
+                        for i, j in T.Parallel(tile_m, tile_o // 2):
+                            g = ub_g[i, j]
+                            u = ub_u[i, j]
+                            out_ub[i, j] = T.cast(
+                                g * (T.float32(1.0) / (T.float32(1.0) + T.exp(T.float32(-1.0) * g)))
+                                * u,
+                                dtype,
+                            )
+                    T.dual_copy(
+                        out_ub[0:rows, :],
+                        D[row : row + rows, n_start : n_start + tile_o],
+                        l2_cache_ctrl=l2_d,
+                    )
+                    rem = rem + blocks
+
+    return main
+
+
 class AscendMoEGroupedGemmKernel(Kernel, MGroupedGemmFwdInterface):
     """One GEMM per expert over the rows a tight physical_psum layout assigns."""
 
@@ -432,7 +734,13 @@ class AscendMoEGroupedGemmKernel(Kernel, MGroupedGemmFwdInterface):
         if tilelang is None:
             return "tilelang is not installed"
         if _tiles(
-            call.n, call.k, _cube_cores(call), _rows_per_expert(call), call.ragged_rows
+            call.n,
+            call.k,
+            _cube_cores(call),
+            _rows_per_expert(call),
+            call.ragged_rows,
+            call.activation is not None,
+            call.activation is None and not call.has_bias and call.kind == "contiguous",
         ) is None:
             return "no tiling serves k=%d" % (call.k,)
         return None
@@ -467,8 +775,42 @@ class AscendMoEGroupedGemmKernel(Kernel, MGroupedGemmFwdInterface):
         # existing host path.
         self.fuse_bias = bool(call.has_bias and call.activation is None)
         tile_m, tile_n, tile_k, stages, blocks = _tiles(
-            call.n, call.k, _cube_cores(call), _rows_per_expert(call), call.ragged_rows
+            call.n,
+            call.k,
+            _cube_cores(call),
+            _rows_per_expert(call),
+            call.ragged_rows,
+            call.activation is not None,
+            call.activation is None and not call.has_bias and call.kind == "contiguous",
         )
+        if _BLOCKS_OVERRIDE is not None:
+            blocks = max(1, min(32, int(_BLOCKS_OVERRIDE)))
+        _rpe_geo = max(1, self.numel // self.num_experts)
+        if (
+            not self.masked
+            and self.activation is None
+            and tile_n == 256
+            and self.k % 256 == 0
+            and 8 <= _rpe_geo < 32
+        ):
+            # Round-6: for the medium-batch routed down GEMM (a few rows per
+            # expert, one tile covers every expert whole) a 256x256 tile with
+            # 256-deep K slices and 2 L1 stages saves the weight passes and
+            # tile overhead of the 64-row tile (measured -2.8%..-6.4%).
+            tile_m, tile_n, tile_k, stages = 256, 256, 256, 2
+        skew_prefill = (
+            call.skew_routing
+            and not self.masked
+            and not call.has_bias
+            and self.activation in (None, "silu_and_mul")
+            and 128 <= _rpe_geo < 192
+            and self.n % 256 == 0
+            and self.k % 256 == 0
+        )
+        if skew_prefill:
+            # Hot experts span several M tiles. Read the weights fewer times
+            # while keeping two L1 stages and a full 256 KiB L0C tile.
+            tile_m, tile_n, tile_k, stages = 256, 256, 256, 2
         self.tile_m = tile_m
         self.lowp_gated = _lowp_gated(call)
         self.fuse_swigluoai = bool(
@@ -479,35 +821,78 @@ class AscendMoEGroupedGemmKernel(Kernel, MGroupedGemmFwdInterface):
             and tile_n % 2 == 0
             and self.n_out % (tile_n // 2) == 0
         )
-        program = _m_grouped_program(
-            self.numel,
-            self.num_experts,
-            self.n,
-            self.k,
-            True,  # MoE weights are stored (E, N, K): b @ a^T
-            _DTYPE_STR[call.ab_dtype],
-            tile_m,
-            tile_n,
-            tile_k,
-            stages,
-            blocks,
-            # Keep fp32 until the epilogue when a gated activation (or an fp32
-            # result) runs on the GEMM output: the activation's cancellation
-            # points (swigluoai's ``up + 1``) amplify a bf16 round trip past the
-            # comparison's absolute tolerance (found 2026-11-20).
-            cd_dtype=_cd_dtype(call),
-        )
-        self._compiled = tilelang.compile(
-            program,
-            target="ascend",
-            out_idx=-1,
-            pass_configs={"tl.enable_fast_math": False},
-        )
+        if self.masked:
+            program = _m_grouped_program(
+                self.numel,
+                self.num_experts,
+                self.n,
+                self.k,
+                True,  # MoE weights are stored (E, N, K): b @ a^T
+                _DTYPE_STR[call.ab_dtype],
+                tile_m,
+                tile_n,
+                tile_k,
+                stages,
+                blocks,
+                # Keep fp32 until the epilogue when a gated activation (or an fp32
+                # result) runs on the GEMM output: the activation's cancellation
+                # points (swigluoai's ``up + 1``) amplify a bf16 round trip past the
+                # comparison's absolute tolerance (found 2026-11-20).
+                cd_dtype=_cd_dtype(call),
+            )
+            self._base_uses_ends = False
+        elif skew_prefill and self.activation is None:
+            program = _m_grouped_program(
+                self.numel, self.num_experts, self.n, self.k, True, _DTYPE_STR[call.ab_dtype],
+                tile_m, tile_n, tile_k, stages, blocks, cd_dtype=_cd_dtype(call), reuse_b=True,
+            )
+            self._base_uses_ends = False
+        else:
+            # Round-5..7: tight contiguous metadata already carries exclusive
+            # cumulative ends, so the plain schedule can walk them directly and
+            # attach the L2 store/load hints tuned for the large shared-expert
+            # shapes.  Masked layouts keep the explicit sizes/offsets program.
+            _plain_l2_b = "NOTALLOC_CLEAN"
+            _plain_l2_d = (
+                "NOTALLOC_CI"
+                if self.numel * self.n * 2 >= 200 * 1024 * 1024
+                else None
+            )
+            program = _m_grouped_program_ends(
+                self.numel,
+                self.num_experts,
+                self.n,
+                self.k,
+                True,  # MoE weights are stored (E, N, K): b @ a^T
+                _DTYPE_STR[call.ab_dtype],
+                tile_m,
+                tile_n,
+                tile_k,
+                stages,
+                blocks,
+                cd_dtype=_cd_dtype(call),
+                l2_b=_plain_l2_b,
+                l2_d=_plain_l2_d,
+                nmajor=_rpe_geo >= 40,
+            )
+            self._base_uses_ends = True
+        # A fused SwiGLU tail covers all ragged groups. Its fallback is unreachable.
+        if not (self.fuse_swigluoai and tile_n % 4 == 0):
+            self._compiled = tilelang.compile(
+                program,
+                target="ascend",
+                out_idx=-1,
+                pass_configs={"tl.enable_fast_math": False},
+            )
         self._compiled_bias_full = None
         self._compiled_swigluoai_full = None
         self._compiled_bias_tail = None
         self._compiled_swigluoai_tail = None
         self._compiled_silu_tail = None
+        self._bucket_silu_small = None
+        self._bucket_silu_large = None
+        self._bucket_plain_small = None
+        self._bucket_plain_large = None
         n_out_shapes = self.n // 2 if self.activation is not None else self.n
         silu_tile_o = (
             next(
@@ -545,30 +930,32 @@ class AscendMoEGroupedGemmKernel(Kernel, MGroupedGemmFwdInterface):
                     tile_k,
                     stages,
                     blocks,
+                    reuse_b=skew_prefill,
                 ),
                 target="ascend",
                 out_idx=-1,
                 pass_configs={"tl.enable_fast_math": False},
             )
         if self.fuse_swigluoai:
-            self._compiled_swigluoai_full = tilelang.compile(
-                _m_grouped_program_swigluoai_full(
-                    self.numel,
-                    self.num_experts,
-                    self.n,
-                    self.k,
-                    True,
-                    _DTYPE_STR[call.ab_dtype],
-                    tile_m,
-                    tile_n,
-                    tile_k,
-                    stages,
-                    blocks,
-                ),
-                target="ascend",
-                out_idx=-1,
-                pass_configs={"tl.enable_fast_math": False},
-            )
+            if self.numel >= self.num_experts * tile_m:
+                self._compiled_swigluoai_full = tilelang.compile(
+                    _m_grouped_program_swigluoai_full(
+                        self.numel,
+                        self.num_experts,
+                        self.n,
+                        self.k,
+                        True,
+                        _DTYPE_STR[call.ab_dtype],
+                        tile_m,
+                        tile_n,
+                        tile_k,
+                        stages,
+                        blocks,
+                    ),
+                    target="ascend",
+                    out_idx=-1,
+                    pass_configs={"tl.enable_fast_math": False},
+                )
             if tile_n % 4 == 0:
                 self._compiled_swigluoai_tail = tilelang.compile(
                     _m_grouped_program_swigluoai_tail(
@@ -628,6 +1015,101 @@ class AscendMoEGroupedGemmKernel(Kernel, MGroupedGemmFwdInterface):
                     out_idx=-1,
                     pass_configs={"tl.enable_fast_math": False},
                 )
+        if (
+            tile_m == 320
+            and not self.masked
+            and not self.fuse_swigluoai
+            and not self.fuse_bias
+        ):
+            # Dual-bucket M schedule for ragged shapes whose mean rows sit on the
+            # 256-row boundary (qwen3-235b-prefill): groups with rows <= 256 run
+            # the 256-wide-N tile (fewer A re-reads), larger groups keep the
+            # current 320-row tile. Both kernels receive complementary masked
+            # size tables and write disjoint rows of the same output tensor.
+            if self._compiled_silu_tail is not None:
+                try:
+                    self._bucket_silu_small = tilelang.compile(
+                        _m_grouped_program_silu_tail(
+                            self.numel,
+                            self.num_experts,
+                            self.n,
+                            self.k,
+                            True,
+                            _DTYPE_STR[call.ab_dtype],
+                            256,
+                            256,
+                            256,
+                            2,
+                            blocks,
+                        ),
+                        target="ascend",
+                        out_idx=[],
+                        pass_configs={"tl.enable_fast_math": False},
+                    )
+                    self._bucket_silu_large = tilelang.compile(
+                        _m_grouped_program_silu_tail(
+                            self.numel,
+                            self.num_experts,
+                            self.n,
+                            self.k,
+                            True,
+                            _DTYPE_STR[call.ab_dtype],
+                            tile_m,
+                            tile_n,
+                            tile_k,
+                            stages,
+                            blocks,
+                        ),
+                        target="ascend",
+                        out_idx=[],
+                        pass_configs={"tl.enable_fast_math": False},
+                    )
+                except Exception:
+                    self._bucket_silu_small = None
+                    self._bucket_silu_large = None
+            elif self.activation is None:
+                try:
+                    self._bucket_plain_small = tilelang.compile(
+                        _m_grouped_program(
+                            self.numel,
+                            self.num_experts,
+                            self.n,
+                            self.k,
+                            True,
+                            _DTYPE_STR[call.ab_dtype],
+                            256,
+                            256,
+                            256,
+                            2,
+                            blocks,
+                            cd_dtype=_cd_dtype(call),
+                        ),
+                        target="ascend",
+                        out_idx=[],
+                        pass_configs={"tl.enable_fast_math": False},
+                    )
+                    self._bucket_plain_large = tilelang.compile(
+                        _m_grouped_program(
+                            self.numel,
+                            self.num_experts,
+                            self.n,
+                            self.k,
+                            True,
+                            _DTYPE_STR[call.ab_dtype],
+                            tile_m,
+                            tile_n,
+                            tile_k,
+                            stages,
+                            blocks,
+                            cd_dtype=_cd_dtype(call),
+                        ),
+                        target="ascend",
+                        out_idx=[],
+                        pass_configs={"tl.enable_fast_math": False},
+                    )
+                except Exception:
+                    self._bucket_plain_small = None
+                    self._bucket_plain_large = None
         self._bias_epilogue = (
             _build_bias_epilogue(
                 self.numel, self.n_out, self.num_experts, self.dtype_to_str(self.out_dtype)
@@ -652,6 +1134,77 @@ class AscendMoEGroupedGemmKernel(Kernel, MGroupedGemmFwdInterface):
         else:
             self._activation = None
 
+        # Round-2: fused gate/up epilogue (paired accumulators -> AIV silu*mul ->
+        # bf16 store); keeps the fp32 plane off HBM.  Eligible only when the
+        # operand pair and K tiles fit the exact layout this schedule needs.
+        self._compiled_gated = None
+        if (
+            self._compiled_silu_tail is None
+            and not self.masked
+            and self.activation == "silu_and_mul"
+            and call.cd_dtype in (None, call.ab_dtype)
+            and not call.has_bias
+            and tile_n % 2 == 0
+            and (tile_n // 2) % 32 == 0
+            and self.n_out % (tile_n // 2) == 0
+            and tile_k % 64 == 0
+        ):
+            gated_tile_m, gated_tile_o = tile_m, tile_n // 2
+            gated_tile_k, gated_stages = tile_k, stages
+            if self.k % 256 == 0 and (tile_m + tile_n) * 256 * 2 * 2 <= 512 * 1024:
+                # Wider K slices halve the per-tile DMA instruction count for the
+                # fused gated walk while keeping the same L1 footprint (2 stages).
+                gated_tile_k, gated_stages = 256, 2
+            _rows_pe = max(1, self.numel // self.num_experts)
+            if (
+                self.n_out % 256 == 0
+                and self.k % 128 == 0
+                and (
+                    (_rows_pe < 32 and self.numel >= 128 and tile_m <= 128)
+                    or _rows_pe >= 32
+                )
+            ):
+                # Round-6: a 128x256 gate/up tile (128-deep K slices, 3 stages)
+                # trades more m-tile passes for half the n-tiles (half the A
+                # reads); measured faster in the small-batch regime and the
+                # narrow-FFN large-batch regime on 950PR.
+                gated_tile_m, gated_tile_o = 128, 256
+                gated_tile_k, gated_stages = 128, 3
+            _gated_l2_b = None
+            # Round-6: on the large-batch shapes, single-pass experts stream their
+            # weights once, so their B loads skip L2 allocation like the down GEMM.
+            _gated_l2_b_single = "NOTALLOC_CLEAN" if _rows_pe >= 32 else None
+            _gated_nmajor = (
+                self.n_out % 256 == 0 and self.k % 128 == 0 and _rows_pe >= 32
+            )
+            _gated_l2_d = (
+                "NOTALLOC_CI"
+                if self.numel >= 16384
+                and self.numel * self.n_out * 2 >= 40 * 1024 * 1024
+                else None
+            )
+            self._compiled_gated = tilelang.compile(
+                _m_grouped_program_gated(
+                    self.numel,
+                    self.num_experts,
+                    self.n_out,
+                    self.k,
+                    _DTYPE_STR[call.ab_dtype],
+                    gated_tile_m,
+                    gated_tile_o,
+                    gated_tile_k,
+                    gated_stages,
+                    blocks,
+                    l2_b=_gated_l2_b,
+                    l2_d=_gated_l2_d,
+                    l2_b_single=_gated_l2_b_single,
+                    nmajor=_gated_nmajor,
+                ),
+                target="ascend",
+                out_idx=-1,
+                pass_configs={"tl.enable_fast_math": False},
+            )
+
     def _ranges(self, layout_metadata):
         """Per-expert (sizes, start rows) from the layout metadata."""
         ivec = layout_metadata.to(torch.int32)
@@ -663,10 +1216,18 @@ class AscendMoEGroupedGemmKernel(Kernel, MGroupedGemmFwdInterface):
                 self.num_experts, dtype=torch.int32, device=ivec.device
             ) * self.max_m
             return sizes, starts
+        if self.num_experts in (128, 256):
+            return _compact_ranges(self.num_experts)(ivec)
         ends = ivec
         zero = torch.zeros(1, dtype=torch.int32, device=ends.device)
         starts = torch.cat((zero, ends[:-1]))
         return ends - starts, starts
+
+    def _run_base(self, flat_in, b, sizes, starts, ends):
+        """Launch the base grouped GEMM with the metadata layout it was built for."""
+        if self._base_uses_ends:
+            return self._compiled(flat_in, b, ends)
+        return self._compiled(flat_in, b, sizes, starts)
 
     def forward(self, a, b, layout_metadata, out=None, *, bias=None):
         expected_a = (
@@ -679,32 +1240,75 @@ class AscendMoEGroupedGemmKernel(Kernel, MGroupedGemmFwdInterface):
         if tuple(layout_metadata.shape) != (self.num_experts,):
             raise ValueError("layout metadata must be [E]")
 
-        sizes, starts = self._ranges(layout_metadata)
+        ends = (
+            layout_metadata
+            if layout_metadata.dtype == torch.int32
+            else layout_metadata.to(torch.int32)
+        )
+        # Plain and fused gated contiguous kernels read the cumulative ends
+        # directly. Avoid launching zero-fill, concat and sub for unused ranges.
+        may_be_full = self.numel >= self.num_experts * self.tile_m
+        if self._compiled_swigluoai_tail is not None and not may_be_full:
+            sizes = starts = None
+        elif (
+            self._base_uses_ends
+            and not self.call.has_bias
+            and bias is None
+            and self._compiled_silu_tail is None
+            and self._bucket_silu_small is None
+            and self._bucket_plain_small is None
+        ):
+            sizes = starts = None
+        else:
+            sizes, starts = self._ranges(layout_metadata)
         flat_in = a.reshape(self.numel, self.k) if self.masked else a
         fused_swigluoai = False
         fused_silu = False
-        if self._compiled_silu_tail is not None:
+        if self._bucket_silu_small is not None or self._bucket_plain_small is not None:
+            zero = torch.zeros_like(sizes)
+            small = torch.where(sizes <= 256, sizes, zero)
+            large = torch.where(sizes <= 256, zero, sizes)
+            if self._bucket_silu_small is not None:
+                result = torch.empty(
+                    (self.numel, self.n_out), dtype=self.out_dtype, device=flat_in.device
+                )
+                self._bucket_silu_small(flat_in, b, small, starts, result)
+                self._bucket_silu_large(flat_in, b, large, starts, result)
+                fused_silu = True
+            else:
+                result = torch.empty(
+                    (self.numel, self.n), dtype=self.out_dtype, device=flat_in.device
+                )
+                self._bucket_plain_small(flat_in, b, small, starts, result)
+                self._bucket_plain_large(flat_in, b, large, starts, result)
+        elif self._compiled_silu_tail is not None:
             result = self._compiled_silu_tail(flat_in, b, sizes, starts)
             fused_silu = True
         elif self.fuse_swigluoai:
-            if bool((sizes == self.tile_m).all().item()):
+            if may_be_full and bool((sizes == self.tile_m).all().item()):
                 result = self._compiled_swigluoai_full(flat_in, b, sizes, starts, bias)
                 fused_swigluoai = True
             elif self._compiled_swigluoai_tail is not None:
-                result = self._compiled_swigluoai_tail(flat_in, b, sizes, starts, bias)
+                result = self._compiled_swigluoai_tail(flat_in, b, ends, bias)
                 fused_swigluoai = True
             else:
-                result = self._compiled(flat_in, b, sizes, starts)
+                result = self._run_base(flat_in, b, sizes, starts, ends)
         elif self.fuse_bias:
-            if bool((sizes == self.tile_m).all().item()):
+            if may_be_full and bool((sizes == self.tile_m).all().item()):
                 result = self._compiled_bias_full(flat_in, b, sizes, starts, bias)
             elif self._compiled_bias_tail is not None:
                 result = self._compiled_bias_tail(flat_in, b, sizes, starts, bias)
             else:
-                result = self._compiled(flat_in, b, sizes, starts)
+                result = self._run_base(flat_in, b, sizes, starts, ends)
                 self._bias_epilogue(result, bias, layout_metadata, result)
+        elif self._compiled_gated is not None and bias is None:
+            # Main's ends-based fused gate/up schedule remains the fallback for
+            # bias-free silu calls whose shapes the low-precision tail kernel
+            # above does not cover.
+            result = self._compiled_gated(flat_in, b, ends)
+            fused_silu = True
         else:
-            result = self._compiled(flat_in, b, sizes, starts)
+            result = self._run_base(flat_in, b, sizes, starts, ends)
         # Only a gated activation needs float32.  Without one the GEMM's own dtype
         # is the answer, and upcasting here costs two full passes over the plane
         # (read plus write each way) before the store rounds it back: 1.9 ms on

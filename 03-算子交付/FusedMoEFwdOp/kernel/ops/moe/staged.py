@@ -150,6 +150,7 @@ class MoEGroupedGemmFwdOp(Op):
         out_dtype: torch.dtype | None = None,
         target: object = None,
         ragged_rows: bool = False,
+        skew_routing: bool = False,
     ) -> None:
         """Fix the expert layout, the fused activation and the output dtype policy.
 
@@ -166,11 +167,13 @@ class MoEGroupedGemmFwdOp(Op):
             ragged_rows: Whether routing produces skewed group sizes around the
                 average; lets a backend pick tiling that does not re-read an expert's
                 weights for groups just past a tile boundary.
+            skew_routing: Grouped or bias-corrected routing may have hot experts.
         """
         self.layout = layout
         self.activation = activation
         self.out_dtype = out_dtype
         self.ragged_rows = ragged_rows
+        self.skew_routing = skew_routing
         super().__init__(target=target)
 
     def roof_key(self) -> str:
@@ -221,6 +224,7 @@ class MoEGroupedGemmFwdOp(Op):
             n=n,
             k=k,
             ragged_rows=self.ragged_rows,
+            skew_routing=self.skew_routing,
         )
         kernel = self.kernel_for("grouped_gemm", call)
         return kernel(a, b, layout_metadata, out=out, bias=bias)
@@ -269,6 +273,7 @@ class MoEExpertMLPFwdOp(Op):
         *,
         target: object = None,
         ragged_rows: bool = False,
+        skew_routing: bool = False,
     ) -> None:
         """Configure two grouped GEMMs on ``layout``, the first fusing the gated activation.
 
@@ -279,15 +284,19 @@ class MoEExpertMLPFwdOp(Op):
                 epilogue.
             target: Which backend serves the delegates.
             ragged_rows: Passed to both grouped GEMMs for ragged routing sizes.
+            skew_routing: Pass the routing hint to both grouped GEMMs.
         """
         self.layout = layout
         self.activation = activation
         self.ragged_rows = ragged_rows
         super().__init__(target=target)
         self.gate_up = self.delegate_for(
-            "gate_up", None, layout=layout, activation=activation, ragged_rows=ragged_rows
+            "gate_up", None, layout=layout, activation=activation,
+            ragged_rows=ragged_rows, skew_routing=skew_routing,
         )
-        self.down = self.delegate_for("down", None, layout=layout, ragged_rows=ragged_rows)
+        self.down = self.delegate_for(
+            "down", None, layout=layout, ragged_rows=ragged_rows, skew_routing=skew_routing,
+        )
 
     def roof_key(self) -> str:
         """The two GEMMs dominate the FLOPs; priced on tensor cores."""

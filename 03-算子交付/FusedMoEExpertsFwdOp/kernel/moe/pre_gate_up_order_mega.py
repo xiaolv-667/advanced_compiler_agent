@@ -28,10 +28,10 @@ BLOCKS_AIV = 56
 
 # (num_tokens, top_k, experts, hidden, ffn, dtype_name) -> (G, tm, tn, tk, st, ring_rows)
 _CONFIGS = {
-    (4096, 8, 256, 7168, 2048, "float16"): (7, 192, 256, 256, 2, 1344),
-    (4096, 8, 256, 7168, 2048, "bfloat16"): (7, 192, 256, 256, 2, 1344),
-    (4096, 8, 128, 4096, 1536, "float16"): (7, 320, 192, 128, 4, 2304),
-    (4096, 8, 128, 4096, 1536, "bfloat16"): (7, 320, 192, 128, 4, 2304),
+    (4096, 8, 256, 7168, 2048, "float16"): (7, 192, 256, 256, 2, 32768),
+    (4096, 8, 256, 7168, 2048, "bfloat16"): (7, 192, 256, 256, 2, 32768),
+    (4096, 8, 128, 4096, 1536, "float16"): (7, 320, 192, 128, 4, 32768),
+    (4096, 8, 128, 4096, 1536, "bfloat16"): (7, 320, 192, 128, 4, 32768),
 }
 _TORCH_DTYPE_NAME = {torch.float16: "float16", torch.bfloat16: "bfloat16"}
 _NAME_TORCH_DTYPE = {"float16": torch.float16, "bfloat16": torch.bfloat16}
@@ -41,7 +41,7 @@ _META_CACHE = {}
 
 
 def compiler_ready() -> bool:
-    return _ascend_transform is not None and hasattr(_ascend_transform, "ScopedMixExtractCube")
+    return _ascend_transform is not None and hasattr(_ascend_transform, "MoeRingExtract")
 
 
 def _mad_k_for(tile_m: int, tile_n: int, tile_k: int) -> int:
@@ -94,6 +94,7 @@ def make_pre_gate_up_megakernel(
     assert n % tile_n == 0 and hidden % tile_k == 0 and ffn % 64 == 0
     steps = (experts + G - 1) // G
     n_tiles = n // tile_n
+    assert G == 7 and blocks == 28 and n_tiles % 4 == 0
     k_tiles = hidden // tile_k
     mad_k = _mad_k_for(tile_m, tile_n, tile_k)
     assert tile_k % mad_k == 0
@@ -104,7 +105,6 @@ def make_pre_gate_up_megakernel(
     else:
         sub_m = tile_m
         sub_m1 = tile_m
-    max_rows_per_aiv = (ring_rows + BLOCKS_AIV - 1) // BLOCKS_AIV
     chunk = (num_tokens + BLOCKS_AIV - 1) // BLOCKS_AIV
     chunks = ffn // 64
     groups = chunks // 4
@@ -125,7 +125,7 @@ def make_pre_gate_up_megakernel(
         RingG: T.Tensor((2, ring_rows, n), dtype),
         Activated: T.Tensor((numel, ffn), dtype),
     ):
-        T.func_attr({"tilelang_callee_allocated_outputs": 0})
+        T.func_attr({"tilelang_callee_allocated_outputs": 0, "tl.moe_ring": 1})
         with T.Kernel(blocks) as bx:
             with T.Cube():
                 a_l1 = T.alloc_l1((tile_m, tile_k), dtype)
@@ -133,6 +133,7 @@ def make_pre_gate_up_megakernel(
                 a_l0 = T.alloc_l0a((sub_m, mad_k), dtype)
                 b_l0 = T.alloc_l0b((tile_n, mad_k), dtype)
                 if split_m:
+                    a_tail = T.alloc_l0a((sub_m1, mad_k), dtype)
                     acc0 = T.alloc_l0c((sub_m, tile_n), "float32")
                     acc1 = T.alloc_l0c((sub_m1, tile_n), "float32")
                 else:
@@ -145,143 +146,146 @@ def make_pre_gate_up_megakernel(
                         b_l0: _l0_versions(tile_n, mad_k),
                     }
                 )
-                total = T.alloc_var("int32", init=0)
-                tile = T.alloc_var("int32", init=0)
+                if split_m:
+                    T.annotate_buffer_versions({a_tail: 1})
+                # A complete step uses 4 Cube cores per expert per wave.
+                # Rotate the experts so each Core visits distinct row counts.
+                expert = T.alloc_var("int32", init=0)
                 group = T.alloc_var("int32", init=0)
-                g_base = T.alloc_var("int32", init=0)
-                g_tiles = T.alloc_var("int32", init=0)
-                rem = T.alloc_var("int32", init=0)
-                for step in T.serial(steps):
+                n_start = T.alloc_var("int32", init=0)
+                cols = T.alloc_var("int32", init=0)
+                for step in T.serial(T.ceildiv(ActiveCount[0], G)):
                     slot = step % 2
                     T.ascend_cross_core_wait_flag(2, "PIPE_MTE2", slot)
                     e_base = step * G
                     super_start = T.if_then_else(e_base == 0, T.int32(0), Ends[e_base - 1])
-                    total = 0
-                    for gi in range(G):
-                        if e_base + gi < experts:
-                            eg = e_base + gi
-                            g_start = T.if_then_else(eg == 0, T.int32(0), Ends[eg - 1])
-                            total = total + T.ceildiv(Ends[eg] - g_start, tile_m)
-                    total = total * n_tiles
-                    tile = bx
-                    group = e_base
-                    g_base = 0
-                    g_tiles = T.ceildiv(Ends[e_base] - super_start, tile_m) * n_tiles
-                    while tile < total:
-                        while tile >= g_base + g_tiles:
-                            g_base = g_base + g_tiles
-                            group = group + 1
-                            prev_g = T.if_then_else(group == 0, T.int32(0), Ends[group - 1])
-                            g_tiles = T.ceildiv(Ends[group] - prev_g, tile_m) * n_tiles
-                        rem = tile - g_base
-                        m_tile = rem // n_tiles
-                        n_tile = rem % n_tiles
-                        group_start = T.if_then_else(group == 0, T.int32(0), Ends[group - 1])
-                        row = group_start + m_tile * tile_m
-                        local_row = row - super_start
-                        rows = T.min(Ends[group] - row, tile_m)
-                        rows0 = T.min(rows, sub_m)
-                        rows1 = rows - rows0
-                        n_start = n_tile * tile_n
-                        cols = T.min(n - n_start, tile_n)
+                    count = T.min(ActiveCount[0] - e_base, G)
+                    waves = T.ceildiv(count * n_tiles, blocks)
+                    for wave in T.serial(waves):
+                        if count == G:
+                            group = e_base + (bx // 4 + 2 * wave) % G
+                            n_start = (wave * 4 + bx % 4) * tile_n
+                            cols = tile_n
+                        else:
+                            # Each tail expert owns floor/ceil(waves * blocks / count)
+                            # lanes. Split N in whole 16-column units, keeping K intact.
+                            tile = wave * blocks + bx
+                            gi = T.truncmod(tile, count)
+                            lane = T.truncdiv(tile, count)
+                            lanes = T.truncdiv(waves * blocks + count - 1 - gi, count)
+                            group = e_base + gi
+                            n_start = T.truncdiv(lane * (n // 16), lanes) * 16
+                            cols = T.truncdiv((lane + 1) * (n // 16), lanes) * 16 - n_start
                         T.assume(group >= 0 and group < experts)
-                        T.assume(rows > 0 and rows <= tile_m)
-                        T.assume(rows0 > 0 and rows0 <= sub_m)
-                        T.assume(rows1 >= 0 and rows1 <= sub_m1)
-                        T.assume(local_row >= 0 and local_row + rows <= ring_rows)
-                        T.assume(n_start >= 0 and n_start + cols <= n)
-                        for ki in T.Pipelined(k_tiles, num_stages=stages):
-                            start = ki * tile_k
-                            if ring_a_load_l2_ctrl is not None:
-                                T.copy(
-                                    RingA[slot, local_row : local_row + rows, start : start + tile_k],
-                                    a_l1[0:rows, 0:tile_k],
-                                    l2_cache_ctrl=ring_a_load_l2_ctrl,
-                                )
-                            else:
-                                T.copy(
-                                    RingA[slot, local_row : local_row + rows, start : start + tile_k],
-                                    a_l1[0:rows, 0:tile_k],
-                                )
-                            T.copy(
-                                W[ExpertOrder[group], n_start : n_start + cols, start : start + tile_k],
-                                b_l1[0:cols, 0:tile_k],
-                                l2_cache_ctrl="NOTALLOC_KEEP",
-                            )
-                            for m_slice in range(tile_k // mad_k):
-                                k_slice = m_slice * mad_k
-                                T.copy(
-                                    b_l1[0:cols, k_slice : k_slice + mad_k],
-                                    b_l0[0:cols, 0:mad_k],
-                                )
-                                if split_m:
+                        group_start = T.if_then_else(group == 0, T.int32(0), Ends[group - 1])
+                        for m_tile in T.serial(T.ceildiv(Ends[group] - group_start, tile_m)):
+                            row = group_start + m_tile * tile_m
+                            local_row = row - super_start
+                            rows = T.min(Ends[group] - row, tile_m)
+                            rows0 = T.min(rows, sub_m)
+                            rows1 = rows - rows0
+                            T.assume(rows > 0 and rows <= tile_m)
+                            T.assume(rows0 > 0 and rows0 <= sub_m)
+                            T.assume(rows1 >= 0 and rows1 <= sub_m1)
+                            T.assume(local_row >= 0 and local_row + rows <= ring_rows)
+                            T.assume(n_start >= 0 and n_start + cols <= n)
+                            expert = ExpertOrder[group]
+                            T.assume(expert >= 0)
+                            T.assume(expert < experts)
+                            T.assume(cols > 0 and cols <= tile_n)
+                            for ki in T.Pipelined(k_tiles, num_stages=stages):
+                                start = ki * tile_k
+                                if ring_a_load_l2_ctrl is not None:
                                     T.copy(
-                                        a_l1[0:rows0, k_slice : k_slice + mad_k],
-                                        a_l0[0:rows0, 0:mad_k],
+                                        RingA[slot, local_row : local_row + rows, start : start + tile_k],
+                                        a_l1[0:rows, 0:tile_k],
+                                        l2_cache_ctrl=ring_a_load_l2_ctrl,
                                     )
-                                    T.gemm(
-                                        a_l0[0:rows0, 0:mad_k],
+                                else:
+                                    T.copy(
+                                        RingA[slot, local_row : local_row + rows, start : start + tile_k],
+                                        a_l1[0:rows, 0:tile_k],
+                                    )
+                                T.copy(
+                                    W[expert, n_start : n_start + cols, start : start + tile_k],
+                                    b_l1[0:cols, 0:tile_k],
+                                    l2_cache_ctrl="NOTALLOC_KEEP",
+                                )
+                                for m_slice in range(tile_k // mad_k):
+                                    k_slice = m_slice * mad_k
+                                    T.copy(
+                                        b_l1[0:cols, k_slice : k_slice + mad_k],
                                         b_l0[0:cols, 0:mad_k],
-                                        acc0[0:rows0, 0:cols],
-                                        transpose_B=True,
-                                        clear_accum=ki == 0 and m_slice == 0,
                                     )
-                                    if rows1 > 0:
+                                    if split_m:
                                         T.copy(
-                                            a_l1[sub_m : sub_m + rows1, k_slice : k_slice + mad_k],
-                                            a_l0[0:rows1, 0:mad_k],
+                                            a_l1[0:rows0, k_slice : k_slice + mad_k],
+                                            a_l0[0:rows0, 0:mad_k],
                                         )
                                         T.gemm(
-                                            a_l0[0:rows1, 0:mad_k],
+                                            a_l0[0:rows0, 0:mad_k],
                                             b_l0[0:cols, 0:mad_k],
-                                            acc1[0:rows1, 0:cols],
+                                            acc0[0:rows0, 0:cols],
                                             transpose_B=True,
                                             clear_accum=ki == 0 and m_slice == 0,
                                         )
-                                else:
-                                    T.copy(
-                                        a_l1[0:rows, k_slice : k_slice + mad_k],
-                                        a_l0[0:rows, 0:mad_k],
-                                    )
-                                    T.gemm(
-                                        a_l0[0:rows, 0:mad_k],
-                                        b_l0[0:cols, 0:mad_k],
-                                        acc[0:rows, 0:cols],
-                                        transpose_B=True,
-                                        clear_accum=ki == 0 and m_slice == 0,
-                                    )
-                        if split_m:
-                            T.copy(
-                                acc0[0:rows0, 0:cols],
-                                RingG[
-                                    slot,
-                                    local_row : local_row + rows0,
-                                    n_start : n_start + cols,
-                                ],
-                                l2_cache_ctrl="WBH_FV",
-                            )
-                            if rows1 > 0:
+                                        if rows1 > 0:
+                                            T.copy(
+                                                a_l1[sub_m : sub_m + rows1, k_slice : k_slice + mad_k],
+                                                a_tail[0:rows1, 0:mad_k],
+                                            )
+                                            T.gemm(
+                                                a_tail[0:rows1, 0:mad_k],
+                                                b_l0[0:cols, 0:mad_k],
+                                                acc1[0:rows1, 0:cols],
+                                                transpose_B=True,
+                                                clear_accum=ki == 0 and m_slice == 0,
+                                            )
+                                    else:
+                                        T.copy(
+                                            a_l1[0:rows, k_slice : k_slice + mad_k],
+                                            a_l0[0:rows, 0:mad_k],
+                                        )
+                                        T.gemm(
+                                            a_l0[0:rows, 0:mad_k],
+                                            b_l0[0:cols, 0:mad_k],
+                                            acc[0:rows, 0:cols],
+                                            transpose_B=True,
+                                            clear_accum=ki == 0 and m_slice == 0,
+                                        )
+                            if split_m:
                                 T.copy(
-                                    acc1[0:rows1, 0:cols],
+                                    acc0[0:rows0, 0:cols],
                                     RingG[
                                         slot,
-                                        local_row + sub_m : local_row + sub_m + rows1,
+                                        local_row : local_row + rows0,
                                         n_start : n_start + cols,
                                     ],
                                     l2_cache_ctrl="WBH_FV",
                                 )
-                        else:
-                            T.copy(
-                                acc[0:rows, 0:cols],
-                                RingG[slot, local_row : local_row + rows, n_start : n_start + cols],
-                                l2_cache_ctrl="WBH_FV",
-                            )
-                        tile = tile + blocks
+                                if rows1 > 0:
+                                    T.copy(
+                                        acc1[0:rows1, 0:cols],
+                                        RingG[
+                                            slot,
+                                            local_row + sub_m : local_row + sub_m + rows1,
+                                            n_start : n_start + cols,
+                                        ],
+                                        l2_cache_ctrl="WBH_FV",
+                                    )
+                            else:
+                                T.copy(
+                                    acc[0:rows, 0:cols],
+                                    RingG[slot, local_row : local_row + rows, n_start : n_start + cols],
+                                    l2_cache_ctrl="WBH_FV",
+                                )
                     T.ascend_cross_core_set_flag(0, "PIPE_FIX", 8)
                     T.ascend_cross_core_wait_flag(0, "PIPE_FIX", 8)
                     T.ascend_cross_core_set_flag(2, "PIPE_FIX", 2 + slot)
 
             with T.Vector() as sid:
+                # Keep a portion of this AIV's tokens through every expert wave.
+                cached_rows = T.alloc_shared((18, hidden), dtype)
                 gather_row = T.alloc_shared((hidden,), dtype)
                 gateup_row = T.alloc_shared((n,), dtype)
                 act_row = T.alloc_shared((ffn,), dtype)
@@ -300,6 +304,8 @@ def make_pre_gate_up_megakernel(
                         Inv[t0 * top_k : t0 * top_k + count_tokens * top_k],
                         inv_ub[0 : count_tokens * top_k],
                     )
+                    T.copy(Hidden[t0 : t0 + T.min(count_tokens, 18), 0:hidden],
+                           cached_rows[0:T.min(count_tokens, 18), 0:hidden])
                 T.copy(ExpertSlot[0:experts], slot_ub[0:experts])
                 T.ascend_set_flag("MTE2_S", 0)
                 T.ascend_wait_flag("MTE2_S", 0)
@@ -308,8 +314,8 @@ def make_pre_gate_up_megakernel(
                 T.ascend_set_flag("V_MTE2", 0)
                 T.ascend_set_flag("MTE3_S", 0)
                 T.ascend_set_flag("MTE3_S", 1)
-                for outer in T.serial(steps + 1):
-                    if outer < steps:
+                for outer in T.serial(T.ceildiv(active_n, G) + 1):
+                    if outer < T.ceildiv(active_n, G):
                         step = outer
                         slot = step % 2
                         e_base = step * G
@@ -323,23 +329,27 @@ def make_pre_gate_up_megakernel(
                                     slot_k = slot_ub[eid]
                                     if slot_k >= e_base and slot_k < e_base + G:
                                         local = inv_ub[i * top_k + k] - base_off - super_start
-                                        T.ascend_wait_flag("MTE3_S", 1)
-                                        if hidden_load_l2_ctrl is not None:
-                                            T.copy(
-                                                Hidden[t, 0:hidden],
-                                                gather_row,
-                                                l2_cache_ctrl=hidden_load_l2_ctrl,
-                                            )
+                                        if i < 18:
+                                            T.copy(cached_rows[i, 0:hidden], RingA[slot, local, 0:hidden],
+                                                   l2_cache_ctrl="WBH_FV")
                                         else:
-                                            T.copy(Hidden[t, 0:hidden], gather_row)
-                                        T.ascend_set_flag("MTE2_MTE3", 0)
-                                        T.ascend_wait_flag("MTE2_MTE3", 0)
-                                        T.copy(
-                                            gather_row,
-                                            RingA[slot, local, 0:hidden],
-                                            l2_cache_ctrl="WBH_FV",
-                                        )
-                                        T.ascend_set_flag("MTE3_S", 1)
+                                            T.ascend_wait_flag("MTE3_S", 1)
+                                            if hidden_load_l2_ctrl is not None:
+                                                T.copy(
+                                                    Hidden[t, 0:hidden],
+                                                    gather_row,
+                                                    l2_cache_ctrl=hidden_load_l2_ctrl,
+                                                )
+                                            else:
+                                                T.copy(Hidden[t, 0:hidden], gather_row)
+                                            T.ascend_set_flag("MTE2_MTE3", 0)
+                                            T.ascend_wait_flag("MTE2_MTE3", 0)
+                                            T.copy(
+                                                gather_row,
+                                                RingA[slot, local, 0:hidden],
+                                                l2_cache_ctrl="WBH_FV",
+                                            )
+                                            T.ascend_set_flag("MTE3_S", 1)
                         T.ascend_cross_core_set_flag(0, "PIPE_MTE3", 9)
                         T.ascend_cross_core_wait_flag(0, "PIPE_MTE3", 9)
                         T.ascend_cross_core_set_flag(2, "PIPE_MTE3", slot)
@@ -357,7 +367,7 @@ def make_pre_gate_up_megakernel(
                         row_count_eff = T.if_then_else(
                             e_base_p < active_n, row_count, T.int32(0)
                         )
-                        for rk in T.serial(max_rows_per_aiv):
+                        for rk in T.serial(T.ceildiv(row_count_eff, BLOCKS_AIV)):
                             local = rk * BLOCKS_AIV + aiv
                             if local < row_count_eff:
                                 g_row = start_row + local

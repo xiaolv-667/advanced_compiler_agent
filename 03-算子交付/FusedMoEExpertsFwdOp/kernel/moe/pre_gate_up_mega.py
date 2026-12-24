@@ -28,11 +28,19 @@ BLOCKS_AIV = 56
 
 # (num_tokens, top_k, experts, hidden, ffn, dtype_name) -> (G, tm, tn, tk, st, ring_rows)
 _CONFIGS = {
-    (4096, 8, 256, 7168, 2048, "float16"): (7, 192, 256, 256, 2, 1344),
-    (4096, 8, 256, 7168, 2048, "bfloat16"): (7, 192, 256, 256, 2, 1344),
-    (4096, 8, 128, 4096, 1536, "float16"): (7, 320, 192, 128, 4, 2304),
-    (4096, 8, 128, 4096, 1536, "bfloat16"): (7, 320, 192, 128, 4, 2304),
+    (4096, 8, 256, 7168, 2048, "float16"): (7, 192, 256, 256, 2, 32768),
+    (4096, 8, 256, 7168, 2048, "bfloat16"): (7, 192, 256, 256, 2, 32768),
+    (4096, 8, 128, 4096, 1536, "float16"): (7, 320, 192, 128, 4, 32768),
+    (4096, 8, 128, 4096, 1536, "bfloat16"): (7, 320, 192, 128, 4, 32768),
 }
+# Grouped/skewed routing (routed_scaling_factor != 1 on FusedMoEFwdOp manifests):
+# larger tile_m avoids repeated hot-expert weight reloads and ring_rows covers skew spans.
+_SKEW_CONFIGS = {
+    (4096, 8, 256, 7168, 2048, "float16"): (7, 256, 256, 256, 2, 32768),
+    (4096, 8, 256, 7168, 2048, "bfloat16"): (7, 256, 256, 256, 2, 32768),
+}
+# A/B (2026-12-22): NORMAL_PREF for skewed B caused L2 thrash; keep NOTALLOC_KEEP.
+_SKEW_B_L2_CTRL = "NOTALLOC_KEEP"
 _TORCH_DTYPE_NAME = {torch.float16: "float16", torch.bfloat16: "bfloat16"}
 _NAME_TORCH_DTYPE = {"float16": torch.float16, "bfloat16": torch.bfloat16}
 _PROGRAM_CACHE = {}
@@ -41,7 +49,7 @@ _META_CACHE = {}
 
 
 def compiler_ready() -> bool:
-    return _ascend_transform is not None and hasattr(_ascend_transform, "ScopedMixExtractCube")
+    return _ascend_transform is not None and hasattr(_ascend_transform, "MoeRingExtract")
 
 
 def _mad_k_for(tile_m: int, tile_n: int, tile_k: int) -> int:
@@ -88,6 +96,7 @@ def make_pre_gate_up_megakernel(
     blocks: int = BLOCKS_AIC,
     ring_a_load_l2_ctrl: str | None = None,
     hidden_load_l2_ctrl: str | None = None,
+    b_load_l2_ctrl: str = "NOTALLOC_KEEP",
 ):
     numel = num_tokens * top_k
     n = 2 * ffn
@@ -99,7 +108,6 @@ def make_pre_gate_up_megakernel(
     assert tile_k % mad_k == 0
     split_m = _l0_versions(tile_m, mad_k) == 1 and tile_m % 2 == 0
     sub_m = tile_m // 2 if split_m else tile_m
-    max_rows_per_aiv = (ring_rows + BLOCKS_AIV - 1) // BLOCKS_AIV
     chunk = (num_tokens + BLOCKS_AIV - 1) // BLOCKS_AIV
     chunks = ffn // 64
     groups = chunks // 4
@@ -116,7 +124,7 @@ def make_pre_gate_up_megakernel(
         RingG: T.Tensor((2, ring_rows, n), dtype),
         Activated: T.Tensor((numel, ffn), dtype),
     ):
-        T.func_attr({"tilelang_callee_allocated_outputs": 0})
+        T.func_attr({"tilelang_callee_allocated_outputs": 0, "tl.moe_ring": 1})
         with T.Kernel(blocks) as bx:
             with T.Cube():
                 a_l1 = T.alloc_l1((tile_m, tile_k), dtype)
@@ -197,7 +205,7 @@ def make_pre_gate_up_megakernel(
                             T.copy(
                                 W[group, n_start : n_start + cols, start : start + tile_k],
                                 b_l1[0:cols, 0:tile_k],
-                                l2_cache_ctrl="NOTALLOC_KEEP",
+                                l2_cache_ctrl=b_load_l2_ctrl,
                             )
                             for m_slice in range(tile_k // mad_k):
                                 k_slice = m_slice * mad_k
@@ -339,7 +347,7 @@ def make_pre_gate_up_megakernel(
                         )
                         end_row = Ends[e1 - 1]
                         row_count = end_row - start_row
-                        for rk in T.serial(max_rows_per_aiv):
+                        for rk in T.serial(T.ceildiv(row_count, BLOCKS_AIV)):
                             local = rk * BLOCKS_AIV + aiv
                             if local < row_count:
                                 g_row = start_row + local
@@ -467,18 +475,21 @@ def _make_inverse_only(num_tokens: int, top_k: int, experts: int, hidden: int):
     return inv_only
 
 
-def _get_program(key):
-    prog = _PROGRAM_CACHE.get(key)
+def _get_program(key, skew: bool = False):
+    pkey = (key, bool(skew))
+    prog = _PROGRAM_CACHE.get(pkey)
     if prog is not None:
         return prog
     num_tokens, top_k, experts, hidden, ffn, dtype_name = key
-    G, tm, tn, tk, st, ring_rows = _CONFIGS[key]
+    cfg = _SKEW_CONFIGS.get(key, _CONFIGS[key]) if skew else _CONFIGS[key]
+    G, tm, tn, tk, st, ring_rows = cfg
     is_ds = experts == 256
     func = make_pre_gate_up_megakernel(
         num_tokens, top_k, experts, hidden, ffn, dtype_name,
         G=G, tile_m=tm, tile_n=tn, tile_k=tk, stages=st, ring_rows=ring_rows,
         ring_a_load_l2_ctrl="NOTALLOC_KEEP" if is_ds else None,
         hidden_load_l2_ctrl="NORMAL_PERS" if is_ds else None,
+        b_load_l2_ctrl=_SKEW_B_L2_CTRL if skew else "NOTALLOC_KEEP",
     )
     prog = tilelang.compile(
         func,
@@ -490,13 +501,14 @@ def _get_program(key):
             "tl.enable_fast_math": False,
         },
     )
-    _PROGRAM_CACHE[key] = prog
+    _PROGRAM_CACHE[pkey] = prog
     return prog
 
 
-def _get_rings(key, device):
+def _get_rings(key, device, skew: bool = False):
     num_tokens, top_k, experts, hidden, ffn, dtype_name = key
-    _, _, _, _, _, ring_rows = _CONFIGS[key]
+    cfg = _SKEW_CONFIGS.get(key, _CONFIGS[key]) if skew else _CONFIGS[key]
+    _, _, _, _, _, ring_rows = cfg
     dtype = _NAME_TORCH_DTYPE[dtype_name]
     rk = (str(device), dtype, ring_rows, hidden, ffn)
     rings = _RING_CACHE.get(rk)
@@ -556,7 +568,7 @@ def route_metadata_mega(key, topk_ids: torch.Tensor, device):
     return meta["ends"], meta["inv"]
 
 
-def run_pre_gate_up_mega(key, hidden_states, w_gate_up, ends, topk_ids, inverse):
+def run_pre_gate_up_mega(key, hidden_states, w_gate_up, ends, topk_ids, inverse, skew: bool = False):
     num_tokens, top_k, experts, hidden, ffn, dtype_name = key
     dtype = _NAME_TORCH_DTYPE[dtype_name]
     device = hidden_states.device
@@ -579,8 +591,8 @@ def run_pre_gate_up_mega(key, hidden_states, w_gate_up, ends, topk_ids, inverse)
         or not inverse.is_contiguous()
     ):
         raise ValueError("pre+gate_up mega requires contiguous tensors")
-    prog = _get_program(key)
-    ring_a, ring_g = _get_rings(key, device)
+    prog = _get_program(key, skew=skew)
+    ring_a, ring_g = _get_rings(key, device, skew=skew)
     activated = torch.empty((numel, ffn), dtype=dtype, device=device)
     prog(hidden_states, w_gate_up, ends, topk_ids, inverse, ring_a, ring_g, activated)
     return activated

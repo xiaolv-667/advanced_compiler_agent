@@ -26,12 +26,12 @@ BLOCKS_AIV = 56
 # (num_tokens, top_k, experts, hidden, ffn, dtype_name, has_bias) ->
 # (G, tile_m, tile_n, tile_k, stages, ring_rows)
 _CONFIGS = {
-    (4096, 8, 256, 7168, 2048, "float16", False): (8, 160, 256, 256, 2, 1280),
-    (4096, 8, 256, 7168, 2048, "bfloat16", False): (8, 160, 256, 256, 2, 1280),
-    (4096, 4, 128, 2880, 2880, "bfloat16", True): (28, 160, 320, 192, 2, 4480),
-    (1024, 4, 32, 2880, 2880, "bfloat16", True): (28, 160, 320, 192, 2, 4480),
-    (4096, 8, 128, 4096, 1536, "float16", False): (14, 320, 192, 128, 4, 4480),
-    (4096, 8, 128, 4096, 1536, "bfloat16", False): (14, 320, 192, 128, 4, 4480),
+    (4096, 8, 256, 7168, 2048, "float16", False): (8, 160, 256, 256, 2, 32768),
+    (4096, 8, 256, 7168, 2048, "bfloat16", False): (8, 160, 256, 256, 2, 32768),
+    (4096, 4, 128, 2880, 2880, "bfloat16", True): (28, 160, 320, 192, 2, 16384),
+    (1024, 4, 32, 2880, 2880, "bfloat16", True): (28, 160, 320, 192, 2, 4096),
+    (4096, 8, 128, 4096, 1536, "float16", False): (14, 320, 192, 128, 4, 32768),
+    (4096, 8, 128, 4096, 1536, "bfloat16", False): (14, 320, 192, 128, 4, 32768),
 }
 
 _PASS_CFG = {
@@ -45,7 +45,7 @@ _NAME_TORCH_DTYPE = {"float16": torch.float16, "bfloat16": torch.bfloat16}
 
 
 def compiler_ready() -> bool:
-    return _ascend_transform is not None and hasattr(_ascend_transform, "ScopedMixExtractCube")
+    return _ascend_transform is not None and hasattr(_ascend_transform, "MoeRingExtract")
 
 
 def _mad_k_for(tile_m: int, tile_n: int, tile_k: int) -> int:
@@ -100,6 +100,12 @@ def make_down_post_megakernel(
     blocks: int = BLOCKS_AIC,
     seen_init: int = 0,
 ):
+    assert (experts, G, blocks, tile_m, tile_n, tile_k, stages, hidden, ffn) == (
+        128, 14, 28, 320, 192, 128, 4, 4096, 1536
+    )
+    # 240 KiB retained A, 160 KiB streaming A and 96 KiB streaming B.
+    keep = 3
+    stages = 2
     steps = (experts + G - 1) // G
     n_tiles = (hidden + tile_n - 1) // tile_n
     k_tiles = ffn // tile_k
@@ -108,7 +114,6 @@ def make_down_post_megakernel(
     assert tile_k % mad_k == 0
     split_m = _l0_versions(tile_m, mad_k) == 1 and tile_m % 2 == 0
     sub_m = tile_m // 2 if split_m else tile_m
-    max_rows_per_aiv = (ring_rows + BLOCKS_AIV - 1) // BLOCKS_AIV
     chunk = (num_tokens + BLOCKS_AIV - 1) // BLOCKS_AIV
     chunks = hidden // 64
     groups = chunks // 4
@@ -130,151 +135,204 @@ def make_down_post_megakernel(
         Ring: T.Tensor((2, ring_rows, hidden), dtype),
         Out: T.Tensor((num_tokens, hidden), out_dtype),
     ):
-        T.func_attr({"tilelang_callee_allocated_outputs": 0})
+        T.func_attr({"tilelang_callee_allocated_outputs": 0, "tl.moe_ring": 1})
         with T.Kernel(blocks) as bx:
             with T.Cube():
+                a_keep = T.alloc_l1((tile_m, keep * tile_k), dtype)
                 a_l1 = T.alloc_l1((tile_m, tile_k), dtype)
                 b_l1 = T.alloc_l1((tile_n, tile_k), dtype)
                 a_l0 = T.alloc_l0a((sub_m, mad_k), dtype)
                 b_l0 = T.alloc_l0b((tile_n, mad_k), dtype)
                 if split_m:
+                    a_tail = T.alloc_l0a((sub_m, mad_k), dtype)
                     acc0 = T.alloc_l0c((sub_m, tile_n), "float32")
                     acc1 = T.alloc_l0c((sub_m, tile_n), "float32")
                 else:
                     acc = T.alloc_l0c((tile_m, tile_n), "float32")
                 T.annotate_buffer_versions(
                     {
+                        a_keep: 1,
                         a_l1: stages,
                         b_l1: stages,
                         a_l0: _l0_versions(sub_m, mad_k),
                         b_l0: _l0_versions(tile_n, mad_k),
                     }
                 )
-                total = T.alloc_var("int32", init=0)
-                tile = T.alloc_var("int32", init=0)
+                if split_m:
+                    T.annotate_buffer_versions({a_tail: 1})
+                expert = T.alloc_var("int32", init=0)
                 group = T.alloc_var("int32", init=0)
-                g_base = T.alloc_var("int32", init=0)
-                g_tiles = T.alloc_var("int32", init=0)
-                rem = T.alloc_var("int32", init=0)
+                lanes = T.alloc_var("int32", init=0)
+                lane = T.alloc_var("int32", init=0)
                 for step in T.serial(steps):
                     slot = step % 2
                     T.ascend_cross_core_wait_flag(2, "PIPE_MTE2", slot)
                     e_base = step * G
                     super_start = T.if_then_else(e_base == 0, T.int32(0), Ends[e_base - 1])
-                    total = 0
-                    for gi in range(G):
-                        if e_base + gi < experts:
-                            eg = e_base + gi
-                            g_start = T.if_then_else(eg == 0, T.int32(0), Ends[eg - 1])
-                            total = total + T.ceildiv(Ends[eg] - g_start, tile_m)
-                    total = total * n_tiles
-                    tile = bx
-                    group = e_base
-                    g_base = 0
-                    g_tiles = T.ceildiv(Ends[e_base] - super_start, tile_m) * n_tiles
-                    while tile < total:
-                        while tile >= g_base + g_tiles:
-                            g_base = g_base + g_tiles
-                            group = group + 1
-                            prev_g = T.if_then_else(group == 0, T.int32(0), Ends[group - 1])
-                            g_tiles = T.ceildiv(Ends[group] - prev_g, tile_m) * n_tiles
-                        rem = tile - g_base
-                        m_tile = rem // n_tiles
-                        n_tile = rem % n_tiles
-                        group_start = T.if_then_else(group == 0, T.int32(0), Ends[group - 1])
+                    # 2 cores per expert in full steps, 14 in the final 2-expert step.
+                    group = e_base + T.if_then_else(step == steps - 1, bx // 14, bx // 2)
+                    lanes = T.if_then_else(step == steps - 1, T.int32(14), T.int32(2))
+                    lane = T.if_then_else(step == steps - 1, bx % 14, bx % 2)
+                    group_start = T.if_then_else(group == 0, T.int32(0), Ends[group - 1])
+                    expert = ExpertOrder[group]
+                    for m_tile in T.serial(T.ceildiv(Ends[group] - group_start, tile_m)):
+                        T.assume(group >= 0 and group < experts)
+                        T.assume(lanes > 0)
+                        T.assume(lane >= 0 and lane < lanes)
+                        T.assume(expert >= 0 and expert < experts)
                         row = group_start + m_tile * tile_m
                         local_row = row - super_start
                         rows = T.min(Ends[group] - row, tile_m)
                         rows0 = T.min(rows, sub_m)
                         rows1 = rows - rows0
-                        n_start = n_tile * tile_n
-                        cols = T.min(hidden - n_start, tile_n)
-                        T.assume(group >= 0 and group < experts)
                         T.assume(rows > 0 and rows <= tile_m)
+                        T.assume(row >= 0 and row + rows <= numel)
                         T.assume(rows0 > 0 and rows0 <= sub_m)
                         T.assume(rows1 >= 0 and rows1 <= sub_m)
                         T.assume(local_row >= 0 and local_row + rows <= ring_rows)
-                        T.assume(n_start >= 0 and n_start + cols <= hidden)
-                        for ki in T.Pipelined(k_tiles, num_stages=stages):
-                            start = ki * tile_k
-                            T.copy(
-                                A[row : row + rows, start : start + tile_k],
-                                a_l1[0:rows, 0:tile_k],
-                            )
-                            T.copy(
-                                B[ExpertOrder[group], n_start : n_start + cols, start : start + tile_k],
-                                b_l1[0:cols, 0:tile_k],
-                                l2_cache_ctrl="NOTALLOC_KEEP",
-                            )
-                            for m_slice in range(tile_k // mad_k):
-                                k_slice = m_slice * mad_k
+                        T.copy(A[row : row + rows, 0 : keep * tile_k],
+                               a_keep[0:rows, 0 : keep * tile_k])
+                        # 14 lanes in the last step, each taking 144+144 or 160+144.
+                        # Full groups retain the 10 x 192 + 128 pair schedule.
+                        last = step // (steps - 1)
+                        for wave in T.serial(T.ceildiv(n_tiles + 6 * last - lane, lanes)):
+                            n_tile = wave * lanes + lane
+                            width = tile_n - 32 * last
+                            wide_tiles = 20 - 16 * last
+                            trim = 64 - 48 * last
+                            n_start = n_tile * width - T.max(n_tile - wide_tiles, 0) * trim
+                            cols = width - trim * T.max(n_tile - wide_tiles + 1, 0) + trim * T.max(n_tile - wide_tiles, 0)
+                            T.assume(n_tile >= 0 and n_tile < n_tiles + 6 * last)
+                            T.assume(cols > 0 and cols <= tile_n)
+                            T.assume(n_start >= 0 and n_start + cols <= hidden)
+                            for ki in T.Pipelined(keep, num_stages=stages):
+                                start = ki * tile_k
                                 T.copy(
-                                    b_l1[0:cols, k_slice : k_slice + mad_k],
-                                    b_l0[0:cols, 0:mad_k],
+                                    B[expert, n_start : n_start + cols, start : start + tile_k],
+                                    b_l1[0:cols, 0:tile_k],
+                                    l2_cache_ctrl="NOTALLOC_KEEP",
                                 )
-                                if split_m:
+                                for m_slice in range(tile_k // mad_k):
+                                    k_slice = m_slice * mad_k
                                     T.copy(
-                                        a_l1[0:rows0, k_slice : k_slice + mad_k],
-                                        a_l0[0:rows0, 0:mad_k],
-                                    )
-                                    T.gemm(
-                                        a_l0[0:rows0, 0:mad_k],
+                                        b_l1[0:cols, k_slice : k_slice + mad_k],
                                         b_l0[0:cols, 0:mad_k],
-                                        acc0[0:rows0, 0:cols],
-                                        transpose_B=True,
-                                        clear_accum=ki == 0 and m_slice == 0,
                                     )
-                                    if rows1 > 0:
+                                    if split_m:
                                         T.copy(
-                                            a_l1[sub_m : sub_m + rows1, k_slice : k_slice + mad_k],
-                                            a_l0[0:rows1, 0:mad_k],
+                                            a_keep[0:rows0, start + k_slice : start + k_slice + mad_k],
+                                            a_l0[0:rows0, 0:mad_k],
                                         )
                                         T.gemm(
-                                            a_l0[0:rows1, 0:mad_k],
+                                            a_l0[0:rows0, 0:mad_k],
                                             b_l0[0:cols, 0:mad_k],
-                                            acc1[0:rows1, 0:cols],
+                                            acc0[0:rows0, 0:cols],
                                             transpose_B=True,
                                             clear_accum=ki == 0 and m_slice == 0,
                                         )
-                                else:
-                                    T.copy(
-                                        a_l1[0:rows, k_slice : k_slice + mad_k],
-                                        a_l0[0:rows, 0:mad_k],
-                                    )
-                                    T.gemm(
-                                        a_l0[0:rows, 0:mad_k],
-                                        b_l0[0:cols, 0:mad_k],
-                                        acc[0:rows, 0:cols],
-                                        transpose_B=True,
-                                        clear_accum=ki == 0 and m_slice == 0,
-                                    )
-                        if split_m:
-                            T.copy(
-                                acc0[0:rows0, 0:cols],
-                                Ring[
-                                    slot,
-                                    local_row : local_row + rows0,
-                                    n_start : n_start + cols,
-                                ],
-                                l2_cache_ctrl="WBH_FV",
-                            )
-                            if rows1 > 0:
+                                        if rows1 > 0:
+                                            T.copy(
+                                                a_keep[sub_m : sub_m + rows1, start + k_slice : start + k_slice + mad_k],
+                                                a_tail[0:rows1, 0:mad_k],
+                                            )
+                                            T.gemm(
+                                                a_tail[0:rows1, 0:mad_k],
+                                                b_l0[0:cols, 0:mad_k],
+                                                acc1[0:rows1, 0:cols],
+                                                transpose_B=True,
+                                                clear_accum=ki == 0 and m_slice == 0,
+                                            )
+                                    else:
+                                        T.copy(
+                                            a_keep[0:rows, k_slice : k_slice + mad_k],
+                                            a_l0[0:rows, 0:mad_k],
+                                        )
+                                        T.gemm(
+                                            a_l0[0:rows, 0:mad_k],
+                                            b_l0[0:cols, 0:mad_k],
+                                            acc[0:rows, 0:cols],
+                                            transpose_B=True,
+                                            clear_accum=ki == 0 and m_slice == 0,
+                                        )
+                            for ki in T.Pipelined(k_tiles - keep, num_stages=stages):
+                                start = (ki + keep) * tile_k
                                 T.copy(
-                                    acc1[0:rows1, 0:cols],
+                                    A[row : row + rows, start : start + tile_k],
+                                    a_l1[0:rows, 0:tile_k],
+                                )
+                                T.copy(
+                                    B[expert, n_start : n_start + cols, start : start + tile_k],
+                                    b_l1[0:cols, 0:tile_k],
+                                    l2_cache_ctrl="NOTALLOC_KEEP",
+                                )
+                                for m_slice in range(tile_k // mad_k):
+                                    k_slice = m_slice * mad_k
+                                    T.copy(
+                                        b_l1[0:cols, k_slice : k_slice + mad_k],
+                                        b_l0[0:cols, 0:mad_k],
+                                    )
+                                    if split_m:
+                                        T.copy(
+                                            a_l1[0:rows0, k_slice : k_slice + mad_k],
+                                            a_l0[0:rows0, 0:mad_k],
+                                        )
+                                        T.gemm(
+                                            a_l0[0:rows0, 0:mad_k],
+                                            b_l0[0:cols, 0:mad_k],
+                                            acc0[0:rows0, 0:cols],
+                                            transpose_B=True,
+                                            clear_accum=False,
+                                        )
+                                        if rows1 > 0:
+                                            T.copy(
+                                                a_l1[sub_m : sub_m + rows1, k_slice : k_slice + mad_k],
+                                                a_tail[0:rows1, 0:mad_k],
+                                            )
+                                            T.gemm(
+                                                a_tail[0:rows1, 0:mad_k],
+                                                b_l0[0:cols, 0:mad_k],
+                                                acc1[0:rows1, 0:cols],
+                                                transpose_B=True,
+                                                clear_accum=False,
+                                            )
+                                    else:
+                                        T.copy(
+                                            a_l1[0:rows, k_slice : k_slice + mad_k],
+                                            a_l0[0:rows, 0:mad_k],
+                                        )
+                                        T.gemm(
+                                            a_l0[0:rows, 0:mad_k],
+                                            b_l0[0:cols, 0:mad_k],
+                                            acc[0:rows, 0:cols],
+                                            transpose_B=True,
+                                            clear_accum=False,
+                                        )
+                            if split_m:
+                                T.copy(
+                                    acc0[0:rows0, 0:cols],
                                     Ring[
                                         slot,
-                                        local_row + sub_m : local_row + sub_m + rows1,
+                                        local_row : local_row + rows0,
                                         n_start : n_start + cols,
                                     ],
                                     l2_cache_ctrl="WBH_FV",
                                 )
-                        else:
-                            T.copy(
-                                acc[0:rows, 0:cols],
-                                Ring[slot, local_row : local_row + rows, n_start : n_start + cols],
-                                l2_cache_ctrl="WBH_FV",
-                            )
-                        tile = tile + blocks
+                                if rows1 > 0:
+                                    T.copy(
+                                        acc1[0:rows1, 0:cols],
+                                        Ring[
+                                            slot,
+                                            local_row + sub_m : local_row + sub_m + rows1,
+                                            n_start : n_start + cols,
+                                        ],
+                                        l2_cache_ctrl="WBH_FV",
+                                    )
+                            else:
+                                T.copy(
+                                    acc[0:rows, 0:cols],
+                                    Ring[slot, local_row : local_row + rows, n_start : n_start + cols],
+                                    l2_cache_ctrl="WBH_FV",
+                                )
                     T.ascend_cross_core_set_flag(0, "PIPE_FIX", 4)
                     T.ascend_cross_core_wait_flag(0, "PIPE_FIX", 4)
                     T.ascend_cross_core_set_flag(2, "PIPE_FIX", 2 + slot)
@@ -282,7 +340,9 @@ def make_down_post_megakernel(
             with T.Vector() as sid:
                 in_row = T.alloc_shared((hidden,), dtype)
                 bias_row = T.alloc_shared((hidden,), dtype)
-                out16 = T.alloc_shared((hidden,), out_dtype)
+                # 18 resident rows, plus a scratch row for the rest. Retain
+                # the same 16-bit cast at each expert wave as the GM path.
+                out16 = T.alloc_shared((19, hidden), out_dtype)
                 acc = T.alloc_shared((hidden,), "float32")
                 ids_ub = T.alloc_shared((chunk, top_k), "int32")
                 w_ub = T.alloc_shared((chunk, top_k), "float32")
@@ -330,6 +390,7 @@ def make_down_post_megakernel(
                                     hit = 1
                             if hit == 1:
                                 t = t0 + i
+                                cache_row = T.min(i, 18)
                                 T.ascend_wait_flag("MTE3_S", 0)
                                 if seen[i] == 0:
                                     with T.SimdVF():
@@ -346,27 +407,28 @@ def make_down_post_megakernel(
                                             for tc in range(tail):
                                                 T.simd.vsts(acc[base_t + tc * 64], z, full)
                                 else:
-                                    T.copy(Out[t, 0:hidden], out16, l2_cache_ctrl="NOTALLOC_KEEP")
-                                    T.ascend_set_flag("MTE2_V", 0)
-                                    T.ascend_wait_flag("MTE2_V", 0)
+                                    if i >= 18:
+                                        T.copy(Out[t, 0:hidden], out16[18, 0:hidden], l2_cache_ctrl="NOTALLOC_KEEP")
+                                        T.ascend_set_flag("MTE2_V", 0)
+                                        T.ascend_wait_flag("MTE2_V", 0)
                                     with T.SimdVF():
                                         full = T.simd.pset(32)
                                         for g in T.serial(groups):
                                             base = g * 256
                                             a0 = T.simd.vcvt(
-                                                T.simd.vld(out16[base], dist="UNPK_B16"),
+                                                T.simd.vld(out16[cache_row, base], dist="UNPK_B16"),
                                                 "float32", part=0,
                                             )
                                             a1 = T.simd.vcvt(
-                                                T.simd.vld(out16[base + 64], dist="UNPK_B16"),
+                                                T.simd.vld(out16[cache_row, base + 64], dist="UNPK_B16"),
                                                 "float32", part=0,
                                             )
                                             a2 = T.simd.vcvt(
-                                                T.simd.vld(out16[base + 128], dist="UNPK_B16"),
+                                                T.simd.vld(out16[cache_row, base + 128], dist="UNPK_B16"),
                                                 "float32", part=0,
                                             )
                                             a3 = T.simd.vcvt(
-                                                T.simd.vld(out16[base + 192], dist="UNPK_B16"),
+                                                T.simd.vld(out16[cache_row, base + 192], dist="UNPK_B16"),
                                                 "float32", part=0,
                                             )
                                             T.simd.vsts(acc[base], a0, full)
@@ -378,7 +440,7 @@ def make_down_post_megakernel(
                                             for tc in range(tail):
                                                 at = T.simd.vcvt(
                                                     T.simd.vld(
-                                                        out16[base_t + tc * 64], dist="UNPK_B16"
+                                                        out16[cache_row, base_t + tc * 64], dist="UNPK_B16"
                                                     ),
                                                     "float32", part=0,
                                                 )
@@ -492,21 +554,22 @@ def make_down_post_megakernel(
                                         o1 = T.simd.vcvt(a1, out_dtype, part=0)
                                         o2 = T.simd.vcvt(a2, out_dtype, part=0)
                                         o3 = T.simd.vcvt(a3, out_dtype, part=0)
-                                        T.simd.vsts(out16[base], o0, full, dist="PK_B32")
-                                        T.simd.vsts(out16[base + 64], o1, full, dist="PK_B32")
-                                        T.simd.vsts(out16[base + 128], o2, full, dist="PK_B32")
-                                        T.simd.vsts(out16[base + 192], o3, full, dist="PK_B32")
+                                        T.simd.vsts(out16[cache_row, base], o0, full, dist="PK_B32")
+                                        T.simd.vsts(out16[cache_row, base + 64], o1, full, dist="PK_B32")
+                                        T.simd.vsts(out16[cache_row, base + 128], o2, full, dist="PK_B32")
+                                        T.simd.vsts(out16[cache_row, base + 192], o3, full, dist="PK_B32")
                                     if tail > 0:
                                         base_t = groups * 256
                                         for tc in range(tail):
                                             at = T.simd.vld(acc[base_t + tc * 64])
                                             ot = T.simd.vcvt(at, out_dtype, part=0)
                                             T.simd.vsts(
-                                                out16[base_t + tc * 64], ot, full, dist="PK_B32"
+                                                out16[cache_row, base_t + tc * 64], ot, full, dist="PK_B32"
                                             )
                                 T.ascend_set_flag("V_MTE3", 0)
                                 T.ascend_wait_flag("V_MTE3", 0)
-                                T.copy(out16, Out[t, 0:hidden], l2_cache_ctrl="WBH_FV")
+                                if i >= 18:
+                                    T.copy(out16[18, 0:hidden], Out[t, 0:hidden], l2_cache_ctrl="WBH_FV")
                                 T.ascend_set_flag("MTE3_S", 0)
                                 if seen[i] == 0:
                                     seen[i] = 1
@@ -516,6 +579,11 @@ def make_down_post_megakernel(
                         T.ascend_cross_core_set_flag(2, "PIPE_MTE3", slot)
                 T.ascend_wait_flag("V_MTE2", 0)
                 T.ascend_wait_flag("MTE3_S", 0)
+                if count_tokens > 0:
+                    T.ascend_set_flag("V_MTE3", 0)
+                    T.ascend_wait_flag("V_MTE3", 0)
+                    T.copy(out16[0:T.min(count_tokens, 18), 0:hidden],
+                           Out[t0 : t0 + T.min(count_tokens, 18), 0:hidden], l2_cache_ctrl="WBH_FV")
     return megakernel
 
 

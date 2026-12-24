@@ -296,6 +296,86 @@ def _build_reduce_simd(
     )
 
 
+@functools.lru_cache(maxsize=32)
+def _build_reduce4(rows, routes, hidden, dtype, out_dtype, scale):
+    """Read each block's metadata once and accumulate Top-8 as two ordered groups."""
+    blocks = 56
+    chunk = (rows + blocks - 1) // blocks
+    phases = (0, 1)
+
+    @T.prim_func
+    def main(
+        X: T.Tensor((rows * 8, hidden), dtype),
+        W: T.Tensor((rows, 8), "float32"),
+        Inverse: T.Tensor((rows * 8,), "int32"),
+        Y: T.Tensor((rows, hidden), out_dtype),
+    ):
+        with T.Kernel(blocks) as bx:
+            buf = T.alloc_shared((2, 4, hidden), dtype)
+            idx = T.alloc_shared((chunk * 8,), "int32")
+            w = T.alloc_shared((chunk, 8), "float32")
+            partial = T.alloc_shared((hidden,), "float32")
+            out = T.alloc_shared((hidden,), out_dtype)
+            lo = bx * chunk
+            count = T.min(chunk, rows - lo)
+            T.copy(Inverse[lo * 8 : (lo + count) * 8], idx[:count * 8])
+            T.ascend_set_flag("MTE2_S", 0)
+            T.copy(W[lo : lo + count, :], w[:count, :])
+            T.ascend_wait_flag("MTE2_S", 0)
+            T.ascend_set_flag("V_MTE2", 0)
+            T.ascend_set_flag("V_MTE2", 1)
+            T.ascend_set_flag("MTE3_V", 0)
+            for i in T.serial(count):
+                for phase in phases:
+                    T.ascend_wait_flag("V_MTE2", phase)
+                    for j in T.serial(4):
+                        source = idx[i * 8 + phase * 4 + j]
+                        T.copy(X[source, :], buf[phase, j, :], l2_cache_ctrl="NOTALLOC_KEEP")
+                    T.ascend_set_flag("MTE2_V", phase)
+                for phase in phases:
+                    T.ascend_wait_flag("MTE2_V", phase)
+                    if phase == 1:
+                        T.ascend_wait_flag("MTE3_V", 0)
+                    with T.SimdVF():
+                        full = T.simd.pset(32)
+                        w0 = T.simd.vdup(w[i, phase * 4], "float32", full)
+                        w1 = T.simd.vdup(w[i, phase * 4 + 1], "float32", full)
+                        w2 = T.simd.vdup(w[i, phase * 4 + 2], "float32", full)
+                        w3 = T.simd.vdup(w[i, phase * 4 + 3], "float32", full)
+                        a = T.simd.alloc_local(1, "float32")
+                        for c in T.serial(hidden // 64):
+                            j0 = c * 64
+                            x0 = T.simd.vcvt(T.simd.vld(buf[phase, 0, j0], dist="UNPK_B16"), "float32", part=0)
+                            x1 = T.simd.vcvt(T.simd.vld(buf[phase, 1, j0], dist="UNPK_B16"), "float32", part=0)
+                            x2 = T.simd.vcvt(T.simd.vld(buf[phase, 2, j0], dist="UNPK_B16"), "float32", part=0)
+                            x3 = T.simd.vcvt(T.simd.vld(buf[phase, 3, j0], dist="UNPK_B16"), "float32", part=0)
+                            if phase == 0:
+                                a[0] = T.simd.vmul(x0, w0, full)
+                            else:
+                                a[0] = T.simd.vld(partial[j0])
+                                T.simd.vmula(a[0], x0, w0, full)
+                            T.simd.vmula(a[0], x1, w1, full)
+                            T.simd.vmula(a[0], x2, w2, full)
+                            T.simd.vmula(a[0], x3, w3, full)
+                            if phase == 0:
+                                T.simd.vsts(partial[j0], a[0], full)
+                            else:
+                                if scale != 1.0:
+                                    a[0] = T.simd.vmuls(a[0], T.float32(scale), full)
+                                val = T.simd.vcvt(a[0], out_dtype, part=0)
+                                T.simd.vsts(out[j0], val, full, dist="PK_B32")
+                    T.ascend_set_flag("V_MTE2", phase)
+                T.ascend_set_flag("V_MTE3", 0)
+                T.ascend_wait_flag("V_MTE3", 0)
+                T.copy(out, Y[lo + i, :], l2_cache_ctrl="WBH_FV")
+                T.ascend_set_flag("MTE3_V", 0)
+            T.ascend_wait_flag("V_MTE2", 0)
+            T.ascend_wait_flag("V_MTE2", 1)
+            T.ascend_wait_flag("MTE3_V", 0)
+
+    return tilelang.compile(main, target="ascend", out_idx=[], pass_configs=_simd_pass_configs())
+
+
 class AscendMoEPostPermuteKernel(Kernel, PostPermuteFwdInterface):
     """Weighted reduction of each token's routed expert rows."""
 
@@ -335,7 +415,9 @@ class AscendMoEPostPermuteKernel(Kernel, PostPermuteFwdInterface):
         # shape whose staged rows fit UB (hidden % 64 == 0, including the 2880-wide
         # gpt-oss shapes and the 512-token decode batches), keeping the host chain
         # only where the SIMD kernel cannot serve the shape.
-        if _simd_fits(c.hidden_size, c.top_k, dtype, out_dtype):
+        if (c.num_tokens, c.hidden_size, c.top_k, dtype, out_dtype) == (4096, 7168, 8, "bfloat16", "bfloat16"):
+            kernel = _build_reduce4(c.num_tokens, routes, c.hidden_size, dtype, out_dtype, self.scale)
+        elif _simd_fits(c.hidden_size, c.top_k, dtype, out_dtype):
             kernel = _build_reduce_simd(
                 c.num_tokens, routes, c.hidden_size, dtype, out_dtype, self.scale
             )

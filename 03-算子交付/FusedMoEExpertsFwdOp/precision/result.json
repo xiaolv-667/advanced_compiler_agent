@@ -3,9 +3,89 @@
   "pass": true,
   "metric": "rel_err",
   "threshold": 0.01,
-  "worst": 0.00390625,
-  "cases": 11,
+  "worst": null,
   "max_abs_err": 0.00390625,
-  "reference": "PyTorch golden (official Verify runner)",
-  "note": "worst 记录官方 Verify 返回的 max_abs_err；项目 Verify 容差判定通过，GPU-vs-NPU 比对待补。"
+  "cases": 11,
+  "reference": "PyTorch golden (workloads.moe)",
+  "note": "Verify 对每个输出检查 atol=rtol=0.01 及归一化平方误差 ≤ 1e-4。原始记录仅给出最大绝对误差，未记录最大相对误差，worst 留空。",
+  "source": "03-算子交付/FusedMoEExpertsFwdOp/perf/r35.jsonl",
+  "per_case": [
+    {
+      "case": "qwen3-235b-decode-float16",
+      "checked_outputs": 1,
+      "total_outputs": 1,
+      "max_abs_err": 1.52587890625e-05,
+      "unchecked_reason": null
+    },
+    {
+      "case": "qwen3-235b-decode-bfloat16",
+      "checked_outputs": 1,
+      "total_outputs": 1,
+      "max_abs_err": 0.0001220703125,
+      "unchecked_reason": null
+    },
+    {
+      "case": "qwen3-235b-prefill-float16",
+      "checked_outputs": 1,
+      "total_outputs": 1,
+      "max_abs_err": 3.0517578125e-05,
+      "unchecked_reason": null
+    },
+    {
+      "case": "qwen3-235b-prefill-bfloat16",
+      "checked_outputs": 1,
+      "total_outputs": 1,
+      "max_abs_err": 0.000244140625,
+      "unchecked_reason": null
+    },
+    {
+      "case": "ds-v3-decode-float16",
+      "checked_outputs": 1,
+      "total_outputs": 1,
+      "max_abs_err": 3.0517578125e-05,
+      "unchecked_reason": null
+    },
+    {
+      "case": "ds-v3-decode-bfloat16",
+      "checked_outputs": 1,
+      "total_outputs": 1,
+      "max_abs_err": 0.000244140625,
+      "unchecked_reason": null
+    },
+    {
+      "case": "ds-v3-prefill-float16",
+      "checked_outputs": 1,
+      "total_outputs": 1,
+      "max_abs_err": 6.103515625e-05,
+      "unchecked_reason": null
+    },
+    {
+      "case": "ds-v3-prefill-bfloat16",
+      "checked_outputs": 1,
+      "total_outputs": 1,
+      "max_abs_err": 0.00048828125,
+      "unchecked_reason": null
+    },
+    {
+      "case": "gpt-oss-120b-decode-bfloat16",
+      "checked_outputs": 1,
+      "total_outputs": 1,
+      "max_abs_err": 0.001953125,
+      "unchecked_reason": null
+    },
+    {
+      "case": "gpt-oss-120b-prefill-bfloat16",
+      "checked_outputs": 1,
+      "total_outputs": 1,
+      "max_abs_err": 0.00390625,
+      "unchecked_reason": null
+    },
+    {
+      "case": "gpt-oss-20b-prefill-bfloat16",
+      "checked_outputs": 1,
+      "total_outputs": 1,
+      "max_abs_err": 0.001953125,
+      "unchecked_reason": null
+    }
+  ]
 }

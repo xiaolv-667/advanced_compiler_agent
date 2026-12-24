@@ -142,6 +142,8 @@ class MGroupedGemmCall(CallSpec):
     # unlike balanced synthetic layouts; shapes otherwise identical still need
     # different M tiling.
     ragged_rows: bool = False
+    # Differentiate grouped/corrected routing from ordinary ragged calls in the cache.
+    skew_routing: bool = False
 
 
 @dataclasses.dataclass(frozen=True)

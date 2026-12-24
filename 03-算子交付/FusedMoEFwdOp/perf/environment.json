@@ -1,0 +1,75 @@
+{
+  "protocol": "development-only-unlocked",
+  "metric": "mean_device_busy_union_ms",
+  "warmup": 2,
+  "repeats": 5,
+  "flush_bytes": 1073741824,
+  "mbu_peak": 1600000000000.0,
+  "mfu_peak": 378470400000000.0,
+  "device": "Ascend950PR_9579",
+  "python": "3.12.9 (main, Mar 17 2025, 21:01:58) [Clang 20.1.0 ]",
+  "torch": "2.13.0+cpu",
+  "torch_npu": "2.13.0.rc1",
+  "tilelang": "0.1.15",
+  "cann": {
+    "CANN": "9.2.0",
+    "RUNTIME": "9.2.0",
+    "COMPILER": "9.2.0",
+    "DRIVER": "25.7.rc1.10",
+    "TOOLKIT": "9.2.0",
+    "OPP": "9.2.0"
+  },
+  "scoped_mix": true,
+  "source_sha256": "beac8201437cd8a523463cf1f9113414e5ebb9f719400aca8e008287a409ea8c",
+  "script_sha256": "7a9866ac3b82165549a7839f070ae0c3bf381fa9dbe68a4f7d67600841c64664",
+  "selected": [
+    [
+      "FusedMoEFwdOp",
+      "qwen3-235b-decode-bfloat16"
+    ],
+    [
+      "FusedMoEFwdOp",
+      "qwen3-235b-decode-float16"
+    ],
+    [
+      "FusedMoEFwdOp",
+      "qwen3-235b-prefill-bfloat16"
+    ],
+    [
+      "FusedMoEFwdOp",
+      "ds-v3-grouped-decode-bfloat16"
+    ],
+    [
+      "FusedMoEFwdOp",
+      "ds-v3-grouped-prefill-bfloat16"
+    ],
+    [
+      "FusedMoEFwdOp",
+      "kimi-k2-decode-bfloat16"
+    ],
+    [
+      "FusedMoEFwdOp",
+      "kimi-k2-prefill-bfloat16"
+    ],
+    [
+      "FusedMoEFwdOp",
+      "qwen3-30b-decode-b1-bfloat16"
+    ],
+    [
+      "FusedMoEFwdOp",
+      "qwen3-30b-decode-b32-bfloat16"
+    ],
+    [
+      "FusedMoEFwdOp",
+      "gpt-oss-120b-decode-bfloat16"
+    ],
+    [
+      "FusedMoEFwdOp",
+      "gpt-oss-120b-prefill-bfloat16"
+    ],
+    [
+      "FusedMoEFwdOp",
+      "gpt-oss-20b-prefill-bfloat16"
+    ]
+  ]
+}

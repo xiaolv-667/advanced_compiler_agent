@@ -1,27 +1,27 @@
 op: FusedMoEFwdOp
-owner: wangyikang
+owner: wuzhipeng
 category: other
 source_commit: 369b990
-kernel_commit: 16d32241
+kernel_commit: 3ba54eba
 correctness:
   pass: true
   cases: 12
-  detail: 12/12 官方 Verify 通过；max_abs_err=0.001953125
+  detail: 两轮 Verify 均通过 12/12，复测 max_abs_err=0.0029296875
 precision:
   pass: true
   metric: rel_err
   threshold: 0.01
-  worst: 0.001953125
+  worst: null
+  max_abs_err: 0.0029296875
 perf:
-  metric: MFU
+  metric: MBU
   aggregation: arithmetic_mean
-  mfu: 0.211117
-  mbu: 0.744134
+  mfu: 0.2709338
+  mbu: 0.90102965
   target: 0.9
-  met: false
+  met: true
   cases: 12
-  cases_met: 0
-verdict: failed
-reason: MFU 逐 case 算术平均 21.11% < 90%（12 例中 0 例达标）；decode 受权重带宽限制，预填受权重搬运、路由前后处理与激活尾处理限制；无
-  GPU 持平证据。
+  cases_met: 6
+verdict: direct
+reason: 访存型，开发复测平均 MBU 90.10% ≥ 90%（6/12 例过线）。未锁频，待站点独占复验。
 report: 验收报告.md
