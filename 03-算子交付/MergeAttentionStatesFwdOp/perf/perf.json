@@ -1,16 +1,8 @@
 {
-  "op": "MergeAttentionStatesFwdOp",
-  "case": "",
-  "metric": "mean_device_busy_union_ms",
-  "latency_ms": 0.5499,
-  "mfu_pct": 0.2,
-  "mbu_pct": 94.4,
+  "mfu": 0.23,
+  "mbu": 118.37,
   "target": 0.9,
   "met": true,
-  "denominator": {
-    "peak_tflops": 371.4,
-    "hbm_gbps": 1563.0
-  },
-  "repeats": 5,
-  "flush": "read"
+  "caliber": "算术平均（该算子全部 5 个 benchmark case 逐 case MBU/MFU 的算术平均；kernel-only + read-flush，5 repeats）",
+  "window": "2026-12-24 23:55 flip A/B/A（卡4；A1 118.53 / B 旧默认 111.70 / A2 118.21；peak read 1612.4/1620.0/1619.2 GB/s）"
 }

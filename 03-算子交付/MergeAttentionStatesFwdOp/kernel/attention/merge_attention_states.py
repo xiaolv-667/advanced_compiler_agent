@@ -1,4 +1,14 @@
-"""Ascend merge of two normalized attention states with natural-log partition weights."""
+"""Ascend merge of two normalized attention states with natural-log partition weights.
+
+For value widths that are a multiple of 128 (the manifest's 128-wide cascade) the value
+merge runs as a 64-lane SimdVF body (`_merge_values_body_v3`): the two per-row float32
+weights are broadcast once per row and a 128-element row is loaded as one 16-bit vector,
+split to fp32 even/odd halves, multiplied/added in fp32 (`fma(a, wa, round(b * wb))`, the
+same contraction the SIMT body emits) and converted back.  Other widths, and the LSE-only
+program, keep the SIMT bodies.  The row body on the SimdVF path drops the now-unused
+`keep_a` / `keep_b` masks (`_merge_rows_body_v3`), because the emptiness mask is folded
+into the value rows (an empty state's value row is zeroed).
+"""
 
 import functools
 from typing import ClassVar, Optional
@@ -48,6 +58,14 @@ _TILE_ELEMS = 12288
 # Rows per tile are capped so the seven float32 row tiles stay well below one value tile
 # (7 * 256 * 4 B = 7 KB); a narrow head widens the tile to this many rows and stops.
 _MAX_TILE_ROWS = 256
+# Rows per tile for dim=128, the manifest's cascade width.  At 16384 rows (qwen3-235b-dcp)
+# 96 rows needs ceil(16384 / (56 * 96)) = 4 waves whose last wave holds only 3 tiles, and
+# that exposed tail measured ~1.0 us (16128 rows, 3 waves: 10.40 us vs 11.42 us for 16384);
+# 56 * 3 * 98 = 16464 fits the same rows in 3 full waves.  98 * 128 = 12544 stays a multiple
+# of the 16-element DMA block and gives 14 (even) elements per lane in _value_threads.
+_DIM128_TILE_ROWS = 98
+# Lane-count ceiling for the value body (the old rule never exceeded this either).
+_VALUE_THREAD_CAP = 1024
 # One 32-byte Ascend DMA block holds 16 half-precision elements. Keeping a tile's element
 # count a multiple of this keeps the gm offset of every tile 32-byte aligned, so no tile
 # copy ever starts mid-block.
@@ -97,6 +115,8 @@ def _tile_rows(dim: int) -> int:
     """
     if dim <= 0:
         return _LSE_ONLY_TILE_ROWS
+    if dim == 128:
+        return _DIM128_TILE_ROWS
     rows = min(_MAX_TILE_ROWS, max(1, _TILE_ELEMS // dim))
     while rows > 1 and (rows * dim) % _DMA_ELEMS:
         rows -= 1
@@ -121,12 +141,23 @@ def _row_threads(rows_per_tile: int) -> int:
 
 
 def _value_threads(tile_elems: int) -> int:
-    """Lanes for the value region: eight 16-bit elements (one 16-byte access) per lane.
+    """Lanes for the value region: an even number of 16-bit elements per lane.
 
     The elementwise pilots' untuned layout was one such access per lane (softplus.py
-    ``_layout_for_call``'s ``_MAX_THREADS`` over a 16384-element tile); the power-of-two
-    rounding keeps a head width that is no power of two (576, 37) on a legal lane count.
+    ``_layout_for_call``'s ``_MAX_THREADS`` over a 16384-element tile). The count now has
+    to divide the tile leaving an *even* number of elements per lane: the SIMT value body
+    pairs 16-bit elements, and an odd per-lane count measured 2-4x slower (88-row tile:
+    11 -> 15.9 us, 104-row 13 -> 15.2 us, 120-row 15 -> 16.2 us; the old rule's 12.25 for
+    98 rows / 1024 lanes measured 19.1 us). Search per-lane counts 2,4,...,16 and return the
+    widest legal lane count (<=1024, >=32, a multiple of the 32-wide SIMT warp); fall back
+    to the old power-of-two rule where no such split exists (37, and 576 in the gate).
     """
+    for per_lane in range(2, 17, 2):
+        if tile_elems % per_lane:
+            continue
+        threads = tile_elems // per_lane
+        if 32 <= threads <= _VALUE_THREAD_CAP and threads % 32 == 0:
+            return threads
     return max(32, min(_MAX_THREADS, _floor_pow2(max(_DMA_ELEMS, tile_elems)) // 8))
 
 
@@ -218,6 +249,214 @@ if T is not None:
                 )
                 v_ub[element] = T.cast(value_a * wa_ub[i] + value_b * wb_ub[i], v_ub.dtype)
 
+    @T.macro
+    def _merge_rows_body_v2(
+        sa_ub,
+        sb_ub,
+        wa_ub,
+        wb_ub,
+        lse_ub,
+        keep_a_ub,
+        keep_b_ub,
+        va_ub,
+        vb_ub,
+        rows: int,
+        row_count,
+        threads: int,
+        width: int,
+    ) -> None:
+        """Shipped row math plus: zero the unused state's whole value row (mask 0)."""
+        with T.SimtVF(threads=threads):
+            for i in T.Parallel(rows):
+                if i < row_count:
+                    zero = T.cast(0, "float32")
+                    one = T.cast(1.0, "float32")
+                    negative_infinity = T.cast(float("-inf"), "float32")
+                    state_a = sa_ub[i]
+                    state_b = sb_ub[i]
+                    maximum = T.max(state_a, state_b)
+                    safe = T.if_then_else(maximum == negative_infinity, zero, maximum)
+                    weight_a = T.exp(state_a - safe)
+                    weight_b = T.exp(state_b - safe)
+                    total = weight_a + weight_b
+                    denominator = T.max(total, one)
+                    wa_ub[i] = weight_a / denominator
+                    wb_ub[i] = weight_b / denominator
+                    lse_ub[i] = T.if_then_else(total > zero, T.log(total) + safe, negative_infinity)
+                    keep_a_ub[i] = T.if_then_else(state_a == negative_infinity, zero, one)
+                    keep_b_ub[i] = T.if_then_else(state_b == negative_infinity, zero, one)
+                    if state_a == negative_infinity:
+                        for j in T.serial(width):
+                            va_ub[i * width + j] = T.cast(0, va_ub.dtype)
+                    if state_b == negative_infinity:
+                        for j in T.serial(width):
+                            vb_ub[i * width + j] = T.cast(0, vb_ub.dtype)
+
+    @T.macro
+    def _merge_values_body_v2(
+        va_ub,
+        vb_ub,
+        v_ub,
+        wa_ub,
+        wb_ub,
+        rows: int,
+        width: int,
+        threads: int,
+        coalesced_width: int,
+    ) -> None:
+        """Value merge with the emptiness mask already folded into the loaded rows."""
+        with T.SimtVF(threads=threads):
+            for i, j in T.Parallel(
+                rows,
+                width,
+                coalesced_width=(None if coalesced_width == 0 else T.int32(coalesced_width)),
+            ):
+                element = i * width + j
+                v_ub[element] = T.cast(
+                    T.cast(va_ub[element], "float32") * wa_ub[i]
+                    + T.cast(vb_ub[element], "float32") * wb_ub[i],
+                    v_ub.dtype,
+                )
+
+    @T.macro
+    def _merge_values_body_v2h(
+        va_ub,
+        vb_ub,
+        v_ub,
+        wa_ub,
+        wb_ub,
+        rows: int,
+        width: int,
+        lanes: int,
+        chunks: int,
+    ) -> None:
+        """Row-major value body: one thread per (row, lane); weights hoisted per row.
+
+        ``lanes`` threads cooperate on each row, each walking ``chunks`` elements at stride
+        ``lanes``.  ``wa_ub[i]`` / ``wb_ub[i]`` are loaded once per thread instead of once
+        per element, which the flat ``T.Parallel(rows, width)`` form could not hoist.
+        """
+        with T.SimtVF(threads=rows * lanes):
+            for i, l in T.Parallel(rows, lanes):
+                w_a = wa_ub[i]
+                w_b = wb_ub[i]
+                for k in T.serial(chunks):
+                    j = l + k * lanes
+                    if j < width:
+                        element = i * width + j
+                        v_ub[element] = T.cast(
+                            T.cast(va_ub[element], "float32") * w_a
+                            + T.cast(vb_ub[element], "float32") * w_b,
+                            v_ub.dtype,
+                        )
+
+    @T.macro
+    def _merge_rows_body_v3(
+        sa_ub,
+        sb_ub,
+        wa_ub,
+        wb_ub,
+        lse_ub,
+        va_ub,
+        vb_ub,
+        rows: int,
+        row_count,
+        threads: int,
+        width: int,
+    ) -> None:
+        """Row math plus zeroing of an empty state's value row, without the dead keep masks.
+
+        The value body below reads the mask-free rows (an empty state's whole value row is
+        zeroed here, so `0 * 0 = 0` reproduces the reference's `where(s == -inf, 0, v)`
+        including the NaN/Inf payload cases), so `keep_a` / `keep_b` need neither an UB write
+        nor an UB buffer on the SimdVF path.
+        """
+        with T.SimtVF(threads=threads):
+            for i in T.Parallel(rows):
+                if i < row_count:
+                    zero = T.cast(0, "float32")
+                    one = T.cast(1.0, "float32")
+                    negative_infinity = T.cast(float("-inf"), "float32")
+                    state_a = sa_ub[i]
+                    state_b = sb_ub[i]
+                    maximum = T.max(state_a, state_b)
+                    safe = T.if_then_else(maximum == negative_infinity, zero, maximum)
+                    weight_a = T.exp(state_a - safe)
+                    weight_b = T.exp(state_b - safe)
+                    total = weight_a + weight_b
+                    denominator = T.max(total, one)
+                    wa_ub[i] = weight_a / denominator
+                    wb_ub[i] = weight_b / denominator
+                    lse_ub[i] = T.if_then_else(total > zero, T.log(total) + safe, negative_infinity)
+                    if state_a == negative_infinity:
+                        for j in T.serial(width):
+                            va_ub[i * width + j] = T.cast(0, va_ub.dtype)
+                    if state_b == negative_infinity:
+                        for j in T.serial(width):
+                            vb_ub[i * width + j] = T.cast(0, vb_ub.dtype)
+
+    @T.macro
+    def _merge_values_body_v3(
+        va_ub,
+        vb_ub,
+        v_ub,
+        wa_ub,
+        wb_ub,
+        rows: int,
+        width: int,
+        dtype: str,
+    ) -> None:
+        """64-lane SimdVF value merge for ``width % 128 == 0`` (weights broadcast per row).
+
+        The flat SIMT ``T.Parallel(rows, width)`` body above is vector-bound on the 128-wide
+        cascade (qwen3-dcp: 9.41 -> 8.22 us in the same-window probe).  Each row broadcasts
+        its two fp32 weights once (``BRC_B32``) and merges 128 16-bit elements as one vector:
+        ``vcvt`` even/odd halves to fp32, fp32 multiply-add, ``vcvt`` back, ``vor``, ``vsts``.
+
+        Bit-exactness: the SIMT body contracts to ``fma(a, wa, round(b * wb))``; this body
+        reproduces exactly that with ``vmul(b, wb)`` followed by ``vmadd(dst=a, wa, product)``
+        (``vmul + vmul + vadd`` and the opposite contraction each differ by 1 ULP on the
+        strided fp16 case).  The checker compares all 15 shapes bit for bit.
+        """
+        with T.SimdVF():
+            mask = T.simd.pset(32)
+            narrow = T.simd.pset(16)
+            product_even = T.simd.alloc_local(1, "float32")
+            product_odd = T.simd.alloc_local(1, "float32")
+            result_even = T.simd.alloc_local(1, "float32")
+            result_odd = T.simd.alloc_local(1, "float32")
+            for r in range(rows):
+                w_a = T.simd.vld(wa_ub[r], dist="BRC_B32")
+                w_b = T.simd.vld(wb_ub[r], dist="BRC_B32")
+                for i in range(width // 128):
+                    element = r * width + i * 128
+                    packed_a = T.simd.vld(va_ub[element])
+                    packed_b = T.simd.vld(vb_ub[element])
+                    a_even = T.simd.vcvt(packed_a, "float32", part=0)
+                    a_odd = T.simd.vcvt(packed_a, "float32", part=1)
+                    b_even = T.simd.vcvt(packed_b, "float32", part=0)
+                    b_odd = T.simd.vcvt(packed_b, "float32", part=1)
+                    product_even[0] = T.simd.vmul(b_even, w_b, mask)
+                    result_even[0] = a_even
+                    T.simd.vmadd(result_even[0], w_a, product_even[0], mask)
+                    product_odd[0] = T.simd.vmul(b_odd, w_b, mask)
+                    result_odd[0] = a_odd
+                    T.simd.vmadd(result_odd[0], w_a, product_odd[0], mask)
+                    out_even = result_even[0]
+                    out_odd = result_odd[0]
+                    cvt_even = T.simd.vcvt(out_even, dtype, part=0, sat=False)
+                    cvt_odd = T.simd.vcvt(out_odd, dtype, part=1, sat=False)
+                    merged = T.simd.vor(
+                        T.reinterpret(cvt_even, "uint16x128"),
+                        T.reinterpret(cvt_odd, "uint16x128"),
+                        narrow,
+                    )
+                    T.simd.vsts(
+                        v_ub[element],
+                        T.reinterpret(merged, dtype + "x128"),
+                        narrow,
+                    )
+
     @functools.lru_cache(maxsize=64)
     def _merge_states(
         dim: int,
@@ -258,6 +497,8 @@ if T is not None:
         """
         total = T.dynamic("total")
         rows = T.dynamic("rows")
+        # 128-multiple value widths merge in SimdVF (see `_merge_values_body_v3`).
+        use_simd = dim > 0 and dim % 128 == 0
 
         @T.prim_func
         def main(
@@ -274,8 +515,11 @@ if T is not None:
                 wa = T.alloc_shared((rows_per_tile,), "float32")
                 wb = T.alloc_shared((rows_per_tile,), "float32")
                 lse = T.alloc_shared((rows_per_tile,), "float32")
-                keep_a = T.alloc_shared((rows_per_tile,), "float32")
-                keep_b = T.alloc_shared((rows_per_tile,), "float32")
+                if dim == 0 or not use_simd:
+                    # Only the SIMT value body reads the emptiness masks; the SimdVF path
+                    # folds the mask into the value rows, so it never allocates them.
+                    keep_a = T.alloc_shared((rows_per_tile,), "float32")
+                    keep_b = T.alloc_shared((rows_per_tile,), "float32")
                 if dim > 0:
                     va = T.alloc_shared((tile_elems,), dtype)
                     vb = T.alloc_shared((tile_elems,), dtype)
@@ -283,20 +527,20 @@ if T is not None:
                     if stages > 1:
                         # Buffers live one stage behind each other only in the pipelined
                         # program; at depth 1 a second version would be dead allocation.
-                        T.annotate_buffer_versions(
-                            {
-                                va: stages,
-                                vb: stages,
-                                values: stages,
-                                sa: stages,
-                                sb: stages,
-                                wa: stages,
-                                wb: stages,
-                                lse: stages,
-                                keep_a: stages,
-                                keep_b: stages,
-                            }
-                        )
+                        versions = {
+                            va: stages,
+                            vb: stages,
+                            values: stages,
+                            sa: stages,
+                            sb: stages,
+                            wa: stages,
+                            wb: stages,
+                            lse: stages,
+                        }
+                        if not use_simd:
+                            versions[keep_a] = stages
+                            versions[keep_b] = stages
+                        T.annotate_buffer_versions(versions)
                 # With no value columns the loop walks the row vectors alone, so its trip
                 # count must come from `rows`; `total` is zero and cannot bound it.
                 iterations = (
@@ -316,41 +560,83 @@ if T is not None:
                     # is the guard that still makes sense for the LSE-only program.
                     if first < rows:
                         row_count = T.min(rows_per_tile, rows - first)
-                        T.copy(Sa[first : first + row_count], sa[:row_count])
-                        T.copy(Sb[first : first + row_count], sb[:row_count])
-                        _merge_rows_body(
-                            sa,
-                            sb,
-                            wa,
-                            wb,
-                            lse,
-                            keep_a,
-                            keep_b,
-                            rows_per_tile,
-                            row_count,
-                            rows_threads,
-                        )
+                        T.copy(Sa[first : first + row_count], sa[:row_count], l2_cache_ctrl=4)
+                        T.copy(Sb[first : first + row_count], sb[:row_count], l2_cache_ctrl=4)
                         if dim > 0:
                             # `total` is a multiple of `begin`'s stride, so this count is a
                             # whole number of rows: the last tile is short, never partial.
                             count = T.min(tile_elems, total - begin)
-                            T.copy(Va[begin : begin + count], va[:count])
-                            T.copy(Vb[begin : begin + count], vb[:count])
-                            _merge_values_body(
-                                va,
-                                vb,
-                                values,
+                            # The value rows must be in UB before the row body: that body
+                            # zeroes the rows whose state is empty (keep == 0), so the value
+                            # body can drop the per-element emptiness mask entirely.
+                            T.copy(Va[begin : begin + count], va[:count], l2_cache_ctrl=4)
+                            T.copy(Vb[begin : begin + count], vb[:count], l2_cache_ctrl=4)
+                            if use_simd:
+                                _merge_rows_body_v3(
+                                    sa,
+                                    sb,
+                                    wa,
+                                    wb,
+                                    lse,
+                                    va,
+                                    vb,
+                                    rows_per_tile,
+                                    row_count,
+                                    rows_threads,
+                                    dim,
+                                )
+                                _merge_values_body_v3(
+                                    va,
+                                    vb,
+                                    values,
+                                    wa,
+                                    wb,
+                                    rows_per_tile,
+                                    dim,
+                                    dtype,
+                                )
+                            else:
+                                _merge_rows_body_v2(
+                                    sa,
+                                    sb,
+                                    wa,
+                                    wb,
+                                    lse,
+                                    keep_a,
+                                    keep_b,
+                                    va,
+                                    vb,
+                                    rows_per_tile,
+                                    row_count,
+                                    rows_threads,
+                                    dim,
+                                )
+                                _merge_values_body_v2(
+                                    va,
+                                    vb,
+                                    values,
+                                    wa,
+                                    wb,
+                                    rows_per_tile,
+                                    dim,
+                                    value_threads,
+                                    coalesced_width,
+                                )
+                            T.copy(values[:count], V[begin : begin + count], l2_cache_ctrl=0)
+                        else:
+                            _merge_rows_body(
+                                sa,
+                                sb,
                                 wa,
                                 wb,
+                                lse,
                                 keep_a,
                                 keep_b,
                                 rows_per_tile,
-                                dim,
-                                value_threads,
-                                coalesced_width,
+                                row_count,
+                                rows_threads,
                             )
-                            T.copy(values[:count], V[begin : begin + count])
-                        T.copy(lse[:row_count], S[first : first + row_count])
+                        T.copy(lse[:row_count], S[first : first + row_count], l2_cache_ctrl=0)
 
         return tilelang.compile(main, target="ascend", out_idx=[4, 5])
 

@@ -4,6 +4,7 @@
   "metric": "rel_err",
   "threshold": 0.01,
   "worst": 0.0042,
-  "cases": 13,
-  "date": "2026-12-10"
+  "cases": 5,
+  "date": "2026-12-25",
+  "note": "v3/load4/store0 与旧默认 15 形状 bitwise 全等（含 NaN 载荷/dim=0）；对 torch 参考在 manifest 容差内（4.2e-3）。"
 }
