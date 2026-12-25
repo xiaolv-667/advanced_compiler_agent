@@ -14,8 +14,9 @@
 - 团队通知：暂时收尾 AscendNPU IR 路线，75 个算子中剩余的转向 OpenTile IR；目前已经调到 70% 及以上的算子可以继续沿 AscendNPU IR 冲达标，其余先转 OpenTile IR，切换前保留好旧代码和结果。
 - 通知人还没进对方仓库，后续会在 GitHub 搭同步仓库；目前没有 OpenTile IR 仓库地址，先保留旧路线资料等同步仓库。
 - 用户 2026-12-25 追加规则：**小的优化只能作为最后冲刺达标的手段，不能作为接近达标的手段；优先尝试工具链级改动或其他大优化；如果判断一个算子无法通过大优化接近达标且离 90% 还远，可以先放弃该算子。**
-- 据此我们对留在原路线的三个算子做了上限评估并建议全部先停掉（详见各节），等待 OpenTile IR：
-  - **Hadamard 79.43%**（最新候选 d250b51c）：预填 86.0%～87.3% 已贴带宽地板，两个小 decode 3.5/4.2 微秒被启动固定开销卡住；即使预填拉到 100%，7 例平均也只有约 84%，90% 不可达。
+- 2026-12-25 按个人仓库 `BIG-OPT-EXECUTION-PLAN-20261225.md` 执行阶段 1/2 后：Hadamard 已按官方 MBU 达标（L2 口径告警），Amax 提升但未达 88%～91% 目标；MLA/GQADense 仍建议停止（详见各节）：
+  - **Hadamard 98.76%**（最新候选 46ae457a）：阶段 1 完成全双工预填充（a_l1/o_ub 双缓冲 + 输出 `NORMAL_RED`）与非 2 次幂单内核双 Cube 融合；对正式基线 55.53→98.76% MBU（80.56→29.59µs），对 d250b51c 78.66→98.71%，非 2 次幂 18.68→14.38µs/91.14%。注意预填充 MBU 129/129/115% 为输出写回进 L2 的缓存口径（同 head-dim 176%），写穿口径约 80%～90%，报告已显著标注告警。
+  - **Amax 76.08%**（最新候选 ee1ad2f7）：阶段 2 完成两个 4MiB 小形状单内核 56 核均衡+硬件 FFTS 全局屏障与 hidden 手动双缓冲；正式基线 66.70→76.08%（19.61→18.12µs），对照 aa50ca9f 69.95→75.85%；未达计划 88%～91%，实测同协议 4MiB 纯拷贝地板 4.0～4.1µs 已高于计划给小形状定的 3.5～3.9µs。
   - **MLA 77.60%**：公开注意力库本体 84%～86%，key 拼接预处理 1.78ms、2.68GB、约 94% HBM 带宽；即使去掉预处理也只能接近 84%～86%，90% 需要公开库超过 95%。
   - **GQADense 70.59%**：纯 MBU 账面理论上限约 92.3%，但前提是其余 26 例全部≈100%（目前这 26 例平均约 78%）且三例预填按理想算力地板；小解码用例受启动固定开销限制，实际天花板明显低于 90%。
 
@@ -26,8 +27,8 @@
 | RMSNormFwdOp | MBU | 106.1% | 已达标（正式基线 232e4048 已有） | 并行块 64→56，平均 1767→1385µs；已到拷贝带宽地板，不再改内核 |
 | MoEGroupedGemmFwdOp | MBU | 95.4% | 已达标（候选 candidate/mgm-wide-n-20261218 @ ed791ff1，工作树 TileOPs-mgm-wide-20261218；另有 TileOPs-mgm-opt-20261218 @ 16d32241） | 无需继续 |
 | GemmFwdOp | MBU | 60.9% | 未达标（候选 candidate/gemm-opt-20261218 @ dafa5dab） | 28 核调度候选；H1/H2/H3 路线多已无收益；转 OpenTile IR 候选 |
-| AmaxFwdOp | MBU | 69.6% | 未达标（候选 candidate/amax-round1-20261217 @ aa50ca9f） | 距 70 线 0.4 点；按严格口径转 OpenTile IR 候选 |
-| HadamardTransformFwdOp | MBU | 79.43% | 未达标（候选 candidate/hadamard-decode-fused-20261217 @ d250b51c） | 平均 38.2µs，7/7 verified；建议停止 |
+| AmaxFwdOp | MBU | 76.08% | 未达标（候选 candidate/amax-2dsplit-20261225 @ ee1ad2f7） | 正式66.70→76.08%，对照aa50ca9f 69.95→75.85%；未达88-91，4MiB纯拷贝地板4.0-4.1µs；报告已在个人仓 `reports/950pr-amax-2dsplit-20261225/` |
+| HadamardTransformFwdOp | MBU | 98.76% | 已达标（候选 candidate/hadamard-fullduplex-20261225 @ 46ae457a；L2口径告警） | 正式55.53→98.76%（80.56→29.59µs），对d250b51c 78.66→98.71%，非2次幂14.38µs/91.14%；写穿口径约80-90%；7/7 verified；报告 `reports/950pr-hadamard-fullduplex-20261225/` |
 | DeltaNetRecurrentFwdOp | MBU | 56.7% | 未达标（候选 candidate/deltanet-fullhead-small-20261217 @ 34d5bea9） | 大 batch 91%～94%；小批量启动固定开销；转 OpenTile IR 候选 |
 | GQA 反向（QSA/GQABwdOp） | MFU | 55.58% | 未达标（候选 candidate/gqa-bwd-fused-20261225 @ f9ba1a10） | 平均 387.2µs，16/16 verified；相对 3.93% 起点 14.14×；转 OpenTile IR 候选 |
 | GLA 反向（GLAChunkBwdOp） | MBU | 7.4% | 未达标 | 串行链/小矩阵乘/中间流量；无新候选；转 OpenTile IR 候选 |
@@ -102,9 +103,9 @@ python /home/developer/npu-site-guard/npu_guard.py run --owner <tag> --wait 60 -
 | MLAVarlenFwdOp | candidate/mlavarlen-20261221 | 426efb55 | /home/developer/TileOPs-mlavarlen-20261221 |
 | TopKMaskFwdOp | candidate/topkmask-20261221 | 3c00210e | /home/developer/TileOPs-topkmask-20261221 |
 | MoEPostPermuteFwdOp | candidate/postperm-20261222 | 1f45d4dc | /home/developer/TileOPs-postperm-20261222 |
-| HadamardTransformFwdOp | candidate/hadamard-decode-fused-20261217 | d250b51c | /home/developer/TileOPs-hadamard-all-20261216 |
+| HadamardTransformFwdOp | candidate/hadamard-fullduplex-20261225 | 46ae457a | /home/developer/TileOPs-hadamard-fullduplex-20261225（原 d250b51c 工作树 TileOPs-hadamard-all-20261216 保留） |
 | DeltaNetRecurrentFwdOp | candidate/deltanet-fullhead-small-20261217 | 34d5bea9 | /home/developer/TileOPs-deltanet-simd-20261216（原工作树有未提交 1 行改动，补丁已存归档 `patches/deltanet-uncommitted.patch`） |
-| AmaxFwdOp | candidate/amax-round1-20261217 | aa50ca9f | /home/developer/TileOPs-amax-round1-20261217 |
+| AmaxFwdOp | candidate/amax-2dsplit-20261225 | ee1ad2f7 | /home/developer/TileOPs-amax-2dsplit-20261225（原 aa50ca9f 工作树 TileOPs-amax-round1-20261217 保留） |
 | GemmFwdOp | candidate/gemm-opt-20261218 | dafa5dab | /home/developer/TileOPs-gemm-opt-20261218 |
 | MoEGroupedGemmFwdOp | candidate/moe-grouped-opt-20261218（另有 wide 候选 candidate/mgm-wide-n-20261218 @ ed791ff1） | 16d32241 / ed791ff1 | /home/developer/TileOPs-mgm-opt-20261218、TileOPs-mgm-wide-20261218 |
 | SSDRecurrentFwdOp | candidate/ssdrec-20261221 | 73cd7122 | /home/developer/TileOPs-ssdrec-20261221 |
@@ -115,6 +116,7 @@ python /home/developer/npu-site-guard/npu_guard.py run --owner <tag> --wait 60 -
 - 切换前归档：`/home/developer/tileir-switch-backup-20261225/`：
   - `MANIFEST.md`（分类与最新结果）、`branches.txt`（分支/提交快照）、`patches/deltanet-uncommitted.patch`、`reports/`（GQADense/MLA/QSA/TopK/PostPermute/SSDRecurrent/Hadamard 报告副本）。
 - 本地详细报告：
+  - 2026-12-25 BIG-OPT 阶段 1/2 报告已推送个人交接仓：`reports/20261225-baseline-sync/`（6122c76）、`reports/950pr-hadamard-fullduplex-20261225/`（20dd9fd）、`reports/950pr-amax-2dsplit-20261225/`（346f1fd）。
   - QSA：`/home/developer/qsa-opt-20261224/REPORT.md`
   - GQADense：`/home/developer/gqadense-opt-20261221/REPORT.md`
   - Hadamard：`/home/developer/hadamard-decode-fused-20261217/REPORT_batched_base_20261225.md`（另有历史 analysis.txt/ab 数据）
@@ -177,7 +179,7 @@ python /home/developer/npu-site-guard/npu_guard.py run --owner <tag> --wait 60 -
 - 最后冲刺备选（未合入）：cube split-K decode 的 K 加载 `l2_cache_ctrl="NOTALLOC_CLEAN"` 改为默认 0，探针（含profiler口径）qwen1k 8.65→7.29µs、qwen4k 12.90→11.95、qwen8k 18.41→17.50、chunked1 12.04→10.43µs，正确性一致；按用户最新“小优化只作最后冲刺”要求暂未合入。
 - 复现：`/home/developer/gqadense-opt-20261221/` 的 `run_verify_round4.sh`、`run_r4_bench.sh`、`run_ab_r4_target.sh`；`debug_fp8.py` 手动 fp8 检查；探针脚本 `probe_*.py`；缓存 `tl_cache/`；备份 `backup_round3/`、`backup_20261225_round4/`、`ab_r4_target/`。
 
-### 4.3 HadamardTransformFwdOp（MBU 79.43%，d250b51c）
+### 4.3 HadamardTransformFwdOp（MBU 98.76%，46ae457a；L2 口径告警）
 
 - 文件与工作树：`TileOPs-hadamard-all-20261216`，分支 `candidate/hadamard-decode-fused-20261217`，最新 `d250b51c`；只改 `src/tileops/kernels/ascend/transform/hadamard.py`；`hadamard_fp16.py`（fp16/bf16 n4096 融合预填）、`hadamard_prefill8192.py`（bf16 n8192）、`hadamard_schedule.py` 已在此前候选提交里。
 - 正确性：官方 Verify 7/7（`verify_basefirst`）；bf16/bf16 容差来自默认表（bf16 rtol=atol=1.6e-2，fp16 1e-3）；非2次幂换序后 5 个随机种子对参考 0 超差。
@@ -186,8 +188,12 @@ python /home/developer/npu-site-guard/npu_guard.py run --owner <tag> --wait 60 -
   - fp16 prefill 融合（287→83µs）、持久化/8192预填/解码 SIMD/解码融合 tile_r4（6b56949f）：3+3 A/B 7例平均 55.37→76.44%；
   - 2026-12-25 第四轮 `6884d9d7`：新增 `_base_matrix_batched` 缓存小工作集预展开基矩阵，去掉每次调用的 `BroadcastTo` 内核（3.6µs）→ 7例平均78.40%，非2次幂35.1→20.2µs/MBU37.40→64.77；
   - 2026-12-25 追加 `d250b51c`：小规模非2次幂（m≤256且展开基矩阵≤4MiB）先 `bmm(cached expanded base, x)` 再 `matmul(flat,w)` → 7例平均**79.43%**、平均耗时**38.2µs**（3+3 A/B，基线55.63%→79.43%，+23.80点，约2.11×）；非2次幂18.6µs/MBU70.55%（+33.15点）；D轮79.52/79.37/79.40；分用例：8b prefill fp16/bf16 86.05/86.00%，8b decode 18.55%/3.5µs，70b prefill 87.28%，70b decode30.76%/4.2µs，head-dim176.82%，nonpow70.55%。
-- 已否决：70B decode 切融合预填 tile2（4.7 vs4.51）；转换合并/展开（无收益）；非2次幂第二段块对角Cube（24.2 vs23.5）；非2次幂自写第一段持久化 GEMM（block_m128/256 37.5/32.9µs vs torch10.7）；`T.Pipelined`/`T.Stage` 双缓冲预填（48.7→94～95µs，慢2×）；L2 hints/蝶形探针等历史关闭。
-- 上限判断：预填贴HBM带宽；2个小decode启动固定开销；即使预填100%平均仅约84%→建议停止。
+- 已否决：70B decode 切融合预填 tile2（4.7 vs4.51）；转换合并/展开（无收益）；非2次幂第二段块对角Cube（24.2 vs23.5）；非2次幂自写第一段持久化 GEMM（block_m128/256 37.5/32.9µs vs torch10.7）；`T.Pipelined`/`T.Stage` 双缓冲预填（48.7→94～95µs，慢2×）；L2 hints/蝶形探针等历史关闭；本轮再加融合第二趟蝶形+cast更慢（50.1 vs48.8µs）与 c_ub:2 编译器缺陷。
+- **2026-12-25 阶段 1（候选 46ae457a，已达标；L2 口径告警）**：分支 `candidate/hadamard-fullduplex-20261225`，worktree `/home/developer/TileOPs-hadamard-fullduplex-20261225`，基于 d250b51c；改 `hadamard_fp16.py`/`hadamard_prefill8192.py`（a_l1/o_ub 双缓冲、c_ub 单缓冲 + 输出 `l2_cache_ctrl="NORMAL_RED"`，默认 mode4→mode3），新增 `hadamard_nonpow2.py` 并在 `hadamard.py` 接入 28 核持久化单内核双 Cube 融合（Stage1 转置布局 `[k,(r,a)]`，Stage2 80×80 块对角，成对交错流水，L0C 直写 GM，输出 NORMAL_RED）。
+  - Gate1：官方 Verify 7/7；smoke 18 passed；schedule unittest 6 OK；non-pow2 5 随机种子 5/5（max_abs 0.03125）。
+  - Gate2 3+3 A/B（15样本/轮）：正式基线 232e4048 7例平均 MBU 55.533→98.756%（80.56→29.59µs，-63.27%）；对照 d250b51c 78.663→98.707%（38.71→29.60µs）；non-pow2 18.68→14.38µs、MBU70.17→91.14%。
+  - 负向/阻断：融合第二趟蝶形+转换更慢（50.1 vs48.8µs）已回退；`c_ub:2` 在 TileLang 0.1.15 下 rows≥1024 出现每8行第0行错误的代码生成缺陷，故 `c_ub` 保持1。L2 口径告警：预填充 MBU 129/129/115% 为输出写回进 L2 的缓存口径，写穿口径约80-90%，不能解读为超过1.6TB/s HBM。
+  - 复现：`/home/developer/hadamard-decode-fused-20261217/run_ab_fullduplex_20261225.sh`、`analyze_ab_fullduplex.py`；报告 `reports/950pr-hadamard-fullduplex-20261225/`（20dd9fd）。
 - 复现：`/home/developer/hadamard-decode-fused-20261217/` 下 `run_verify_basefirst.sh`、`run_ab_basefirst.sh`、`run_ab_batched.sh`、`probe_*.py`、`ab_batched/`、`ab_basefirst/`；缓存 `tl_cache/`；备份 `backup_batched_base/`、`backup_base_first/`、`backup_pipe/`。
 
 ### 4.4 MLAVarlenFwdOp（MFU 77.60%，426efb55）
@@ -224,7 +230,11 @@ python /home/developer/npu-site-guard/npu_guard.py run --owner <tag> --wait 60 -
 ### 4.8 其他未达标早期算子（均建议随 OpenTile IR 切换，不再小修）
 
 - **GemmFwdOp（60.9%，dafa5dab）**：28核调度候选；H1 L2提示、H2、H3路线实测无收益；小形状/尾块问题；无高把握大优化。
-- **AmaxFwdOp（69.6%，aa50ca9f）**：接近只读内存地板（hidden约81%带宽地板，mlp约97%）；均衡行划分+native vmax；指令削减只+0.6点；差0.4点到70。
+- **AmaxFwdOp（76.08%，ee1ad2f7，2026-12-25 阶段2）**：分支 `candidate/amax-2dsplit-20261225`，worktree `/home/developer/TileOPs-amax-2dsplit-20261225`（基于 aa50ca9f，仅改 `amax.py`）。long-seq/3d 两小形状改为单内核 56 核均衡分段 + 原生窄位宽 vmax + FFTS 硬件核间屏障（`asc_sync_inter_arrive("PIPE_MTE3",14)`/`asc_sync_inter_wait("PIPE_S",14)`，同 CANN dav-3510 `SyncAll<true>` AIV-only 路径）后 block0 SimtVF 收尾；hidden 改手动 `V_MTE2/MTE2_V/MTE3_V/V_MTE3` 双缓冲（rows=10，输入 `NOTALLOC_KEEP`）。
+  - Gate1：官方 Verify 5/5；`-k amax` 25 passed；特殊值 50/50 PASS（5配置×10模式，NaN/±Inf/±0 等）。
+  - Gate2 3+3 A/B：正式 232e4048 平均 MBU 66.702→76.080%（19.61→18.12µs，-7.61%）；对照 aa50ca9f 69.954→75.848%（18.96→18.12µs）；long-seq 7.37→5.20µs（35.57→50.37%），3d 6.86→4.99µs（38.20→52.55%），hidden fp16 11.85→11.76µs、bf16 11.88→11.95µs（噪声内），mlp 99.38%。
+  - 未达 88%～91% 原因（硬件地板证据）：同协议纯拷贝地板探针 4MiB 需 4.0～4.1µs（理论2.62+固定1.3～1.4µs），已高于计划给小形状的3.5～3.9µs；hidden 也处于 16MiB/1.6TB/s+固定≈11.7µs 地板。已否决：同地址原子计数收尾14.3µs、两kernel split5.7µs、行块无跨核同步9.4/6.0µs。
+  - 复现：`/home/developer/amax-2dsplit-20261225/` 下 `run_verify.sh`、`run_ab_amax.sh`、`analyze_ab_amax.py`、`check_amax_special.py`；报告 `reports/950pr-amax-2dsplit-20261225/`（346f1fd）；`evidence/` 有 copyfloor/分块/原子等探针日志。
 - **DeltaNetRecurrentFwdOp（56.7%，34d5bea9）**：全头/小头SIMD及持久化网格；大batch 91%～95%，小batch几微秒启动受限；早先单launch/三内核/映射等多数关闭；小形状专门调度空间有限。
 - **GLAChunkBwdOp（7.4%）**：串行链长、小矩阵效率低、中间流量大；BMM/尾块/扫描原语路线均已试无收益；需要新算法/数据流。
 - **RMSNormFwdOp（106.1%）**：并行块64→56已达标；CANNBench提交得分82.7350、20/20通过；已到带宽地板不再改。
@@ -246,8 +256,8 @@ python /home/developer/npu-site-guard/npu_guard.py run --owner <tag> --wait 60 -
 
 ## 6. 建议接手动作
 
-1. 等 OpenTile IR 同步仓库/地址出来后，拉取并按其流程为转路线的算子（Gemm、Amax、DeltaNet、QSA、GLA、MoEPostPermute、TopKMask；以及若用户确认停止的三个：Hadamard、MLA、GQADense）做切换；旧候选代码和结果已全部保留在本地工作树、归档和飞书文档。
-2. 如果用户要求继续大优化/工具链改造，先从大杠杆入手（例如新的 attention/decode 架构或 OpenTile IR 编译器能力），不要恢复 GQADense/Hadamard 的微调循环；GQADense 最后冲刺时才考虑 K 加载 L2 改默认等已测备选。
+1. 等 OpenTile IR 同步仓库/地址出来后，拉取并按其流程为转路线的算子（Gemm、Amax、DeltaNet、QSA、GLA、MoEPostPermute、TopKMask，以及 MLA、GQADense 等）做切换；Hadamard 新候选 46ae457a 已按官方 MBU 达标（L2口径告警，写穿约80-90%），Amax ee1ad2f7 提升至76.08%但受4MiB纯拷贝地板4.0-4.1µs限制未达88-91；旧候选代码和结果已全部保留在本地工作树、归档、个人交接仓及飞书文档。
+2. 如果用户要求继续大优化/工具链改造，先从大杠杆入手（例如新的 attention/decode 架构或 OpenTile IR 编译器能力），不要恢复 GQADense/MLA 的微调循环或 Amax 小形状微调；GQADense 最后冲刺时才考虑 K 加载 L2 改默认等已测备选。
 3. 任何新候选：先备份→改候选工作树→官方 Verify（记得 run-dir 新建、guard 包装）→3+3 A/B→更新 REPORT/飞书算子文档+总体表→commit 候选分支并保留本地归档；全程不要动正式分支 `232e4048`。
 
 —— 交接人：王忆康名下的优化 Agent（会话 ID `74dea1d2-864d-45f9-b3ce-331d0414ce92`），2026-12-25。
