@@ -1,0 +1,51 @@
+{
+  "op": "Mamba2FwdOp",
+  "caliber": "kernel-only + read-flush，逐 case，median-latency MBU",
+  "window": "2026-12-24 15:21 flip window (5 reps)",
+  "cases": [
+    {
+      "case": "mamba2-1p3b-float16",
+      "mbu_pct": 59.65,
+      "mfu_pct": 27.4
+    },
+    {
+      "case": "mamba2-1p3b-dt-bias-float16",
+      "mbu_pct": 58.68,
+      "mfu_pct": 27.4
+    },
+    {
+      "case": "mamba2-1p3b-init-float16",
+      "mbu_pct": 60.41,
+      "mfu_pct": 27.6
+    },
+    {
+      "case": "mamba2-1p3b-dt-bias-init-float16",
+      "mbu_pct": 60.19,
+      "mfu_pct": 27.3
+    },
+    {
+      "case": "mamba2-2p7b-bfloat16",
+      "mbu_pct": 45.36,
+      "mfu_pct": 23.4
+    },
+    {
+      "case": "mamba2-2p7b-dt-bias-bfloat16",
+      "mbu_pct": 45.73,
+      "mfu_pct": 23.5
+    },
+    {
+      "case": "mamba2-2p7b-init-bfloat16",
+      "mbu_pct": 47.01,
+      "mfu_pct": 23.7
+    },
+    {
+      "case": "mamba2-2p7b-dt-bias-init-bfloat16",
+      "mbu_pct": 47.66,
+      "mfu_pct": 23.8
+    }
+  ],
+  "mean": {
+    "mbu_pct": 53.09,
+    "mfu_pct": 25.5125
+  }
+}

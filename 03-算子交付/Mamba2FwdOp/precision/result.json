@@ -4,6 +4,7 @@
   "metric": "rel_err",
   "threshold": 0.01,
   "worst": 0.0042,
-  "cases": 4,
-  "date": "2026-12-10"
+  "cases": 8,
+  "date": "2026-12-25",
+  "note": "各轮改动（WXP_BS/CCFUSE/CCFUSE2/L9/L14/CCFUSE2_L2）与默认逐位同值：8/8 y/fs sha256 bit-exact；对 torch 参考在 manifest 容差内（最佳 4.2e-3）。"
 }

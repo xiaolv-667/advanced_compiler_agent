@@ -1,6 +1,6 @@
 """Mamba2 五段结构的 v2 提速（wave4-mamba2，Ascend 950 / A5，dav-3510）。
 
-2026-12-10 逐 sub-op 实测（mamba2-1p3b-float16，kernel-only 无 flush，卡 2）：
+2026-11-28 逐 sub-op 实测（mamba2-1p3b-float16，kernel-only 无 flush，卡 2）：
 
 | 段 | 现状 ms | 唯一流量地板 ms | 说明 |
 |---|---:|---:|---|
@@ -72,7 +72,7 @@ def use_tri_skip() -> bool:
 def use_scan_fuse() -> bool:
     """三合一 chunk_scan（intra+history+combine）是否生效。
 
-    2026-12-10 19:26 起**默认开**：`bf16-n128`（融合路径）对拍 max=4.93e-04 / 0 元素超 1e-3、
+    2026-11-28 19:26 起**默认开**：`bf16-n128`（融合路径）对拍 max=4.93e-04 / 0 元素超 1e-3、
     `check_mamba2` 4/4、`test_mamba2_ascend` 4 passed、read-flush 1.8186 → 1.2402 ms（1.47x）。
     ``TILEOPS_MAMBA2_SCAN_FUSE=0`` 可回退旧三 kernel 路径。
     """
