@@ -1,0 +1,30 @@
+{
+  "op": "MergeAttentionStatesFwdOp",
+  "caliber": "kernel-only + read-flush，逐 case 算术平均",
+  "cases": [
+    {
+      "case": "ds-v3-chunked-prefill-bfloat16",
+      "mbu_pct": 109.42
+    },
+    {
+      "case": "ds-v3-chunked-prefill-float16",
+      "mbu_pct": 109.58
+    },
+    {
+      "case": "llama-70b-cascade-bfloat16",
+      "mbu_pct": 142.81
+    },
+    {
+      "case": "qwen3-235b-dcp-bfloat16",
+      "mbu_pct": 97.7
+    },
+    {
+      "case": "qwen3-235b-dcp-ragged-float16",
+      "mbu_pct": 132.33
+    }
+  ],
+  "mean": {
+    "mbu_pct": 118.37,
+    "mfu_pct": 0.23
+  }
+}

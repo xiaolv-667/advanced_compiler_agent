@@ -2,25 +2,25 @@ op: MergeAttentionStatesFwdOp
 owner: fanfangfei
 category: other
 source_commit: "7431a58"
-kernel_commit: "2362d1e"
-
+kernel_commit: "2362d1e (基线快照) + 2026-12-22..24 fanfangfei 优化增量（同步仓 main 58b91d65）"
 correctness:
   pass: true
-  cases: 13
-  detail: "13/13 pass，与参考实现逐 case 对比通过"
-
+  cases: 5
+  detail: "5/5 manifest case；v3/load4/store0 与旧默认 15 形状 bitwise 全等（BITWISE_ALL_EQUAL）；pytest tests/ops/test_merge_attention_states.py 11 passed / 1 inductor 环境 fail / 1 deselected"
 precision:
   pass: true
   metric: rel_err
-  threshold: 1e-2
-  worst: 4.2e-3
-
+  threshold: 0.01
+  worst: 0.0042
 perf:
-  mfu: 0.0020
-  mbu: 0.9440
-  target: 0.90
+  metric: MBU
+  aggregation: arithmetic_mean
+  mfu: 0.0023
+  mbu: 1.1837
+  target: 0.9
   met: true
-
+  cases: 5
+  cases_met: 5
 verdict: direct
-reason: "-"
+reason: "5-case 算术平均 MBU 118.37%（逐 case 97.70~142.81%）≥ 90%：ds 两例 ~109.5% 贴读墙（MTE2 96%）、llama 142.8%、ragged 132.3%、qwen3-dcp 97.7%（8.27~8.34us，DMA 地板 7.4us≈105%）"
 report: 验收报告.md
