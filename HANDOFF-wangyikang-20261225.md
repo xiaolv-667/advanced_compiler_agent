@@ -1,5 +1,10 @@
 # 王忆康算子交接说明（2026-12-25）
 
+## 0. 个人仓库任务对接
+
+- 用户的个人交接/任务对接仓库：`https://github.com/xiaolangmin-cloud/tileops-950-handoff-20261124`（本地 `/home/developer/handoff-chatgpt-20261124`，main 分支）；已在本仓库 `AGENT_HANDOFF_20261225.md` 放置同一份交接说明 + 个人仓库对接约定 + 挂起任务草稿。
+
+
 > 给接手的新 Agent：先看第 1、2、3 节了解范围、当前结论和工作方式；第 4 节是每个算子的完整历史、采用/否决方案与复现路径；第 5 节是环境、工具、飞书文档和本地资料索引。本次交接覆盖王忆康名下仍由我们负责的 13 个算子；FusedMoE / FusedMoEExperts 已按用户 2026-12-24 要求移出我们的范围（已有人达标），吕盼豪的 SSDChunkCouplingFwdOp 不属我们。
 
 ## 1. 当前总览与最新策略
