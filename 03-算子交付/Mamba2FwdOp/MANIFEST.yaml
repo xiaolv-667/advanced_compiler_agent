@@ -2,25 +2,25 @@ op: Mamba2FwdOp
 owner: fanfangfei
 category: other
 source_commit: "7431a58"
-kernel_commit: "2362d1e"
-
+kernel_commit: "2362d1e (基线快照) + 2026-12-16..25 fanfangfei 优化增量（同步仓 main a87f9af6）"
 correctness:
   pass: true
-  cases: 4
-  detail: "4/4 pass，与参考实现逐 case 对比通过"
-
+  cases: 8
+  detail: "8/8 manifest case；各轮改动 8/8 y/fs sha256 逐位一致（bit-exact）；pytest tests/ops/test_mamba2_ascend.py tests/ops/test_mamba2_ascend_init_states.py 11 passed；tests/check_mamba2.py"
 precision:
   pass: true
   metric: rel_err
-  threshold: 1e-2
-  worst: 4.2e-3
-
+  threshold: 0.01
+  worst: 0.0042
 perf:
-  mfu: 0.1078
-  mbu: 0.2039
-  target: 0.90
+  metric: MBU
+  aggregation: arithmetic_mean
+  mfu: 0.2551
+  mbu: 0.5309
+  target: 0.9
   met: false
-
+  cases: 8
+  cases_met: 0
 verdict: failed
-reason: "CB/Cp 的 63× 读放大（327 MB 读 / 5.2 MB 唯一，占 59% 的 DMA），三条复用路径全封（Z3 预算 130.5 > 118 KB、G=2 实测 +27 µs、降 bm 的交换比 1:1.8）。"
+reason: "逐 case median-latency MBU 算术平均 53.09%（mean 口径受单样本离群影响 ~50.6%；干净窗 53.6~53.7%）：1.3b 四例 58.7~60.4%（scan X-load 带宽墙，L14 后 224us）、2.7b 四例 45.4~47.7%（AIV-vec 墙 94%）；WXP+scan 融合被 L1 640KB>512KB 与 1.3b 归属 +30% 量化否决"
 report: 验收报告.md

@@ -1,16 +1,9 @@
 {
-  "op": "Mamba2FwdOp",
-  "case": "",
-  "metric": "mean_device_busy_union_ms",
-  "latency_ms": 0.653,
-  "mfu_pct": 10.78,
-  "mbu_pct": 20.39,
+  "mfu": 25.5125,
+  "mbu": 53.09,
   "target": 0.9,
   "met": false,
-  "denominator": {
-    "peak_tflops": 371.4,
-    "hbm_gbps": 1563.0
-  },
-  "repeats": 5,
-  "flush": "read"
+  "caliber": "算术平均（该算子全部 8 个 benchmark case 逐 case MBU/MFU 的算术平均；kernel-only + read-flush，5 repeats）",
+  "note": "本表用 median-latency MBU（稳健口径；mean 口径易被单样本离群拉低：同窗 mean ~50.6~51.8%，干净窗 median 53.6~53.7%）",
+  "window": "2026-12-24 15:21 flip 窗口（卡4，5 reps，peak read 1620.2→1615.0 GB/s）；干净窗 2026-12-25 00:25 A0/A1 median 53.726/53.592"
 }
