@@ -11,5 +11,6 @@
 - 精度门：`--level all` L0 9/9、L1 8/8、L2 4/4、boundary 10/10 全过，`max_diff=0.125`。
 - 逐 case 优化来源：perf10 row-panel 组合双缓冲；perf11 persistent 组合双缓冲；perf12 half-panel 重块静态展开 + 每任务 L1 staging/MTE2 预取 + 局部 zh=16；perf13 persistent 角块 SimdVF + 局部 zh=16；perf17 三路径 C/B GM→L1 L2 缓存提示（row_panel / persistent `NOTALLOC_KEEP`，half_panel C `NOTALLOC_KEEP` / B `NORMAL_PREF`）。
 - 完整逐 case 数据：`perf.json`；perf17 原始 A/B、生成码核对与日志：`tilelang-mlir-ascend-950/examples/ssd_chunk_coupling_perf17/perf_opt/`（`opt_log.md`、`perf_records.jsonl`、`profiles/final_mbu_summary.json`、`profiles/wl123_l2hints.json`、`profiles/wl12_l2hints_r9.json`）；调优日志：`opt_log.md`。
+- 完整调优路线（Stage 3 基线 → perf17，含 perf8/9/14/15/16 无提升轮）：`../perf_opt/调优路线.md`。
 - **历史 perf13（旧部署件 `256677b3…`）**：3 次生产 msprof 报告中位 5.143 / 7.336 / 35.192 µs，MBU 50.97 / 71.47 / 134.08%，算术平均 85.51%、加权 115.48%；仍保留在 git 历史与 `opt_log.md`。
 - **口径与限制**：perf17 数据来自 msopprof 同窗口交错 A/B，尚未跑正式 3 次生产 msprof 与锁频 Verify；MFU 按同一 FLOPs 与 perf17 新耗时推导（MFU ∝ 1/t）；GPU 同 shape/同 dtype 参考实现对照仍缺（本机无 GPU）。
