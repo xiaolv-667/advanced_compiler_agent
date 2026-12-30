@@ -2,11 +2,11 @@
   "operator": "PagedKVCacheWriteFwdOp",
   "owner": "lvpanhao",
   "route": "OpenTileIR",
-  "stage": "correctness",
+  "stage": "optimization",
   "status": "review",
-  "summary": "OpenTileIR 路线；基于 opentile-seven 8d0f1ed 的 kv_cache_ops.py 优化 paged_kv_write：融合 K/V 写入（内核数 3→1）、去掉 slot 转换内核、RW/BLOCK 编译期化并按 rw 选块。官方 7/7 例（含 2 例 FP8）Exact 校验通过，max_abs_err=0。开发环境 A/B 延迟 63.1→33.1µs、平均 MBU 6.36→13.22%（非标准计时证据）；S3 性能实测待标准环境补齐。",
-  "next": "在标准 CANN 9.2.0 / Python 3.12.9 + TileLang 0.1.15 环境按 3/15 协议补 7 例 measured 记录与 environment.json，继续优化 FP8 编码与 prefill 带宽后申请 S3/S4。",
+  "summary": "OpenTileIR 路线；优化 paged_kv_write：融合 K/V 写入（内核数 3→1）、去掉 slot 转换内核、RW/BLOCK 编译期化并按 rw 选块。标准环境（CANN 9.2.0 / Python 3.12.9 / torch 2.13.0+cpu / torch_npu 2.13.0.rc1 / TileLang 0.1.15）官方 3/15 采集 7 例 measured，官方 7/7 Exact 校验通过，平均 MBU 12.279%（目标 90%），延迟 1.6~114µs。",
+  "next": "继续优化 FP8 编码与 prefill/小用例启动开销，目标是提升平均 MBU 后再重采 3/15 证据。",
   "blocker": "",
   "candidate_sha256": "ad1f29291bda2cd43d61ab345e4a0acd58ef566cadb33a934c648ef64213ce90",
-  "results_sha256": "b8562b3762e833036eedef87700afa85c2cd43418b60f9f18e86fbb341286778"
+  "results_sha256": "535576f27e01cf577ef77d3a966584a417cce806bd78bce858b861cb307f046e"
 }
