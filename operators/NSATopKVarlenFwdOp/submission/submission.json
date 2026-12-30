@@ -1,11 +1,11 @@
 {
   "operator": "NSATopKVarlenFwdOp",
-  "owner": "duanyingjun",
-  "route": "AscendNPU-IR",
+  "owner": "lvpanhao",
+  "route": "OpenTileIR",
   "stage": "migration",
   "status": "review",
-  "summary": "12-04 版 NSA varlen top-k attention 移植实现（nsa_topk_varlen.py，依赖 nsa_common）。历史开发口径 10 例 MFU events 3.314% / cont 4.087%，MBU events 7.32% / cont 9.81%（旧峰值）；最好 prefill-long-context 7.31%，差 11.6× 到 90%。尚未按新规范复测。",
-  "next": "在官方环境验证 10 例并先计时 prefill-long-context-bfloat16、prefill-8x1k-bfloat16；确认新口径差距后按计划转 OpenTileIR。",
+  "summary": "OpenTileIR 路线 S1 迁移：收录 Triton + OpenTile 实现（candidate/linear.py, candidate/nsa_ops.py），由 OpenTileAS 编译到 Ascend 950PR；尚未在新仓 950PR 环境复验。",
+  "next": "按官方 10 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑 Verify 与 3/15 采样，再按结果升级 S2/S3。",
   "blocker": "",
-  "candidate_sha256": "f5ee02dd3c7e605a58db8a765faa2196f976aaca59a7b39829c785ba17c3d63a"
+  "candidate_sha256": "b46878de52eac25718e4c9d1eaa2bcb5d3804771fa7dfb40a678e85c3b71ef92"
 }
