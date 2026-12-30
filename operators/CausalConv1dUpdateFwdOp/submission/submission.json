@@ -1,12 +1,11 @@
 {
   "operator": "CausalConv1dUpdateFwdOp",
-  "owner": "fanfangfei",
-  "route": "AscendNPU-IR",
-  "stage": "optimization",
-  "status": "active",
-  "summary": "默认链提交包（候选 6 文件）。共享 kernels/ascend/__init__.py 未改（SMALL=1、F16H2=1）。causal_conv_small.py 的 B64_OPT 默认 2：对齐 bf16 width-4 batch=64 → causal_conv_b64opt2.py（两步静态 64 行 bf16 pair，bfloat16x2 packed，两套 UB 缓冲重叠 VF/DMA；=1 回退单步 b64opt）。causal_conv_f16h2.py 的 F16H2_STATIC 默认 1：对齐 fp16 width-4 batch=64 → causal_conv_f16h2_static.py（静态 64 行，float16x2→float32x2 packed，无守卫/版本计数；=0 回退）。两臂 bit-exact。卡 6 新协议两轮4/4 正确，采用 r2 61.2858%：b64 68.076%、qwen3 78.029%、b1 3.719%、b256 95.320%；上版 60.6958%→61.2858%，<90 ⇒ S3。",
-  "next": "1) b64 68.1%：两步静态把 VF 藏进 DMA，A/B/A +3.7pp；ablate 地板 4.5µs（launch ~1.7µs+copy peak），再压空间小；2) qwen3 78.0%：同窗 ablate 6.6–6.9µs，空 56 块 kernel 1.73µs + 8.45MB/copy-peak 4.24µs ⇒ 理论地板 ~5.97µs/88.5%，90%（5.87µs）不可达；W 8× 重复（真实 9.02MB）与 cg/rb 重排无收益；3) b1 3.7% 为 ~2.3µs launch/同步地板；4) 保持 S3，4 例均值 ≥90 才评审 S4；5) 回退门见 README。",
+  "owner": "lvpanhao",
+  "route": "OpenTileIR",
+  "stage": "migration",
+  "status": "review",
+  "summary": "OpenTileIR 路线 S1 迁移：收录 Triton + OpenTile 实现（candidate/conv1d.py），由 OpenTileAS 编译到 Ascend 950PR；尚未在新仓 950PR 环境复验。",
+  "next": "按官方 4 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑 Verify 与 3/15 采样，再按结果升级 S2/S3。",
   "blocker": "",
-  "candidate_sha256": "82c7ad77c59ad5d82b4baf0d1f55b462a9689bbbefcd116cf38d2d3e5a7197f5",
-  "results_sha256": "09f991aeddfd1938bf7841db3aef486a7dcca49b5ea4dc611fdfa04af1280921"
+  "candidate_sha256": "c5eb47022f773016d888ae8aa30f248e482812134b354cd6f5cdba30e9e4ce5b"
 }
