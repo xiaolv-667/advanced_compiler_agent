@@ -1,11 +1,11 @@
 {
   "operator": "SSDChunkScanFwdOp",
-  "owner": "duanyingjun",
-  "route": "AscendNPU-IR",
+  "owner": "lvpanhao",
+  "route": "OpenTileIR",
   "stage": "migration",
   "status": "review",
-  "summary": "12-08 版 SSD chunk scan 实现（chunks.py）：weight + 单混合内核融合 intra/history/combine（双 L0C 累加器），同进程 A/B 对库内 8.02×。历史开发口径 4 例 MFU events 8.653% / cont 8.894%，MBU 26.481%/27.223%（旧峰值）；roofline 上限 32.5–32.9%。尚未按新规范复测。",
-  "next": "在官方环境验证 4 例（mamba2-780m-bfloat16、mamba2-2p7b-bfloat16、mamba2-1p3b-float16 等）并按 3/15/1 GiB 计时；确认新口径后按计划转 OpenTileIR。",
+  "summary": "OpenTileIR 路线 S1 迁移：收录 Triton + OpenTile 实现（candidate/linear.py, candidate/ssd_scan.py），由 OpenTileAS 编译到 Ascend 950PR；尚未在新仓 950PR 环境复验。",
+  "next": "按官方 4 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑 Verify 与 3/15 采样，再按结果升级 S2/S3。",
   "blocker": "",
-  "candidate_sha256": "30168a56ad1df5a16b5f3e43eed8c431c84a6bb6abf3a9475e52104b18d87709"
+  "candidate_sha256": "c3a85fbc32de7fd639d8aa5f816310bd3ade49dfff76a476f0f74ff79f354aab"
 }
