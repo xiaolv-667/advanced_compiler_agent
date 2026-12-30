@@ -1,12 +1,11 @@
 {
   "operator": "SSDStatePassingFwdOp",
-  "owner": "fanfangfei",
-  "route": "AscendNPU-IR",
-  "stage": "optimization",
-  "status": "active",
-  "summary": "当前默认链：route(chunks<=16 整平面 SimdVF / >16 tuned depth32) + L2 store=0 + 1p3b 双 head work/fast_exp + 2p7b tuned L2 + X/A/Init load=4 + flat blocks=256；候选为 14 个 mamba/ssd_passing*.py，激活门在共享 kernels/ascend/__init__.py，未随 candidate（公共改动另提）。卡 6 用官方 verify + ProfilerTimer(3/15/1GiB, development-only-unlocked) 测 6 例 3 轮，选污染最少轮：正确性 6/6（2/2 输出），均值 MBU 63.45%；1p3b 四例 17–24%（launch 地板+三段串行锁死），2p7b 144.86%、flat 148.99%（已超读墙）。",
-  "next": "1) 独占/锁频窗口用同一驱动复测 6 例，并做默认 vs 交付版同窗 A/B/A；2) 对 2p7b 做逐段消融、flat 研究 9.14 轮尾波，1p3b 评估 90% 目标的结构性豁免；3) 把共享 kernels/ascend/__init__.py 的 env 门作为公共改动单独提评审；4) 补多 seed 与非官方 shape 验证。",
+  "owner": "lvpanhao",
+  "route": "OpenTileIR",
+  "stage": "migration",
+  "status": "review",
+  "summary": "OpenTileIR 路线 S1 迁移：收录 Triton + OpenTile 实现（candidate/linear.py, candidate/ssd_ops.py），由 OpenTileAS 编译到 Ascend 950PR；尚未在新仓 950PR 环境复验。",
+  "next": "按官方 6 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑 Verify 与 3/15 采样，再按结果升级 S2/S3。",
   "blocker": "",
-  "candidate_sha256": "6cbc0d08eb7e08e5358bfbf80c8b00b03dc87aa2d267e73791eea1a8fb4c5a8b",
-  "results_sha256": "92fbd2f422661551d005d1c68e964623aab198e71db4c0e7f66d3c13a84d3b7b"
+  "candidate_sha256": "cef7e3b3ef23fed3878eba817b849153f1a4b8b82ead86e91cfd675a411fa55f"
 }
