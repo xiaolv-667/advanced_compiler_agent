@@ -1,12 +1,11 @@
 {
   "operator": "MHCPostFwdOp",
-  "owner": "guoyihua",
-  "route": "AscendNPU-IR",
-  "stage": "optimization",
-  "status": "active",
-  "summary": "S3 性能优化（开发口径）：3/3 正确且已测，max_abs_err 均为 0；平均 MBU 3.552%、MFU 0.006%，距 MBU 90% 目标差 86.448 个百分点。已更新为最终生产 mhc_post.py（md5 de36078d）。",
-  "next": "保持当前最终生产实现并记录极小流量/launch floor 瓶颈；后续评估跨核融合、形状特化或转 OpenTileIR，等待正式锁频协议复测。",
+  "owner": "lvpanhao",
+  "route": "OpenTileIR",
+  "stage": "migration",
+  "status": "review",
+  "summary": "OpenTileIR 路线 S1 迁移：收录 Triton + OpenTile 实现（candidate/mhc.py），由 OpenTileAS 编译到 Ascend 950PR；尚未在新仓 950PR 环境复验。",
+  "next": "按官方 3 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑 Verify 与 3/15 采样，再按结果升级 S2/S3。",
   "blocker": "",
-  "candidate_sha256": "ad9ddde1470b3f7b4b025e831de3a24c70bb08fb350c612915aabd0af2181ec8",
-  "results_sha256": "1ecd4226fe7a143c44ef690033350a470e0e01df2d272bac6774534285850ddc"
+  "candidate_sha256": "d4951919e159d6c20bf74ca9340c5af845cf4c8553a7b586be394a3dee3bf6f3"
 }
