@@ -2,11 +2,11 @@
   "operator": "EngramDecodeFwdOp",
   "owner": "lvpanhao",
   "route": "OpenTileIR",
-  "stage": "correctness",
+  "stage": "optimization",
   "status": "review",
-  "summary": "OpenTileIR 路线；基于 opentile-seven 8d0f1ed 的 engram.py 优化 engram_decode：融合 K/V matvec（2D 分块+直接 dtype 舍入）并合并 step 与 new_state 写入（原 7 个内核减为 2 个，去掉 vhat_n 中间缓冲）。官方 3/3 例 Verify 通过，max_abs_err≤0.00048828125。开发环境 A/B 平均延迟 33.09→23.48µs（约 −29%），非标准计时证据；S3 性能实测待标准环境补齐。",
-  "next": "在标准 CANN 9.2.0 / Python 3.12.9 + TileLang 0.1.15 环境按 3/15 协议补 3 例 measured 记录，并评估进一步并行化 matvec，再申请 S3/S4。",
+  "summary": "OpenTileIR 路线；优化 engram_decode：融合 K/V matvec 与 step/new_state（内核数 7→2，去掉 vhat_n 缓冲）。已用标准环境（CANN 9.2.0 / Python 3.12.9 / torch 2.13.0+cpu / torch_npu 2.13.0.rc1 / TileLang 0.1.15）按官方 3/15 协议采集 3 例 measured：官方 3/3 Verify 通过，平均 MBU 2.834%（目标 90%），延迟 18.5/30.6/21.4µs。",
+  "next": "继续优化 matvec 并行度与内核启动开销，争取提高小批量用例的 MBU，再重新采集 3/15 证据。",
   "blocker": "",
   "candidate_sha256": "8cc80d421ff3f2f8f12147ba3264b97db6a76697180b40871c87a6a99ca9059b",
-  "results_sha256": "136cad77b4fd5c644989c314762ce6cc8c6c18d970091aa5da75a3c2e2d7e1fc"
+  "results_sha256": "d6e481cf16eae562fc39292fa93e1558f89c0eb4905ea51ca5e8aea66d83b5c2"
 }

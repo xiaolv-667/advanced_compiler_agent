@@ -1,29 +1,38 @@
 {
   "device": "Ascend950PR_9579",
-  "python": "3.12.16 (main, Nov 23 2026, 03:38:16) [GCC 11.4.0]",
+  "python": "3.12.9 (main, Dec 29 2026, 02:26:10) [GCC 11.4.0]",
   "torch": "2.13.0+cpu",
   "torch_npu": "2.13.0.rc1",
-  "tilelang": "not-installed",
+  "tilelang": "0.1.15",
   "cann": {
-    "CANN": "9.2.1",
-    "RUNTIME": "9.2.1",
-    "COMPILER": "9.2.1",
-    "TOOLKIT": "9.2.1",
-    "OPP": "9.2.1",
+    "CANN": "9.2.0",
+    "RUNTIME": "9.2.0",
+    "COMPILER": "9.2.0",
+    "TOOLKIT": "9.2.0",
+    "OPP": "9.2.0",
     "DRIVER": "25.7.rc1.10"
   },
-  "source_sha256": "b39b949d09df644e54073b718abcb83e9ec4bfac8a2ff94ec0e5e3bb0a7b5000",
+  "source_sha256": "58a97e5a767141b637399ee1dd1b018c772f50d504b46113a69fadbb0a06216b",
   "artifact_sha256": "8cc80d421ff3f2f8f12147ba3264b97db6a76697180b40871c87a6a99ca9059b",
-  "protocol": "official-case-verify-only",
-  "metric": "",
-  "warmup": null,
-  "repeats": null,
-  "flush_bytes": null,
-  "mbu_peak": null,
-  "mfu_peak": null,
+  "protocol": "development-only-unlocked",
+  "metric": "mean_device_busy_union_ms",
+  "warmup": 3,
+  "repeats": 15,
+  "flush_bytes": 1073741824,
+  "mbu_peak": 1600000000000.0,
+  "mfu_peak": 378470400000000.0,
   "selected": [
-    ["EngramDecodeFwdOp", "serving-b1-float16"],
-    ["EngramDecodeFwdOp", "serving-b4-float16"],
-    ["EngramDecodeFwdOp", "serving-b8-bfloat16"]
+    [
+      "EngramDecodeFwdOp",
+      "serving-b1-float16"
+    ],
+    [
+      "EngramDecodeFwdOp",
+      "serving-b4-float16"
+    ],
+    [
+      "EngramDecodeFwdOp",
+      "serving-b8-bfloat16"
+    ]
   ]
 }
