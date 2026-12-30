@@ -100,18 +100,21 @@ def _gather_rows(Dst, Cache, Table, Cu, Starts, Scale, B, RW, PS, W,
 def paged_kv_write(k, v, k_pages, v_pages, slot_mapping, k_scale=None, v_scale=None):
     kc = k.contiguous()
     vc = v.contiguous()
-    slots = slot_mapping.to(torch.int32).contiguous()
+    slots = slot_mapping.contiguous()
     n, h_kv, d = kc.shape
     rw = h_kv * d
     fp8 = k_pages.dtype == torch.float8_e4m3fn
-    has_scale = k_scale is not None
-    grid = (n, triton.cdiv(rw, 1024))
-    for page, src, scale in ((k_pages, kc, k_scale), (v_pages, vc, v_scale)):
-        if fp8:
-            sc = scale.contiguous() if scale is not None else slots
-            _write_fp8[grid](page.view(torch.uint8), src, slots, sc, rw, 1024, has_scale)
-        else:
-            _write_copy[grid](page, src, slots, rw, 1024)
+    has_k = k_scale is not None
+    has_v = v_scale is not None
+    block = min(1024, triton.next_power_of_2(max(1, rw)))
+    grid = (n, triton.cdiv(rw, block))
+    if fp8:
+        ks = k_scale.contiguous() if has_k else slots
+        vs = v_scale.contiguous() if has_v else slots
+        _write_kv_fp8[grid](k_pages.view(torch.uint8), v_pages.view(torch.uint8),
+                            kc, vc, slots, ks, vs, rw, block, has_k, has_v)
+    else:
+        _write_kv_copy[grid](k_pages, v_pages, kc, vc, slots, rw, block)
     return k_pages, v_pages
 
 
@@ -170,6 +173,46 @@ def _fp8_encode(y, BLOCK: tl.constexpr):
     bits = tl.where(sub, bsub, bnorm)
     bits = tl.where(a == 0.0, 0, bits)
     return (bits + tl.where(yc < 0.0, 128, 0)).to(tl.uint8)
+
+
+@triton.jit
+def _write_kv_copy(PageK, PageV, SrcK, SrcV, Slots, RW: tl.constexpr, BLOCK: tl.constexpr):
+    n = tl.program_id(0)
+    j = tl.program_id(1) * BLOCK + tl.arange(0, BLOCK)
+    m = j < RW
+    slot = tl.load(Slots + n).to(tl.int32)
+    ok = (slot >= 0) & m
+    off = n * RW + j
+    kk = tl.load(SrcK + off, m, 0)
+    vv = tl.load(SrcV + off, m, 0)
+    dst = slot * RW + j
+    tl.store(PageK + dst, kk, ok)
+    tl.store(PageV + dst, vv, ok)
+
+
+@triton.jit
+def _write_kv_fp8(PageK, PageV, SrcK, SrcV, Slots, ScaleK, ScaleV,
+                  RW: tl.constexpr, BLOCK: tl.constexpr,
+                  HAS_SCALE_K: tl.constexpr, HAS_SCALE_V: tl.constexpr):
+    n = tl.program_id(0)
+    j = tl.program_id(1) * BLOCK + tl.arange(0, BLOCK)
+    m = j < RW
+    slot = tl.load(Slots + n).to(tl.int32)
+    ok = (slot >= 0) & m
+    off = n * RW + j
+    rawk = tl.load(SrcK + off, m, 0).to(tl.float32)
+    rawv = tl.load(SrcV + off, m, 0).to(tl.float32)
+    sck = 1.0
+    scv = 1.0
+    if HAS_SCALE_K:
+        sck = tl.load(ScaleK)
+    if HAS_SCALE_V:
+        scv = tl.load(ScaleV)
+    kk = _fp8_encode(rawk / sck, BLOCK)
+    vv = _fp8_encode(rawv / scv, BLOCK)
+    dst = slot * RW + j
+    tl.store(PageK + dst, kk, ok)
+    tl.store(PageV + dst, vv, ok)
 
 
 @triton.jit
