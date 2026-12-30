@@ -4,9 +4,9 @@
   "route": "OpenTileIR",
   "stage": "optimization",
   "status": "review",
-  "summary": "OpenTileIR 路线；优化 engram_gate_conv_bwd：合并 _egb_weights/_egb_dconvw 为按行分段并行累加 _egb_part + 低 UB 循环归约 _egb_reduce。标准环境（CANN 9.2.0/Python 3.12.9/torch 2.13.0+cpu/torch_npu 2.13.0.rc1/TileLang 0.1.15）官方 3/15 采集 4 例 measured，官方 4/4 Verify 通过，平均 MBU 1.073%（目标 80%），延迟 29.1/51.1/48.6/112.0µs。",
-  "next": "继续优化 _egb_part/_egb_reduce 并行度与分段数，提升平均 MBU 后重采 3/15 证据。",
+  "summary": "OpenTileIR 路线；优化 engram_gate_conv_bwd：合并 _egb_weights/_egb_dconvw 为自适应分段并行的 _egb_part + 分块 2D 向量化 _egb_reduce（CHUNK_S=8）。标准环境官方 3/15 采集 4 例 measured，4/4 Verify 通过，平均 MBU 1.238%（目标 80%），延迟 26.65/44.55/41.13/96.65µs。",
+  "next": "继续优化 _egb_part 的访存复用和 _egb_fwd/_egb_grads 并行度，提升平均 MBU 后重采 3/15 证据。",
   "blocker": "",
-  "candidate_sha256": "c1b174f7e4336b67ee6218ad3c51def24e9c5571ca7b5949a4fe8aaab1ae507c",
-  "results_sha256": "723ee3848b442d674718307a433a836175dd2bf71869fb612daa8cbe80bffccd"
+  "candidate_sha256": "ddd512eb61ac10023358b8df458e97270275b0bb6afd20d8091d057257ac734f",
+  "results_sha256": "b1d5561e8678cbf43930fee1156e56ed0631484b7963eb0e7bcce77a6fb39e0a"
 }

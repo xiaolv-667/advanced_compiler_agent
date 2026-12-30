@@ -370,7 +370,8 @@ def _egb_part(H, K, Hn, Kn, Vh, Dvn, Gc, Vn, dDot, Rrh, Rrk, Rrv,
 
 
 @triton.jit
-def _egb_reduce(WHp, WVp, DCWp, WH, WV, DCW, S, D, BLOCK: tl.constexpr):
+def _egb_reduce(WHp, WVp, DCWp, WH, WV, DCW, S, D,
+                CHUNK_S: tl.constexpr, BLOCK: tl.constexpr):
     d = tl.program_id(0) * BLOCK + tl.arange(0, BLOCK)
     m = d < D
     ah = tl.zeros((BLOCK,), tl.float32)
@@ -379,13 +380,17 @@ def _egb_reduce(WHp, WVp, DCWp, WH, WV, DCW, S, D, BLOCK: tl.constexpr):
     w1 = tl.zeros((BLOCK,), tl.float32)
     w2 = tl.zeros((BLOCK,), tl.float32)
     w3 = tl.zeros((BLOCK,), tl.float32)
-    for s in range(S):
-        ah += tl.load(WHp + s * D + d, m, 0.0)
-        av += tl.load(WVp + s * D + d, m, 0.0)
-        w0 += tl.load(DCWp + (s * 4 + 0) * D + d, m, 0.0)
-        w1 += tl.load(DCWp + (s * 4 + 1) * D + d, m, 0.0)
-        w2 += tl.load(DCWp + (s * 4 + 2) * D + d, m, 0.0)
-        w3 += tl.load(DCWp + (s * 4 + 3) * D + d, m, 0.0)
+    for c in range(tl.cdiv(S, CHUNK_S)):
+        ss = c * CHUNK_S + tl.arange(0, CHUNK_S)
+        ms = (ss < S)[:, None] & m[None, :]
+        off_w = ss[:, None] * D + d[None, :]
+        ah += tl.sum(tl.load(WHp + off_w, ms, 0.0), 0)
+        av += tl.sum(tl.load(WVp + off_w, ms, 0.0), 0)
+        off_c = ss[:, None] * (4 * D) + d[None, :]
+        w0 += tl.sum(tl.load(DCWp + 0 * D + off_c, ms, 0.0), 0)
+        w1 += tl.sum(tl.load(DCWp + 1 * D + off_c, ms, 0.0), 0)
+        w2 += tl.sum(tl.load(DCWp + 2 * D + off_c, ms, 0.0), 0)
+        w3 += tl.sum(tl.load(DCWp + 3 * D + off_c, ms, 0.0), 0)
     tl.store(WH + d, ah, m)
     tl.store(WV + d, av, m)
     tl.store(DCW + 0 * D + d, w0, m)
@@ -423,7 +428,7 @@ def engram_gate_conv_bwd(dY, H, k, v, rms_w_h, rms_w_v, conv_w, vhat, alpha,
     wh = torch.empty(d_dim, dtype=torch.float32, device=hc.device)
     wv = torch.empty_like(wh)
     dcw = torch.empty((4, d_dim), dtype=torch.float32, device=hc.device)
-    per = 4
+    per = 1 if rows <= 64 else (2 if rows <= 160 else 4)
     ns = triton.cdiv(rows, per)
     blk2 = min(256, block)
     whp = torch.empty((ns, d_dim), dtype=torch.float32, device=hc.device)
@@ -439,5 +444,5 @@ def engram_gate_conv_bwd(dY, H, k, v, rms_w_h, rms_w_v, conv_w, vhat, alpha,
         hc, kc, hn, kn, vh, dvn, gc, vn, ddot, rrh, rrk, rrv,
         whp, wvp, dcwp, rows, t_len, d_dim, per, blk2)
     _egb_reduce[(triton.cdiv(d_dim, blk2),)](
-        whp, wvp, dcwp, wh, wv, dcw, ns, d_dim, blk2)
+        whp, wvp, dcwp, wh, wv, dcw, ns, d_dim, 8, blk2)
     return dh, dk, dv, wh, wv, dcw
