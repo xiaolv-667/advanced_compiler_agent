@@ -1,12 +1,11 @@
 {
   "operator": "GLARecurrentFwdOp",
-  "owner": "fanfangfei",
-  "route": "AscendNPU-IR",
-  "stage": "optimization",
-  "status": "active",
-  "summary": "GLARecurrentFwdOp 默认链：b1-h64 → ascend-glabf16b2a（asc_vf_call 异步 VF），其余 7 例 → ascend-glabf16b2（bf16 state+readout，8 向量指令/行）；L2 store=0（b1-h8/h16 用默认 4）。2026-12-27 卡5 官方 3/15/1GiB r1 均值 MBU 81.3862%（距 90% 差 8.61pp），8/8 验证（max_abs 1.953e-3），r2 受污染 76.6143% 保留。新门 TILEOPS_GLA_VFASYNC_ALL 默认 0 支持全 b1：A/B 证明 h8~h48 推广无收益（b8 中性），仅 h64 异步 15-rep 约 +1pp（远弱于 12-24 的 +3.7pp）、5-rep 为负；保持 h64-only、未翻默认。candidate 8 个 GLA 模块，共享 __init__.py 未随包。",
-  "next": "下一步：① 公共 PR 把 register_ascend_postproc 从 import 期全局副作用收紧到仅 b2a 自身编译（fresh cache 下 r1 的 16/16 次编译全被改写为异步，路由 h64-only 名不副实；卡5 A/B 显示同步 b2 均值高 0.6~1.0pp）；② 独占锁频窗口复测 h64 VFASYNC 与 bf16b2，升 protocol 到 locked-v1；③ 90% 仍需打破 b1 的 load→VF→store 串行链或 b8 尾波/聚合 DMA 顶（结构上限约 82%，b8-h32 本轮 132.1%）。",
+  "owner": "lvpanhao",
+  "route": "OpenTileIR",
+  "stage": "migration",
+  "status": "review",
+  "summary": "OpenTileIR 路线 S1 迁移：收录 Triton + OpenTile 实现（candidate/recurrent_ops.py），由 OpenTileAS 编译到 Ascend 950PR；尚未在新仓 950PR 环境复验。",
+  "next": "按官方 8 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑 Verify 与 3/15 采样，再按结果升级 S2/S3。",
   "blocker": "",
-  "candidate_sha256": "0e3e881717745a71293307b96101adc03634021e387f5f70b12651e69651e278",
-  "results_sha256": "2fe09cd1b2fdcb92c69698dc208260bbb781db53465939311e18874782a47b4c"
+  "candidate_sha256": "5fe0e72117d0c9310b8670cd04e8f45e8dae3381691fcf5f6bdc80e2b1a5bca8"
 }
