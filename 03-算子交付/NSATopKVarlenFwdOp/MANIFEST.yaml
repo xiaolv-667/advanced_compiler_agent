@@ -1,27 +1,24 @@
-# 算子交付清单（MANIFEST）
 op: NSATopKVarlenFwdOp
 owner: duanyingjun
 category: other
-source_commit: "TileOPs 库内 Ascend 参考实现（移植基线）"
-kernel_commit: "TileOPs-ascend950-v010 仓库 HEAD（delivery branch feat/op-NSATopKVarlenFwdOp）"
-
+source_commit: "dd133fc713578cbdba4bc8ae6916344bcdc41b7b"
+kernel_commit: "A40 (SHA-256 a651add185bc20a9c99b07e7cd7d525d625b789db49fed51dbc9ccae1e38d085)"
 correctness:
   pass: true
   cases: 10
-  detail: "tests/ops/test_nsa_ascend.py → 34 passed（2026-12-10）；bench 10/10 verified"
-
+  detail: "2026-12-22，10/10 公开用例通过，31 项 pytest 和 12 项偏斜长度及同分检查通过"
 precision:
   pass: true
   metric: rel_err
-  threshold: 0.01
-  worst: 0.0
-
+  threshold: 0.00001
+  detail: "按选中块分数校验，rtol=1e-5，atol=1e-6，允许同分下的有效索引差异"
 perf:
-  mfu: 0.03314
-  mbu: 0.0732
+  metric: MFU
+  aggregation: arithmetic_mean
+  mfu: 0.09574813
+  mbu: 0.32682053
   target: 0.90
   met: false
-
 verdict: exempt
-reason: "roofline 随用例 16.6%–100%；long-context 7.31%（22.1 TFLOP/s）距 90% 11.6×，属实现差距；库内无同口径 GPU 基线，按豁免路径提交并标注待补。"
+reason: "沿用原豁免路径。FFTS 十例合计 1.880167 ms，较同口径基线加速 3.33 倍。平均 MFU 9.57%，长上下文受归一化和排名限制，未达 90%，缺同口径 GPU 对照。"
 report: 验收报告.md

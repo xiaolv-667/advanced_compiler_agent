@@ -1,14 +1,48 @@
 {
   "metric": "rel_err",
-  "threshold": 0.01,
-  "worst": 0.0,
-  "detail": "输出与参考逐 bit 相同（prefill-4x1k / prefill-ragged 两例 exact=True）；本机无 GPU，GPU-vs-NPU 比对待补",
+  "threshold": 1e-05,
+  "atol": 1e-06,
+  "detail": "按选中块的重要性分数比较。同分时允许不同合法索引。索引绝对差不代表分数误差，未记录分数最大相对误差。",
   "cases": {
+    "prefill-8x1k-float16": {
+      "verified": true,
+      "index_max_abs_diff": 0.0
+    },
+    "prefill-8x1k-bfloat16": {
+      "verified": true,
+      "index_max_abs_diff": 0.0
+    },
     "prefill-4x1k-float16": {
-      "exact": true
+      "verified": true,
+      "index_max_abs_diff": 0.0
+    },
+    "prefill-4x1k-bfloat16": {
+      "verified": true,
+      "index_max_abs_diff": 0.0
     },
     "prefill-ragged-float16": {
-      "exact": true
+      "verified": true,
+      "index_max_abs_diff": 32.0
+    },
+    "prefill-ragged-bfloat16": {
+      "verified": true,
+      "index_max_abs_diff": 0.0
+    },
+    "prefill-long-context-float16": {
+      "verified": true,
+      "index_max_abs_diff": 129.0
+    },
+    "prefill-long-context-bfloat16": {
+      "verified": true,
+      "index_max_abs_diff": 65.0
+    },
+    "prefill-wide-gqa-float16": {
+      "verified": true,
+      "index_max_abs_diff": 0.0
+    },
+    "prefill-wide-gqa-bfloat16": {
+      "verified": true,
+      "index_max_abs_diff": 0.0
     }
   }
 }
