@@ -1,12 +1,11 @@
 {
   "operator": "Mamba2FwdOp",
-  "owner": "fanfangfei",
-  "route": "AscendNPU-IR",
-  "stage": "optimization",
-  "status": "active",
-  "summary": "当前默认链（op 专属 mamba2_fwd.py 首次 forward 装门，全部默认开）：DIRECT/PIPE/NOY + cumsum_v3 + tri4 scan + BAL/WX2/WXG/WXP/WXP_L1/WXP_BS/L2/L3/CCFUSE/L6/L8/L9/L14/CCFUSE2/CCFUSE2_L2；候选 23 文件（1 ops + 22 mamba 内核），共享 kernels/ascend/__init__.py 无 Mamba2 env 门、未入 candidate。卡 6 官方 verify + ProfilerTimer(3/15/1GiB, development-only-unlocked) 8 例 6 轮，选污染最少轮：正确性 8/8（y/final_states 2/2），8 例等权均值 MBU 49.54%（1.3b 四例 56.39%，2.7b 四例 42.68%），未达 90% ⇒ S3 active。",
-  "next": "1) 1.3b 四例 52–59%：90% 目标延迟 145.6µs < scan unique HBM 契约 X 67.1+Pv 33.55+Y fp32 134.2MB（234.8MB）在 1.6e12 满带宽的 146.8µs，算术不可达；2) 2.7b 四例 39–45%：AIV-vec 利用率 ~94%（nd2nz scatter/vsstb），下一步 T.simd 多块步长 NZ store 或 K-block-major 生产者布局（均需动编译器层）；3) 独占/锁频窗口复测，协议升 locked；4) 补多 seed/非官方 shape 与 bit-exact 固化，再评估 S4。",
+  "owner": "lvpanhao",
+  "route": "OpenTileIR",
+  "stage": "migration",
+  "status": "review",
+  "summary": "OpenTileIR 路线 S1 迁移：收录 Triton + OpenTile 实现（candidate/linear.py, candidate/ssd_scan.py），由 OpenTileAS 编译到 Ascend 950PR；尚未在新仓 950PR 环境复验。",
+  "next": "按官方 8 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑 Verify 与 3/15 采样，再按结果升级 S2/S3。",
   "blocker": "",
-  "candidate_sha256": "85202d9a4a4ed11bb23f018322159d094174982d93f0fa369c7d467588134232",
-  "results_sha256": "5290c2f7cda6d268428e2d3ebae8e939a13f913ba6d996119076760be9b6a7b0"
+  "candidate_sha256": "c3a85fbc32de7fd639d8aa5f816310bd3ade49dfff76a476f0f74ff79f354aab"
 }
