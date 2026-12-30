@@ -90,9 +90,9 @@ def _engram_matvec(EC, WKM, WVM, KOut, VOut, DM, D,
 
 
 @triton.jit
-def _engram_step_ns(Kt, V, Ht, State, RmsH, RmsV, ConvW, Y, NewState,
-                    D, L, MAXL, DILATION, EPS, WK: tl.constexpr,
-                    IS_BF16: tl.constexpr, IS_FULL: tl.constexpr, BLOCK: tl.constexpr):
+def _engram_step_only(Kt, V, Ht, State, RmsH, RmsV, ConvW, Y, VnBuf,
+                      D, L, MAXL, DILATION, EPS, WK: tl.constexpr,
+                      IS_BF16: tl.constexpr, IS_FULL: tl.constexpr, BLOCK: tl.constexpr):
     b = tl.program_id(0)
     d = tl.arange(0, BLOCK)
     m = d < D
@@ -126,19 +126,29 @@ def _engram_step_ns(Kt, V, Ht, State, RmsH, RmsV, ConvW, Y, NewState,
         vns = vn.to(tl.bfloat16)
     else:
         vns = vn.to(tl.float16)
-    for j in range(MAXL):
-        if IS_FULL:
-            isv = j == (L - 1)
-            src = j + 1
-        else:
-            isv = j == L
-            src = j
-        src_c = tl.where(src < L, src, 0)
-        prev = tl.load(State + (b * L + src_c) * D + d, m, 0.0)
-        val = tl.where(isv, vns, prev)
-        if not IS_FULL:
-            val = tl.where(j > L, prev * 0, val)
-        tl.store(NewState + (b * MAXL + j) * D + d, val, m)
+    tl.store(VnBuf + b * D + d, vns, m)
+
+
+@triton.jit
+def _engram_state_copy(State, VnBuf, NewState, L, MAXL, D,
+                       IS_FULL: tl.constexpr, BLOCK: tl.constexpr):
+    b = tl.program_id(0)
+    j = tl.program_id(1)
+    d = tl.arange(0, BLOCK)
+    m = d < D
+    if IS_FULL:
+        isv = j == (L - 1)
+        src = j + 1
+    else:
+        isv = j == L
+        src = j
+    src_c = tl.where(src < L, src, 0)
+    prev = tl.load(State + (b * L + src_c) * D + d, m, 0.0)
+    vn = tl.load(VnBuf + b * D + d, m, 0.0)
+    val = tl.where(isv, vn, prev)
+    if not IS_FULL:
+        val = tl.where(j > L, val * 0, val)
+    tl.store(NewState + (b * MAXL + j) * D + d, val, m)
 
 
 def engram_decode(e_t, h_t, conv_state, W_K, W_V, rms_w_h, rms_w_v, conv_w,
@@ -166,10 +176,14 @@ def engram_decode(e_t, h_t, conv_state, W_K, W_V, rms_w_h, rms_w_v, conv_w,
     bi = min(64, triton.next_power_of_2(max(1, d_mem)))
     _engram_matvec[(batch, triton.cdiv(d, bd))](
         ec, wk, wv, kt, v, d_mem, d, bi, bd, is_bf16)
-    _engram_step_ns[(batch,)](
-        kt, v, hc, st, rh, rv, cw, y, new_state,
+    is_full = L == int(max_conv_len)
+    vn_buf = torch.empty_like(hc)
+    _engram_step_only[(batch,)](
+        kt, v, hc, st, rh, rv, cw, y, vn_buf,
         d, L, int(max_conv_len), int(dilation), float(eps), WK,
-        is_bf16, L == int(max_conv_len), block)
+        is_bf16, is_full, block)
+    _engram_state_copy[(batch, int(max_conv_len))](
+        st, vn_buf, new_state, L, int(max_conv_len), d, is_full, block)
     return y, new_state
 
 

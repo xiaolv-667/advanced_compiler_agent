@@ -4,9 +4,9 @@
   "route": "OpenTileIR",
   "stage": "optimization",
   "status": "review",
-  "summary": "OpenTileIR 路线；优化 engram_decode：融合 K/V matvec 与 step/new_state（7→2 内核，去 vhat_n 缓冲），matvec BD 调优为 64。标准环境官方 3/15 采集 3 例 measured，3/3 Verify 通过，平均 MBU 3.373%（目标 90%），延迟 15.65/25.32/18.64µs。",
-  "next": "继续优化 step/new_state 串行状态写入与 matvec 并行度，提升 MBU 后重采 3/15 证据。",
+  "summary": "OpenTileIR 路线；优化 engram_decode：融合 K/V matvec，step 写 y，state_copy 以 (batch,MAXL) 并行写 new_state（3 内核，BD=64）。标准环境官方 3/15 采集 3 例 measured，3/3 Verify 通过，平均 MBU 4.217%（目标 90%），平均延迟 16.14µs。",
+  "next": "继续优化 matvec 并行度与 3 内核启动开销，提升 MBU 后重采 3/15 证据。",
   "blocker": "",
-  "candidate_sha256": "5efcf5325eede7106d13c648caa9a988495c87c93c004b4bc6dac3dde2f90873",
-  "results_sha256": "8128adc11e0fa6de0068c17dd8c518a37263a800f2318340be2bed0c0d084be2"
+  "candidate_sha256": "b10fcaa4f4c3298fc0eab891efc77eac5c29c69491b6b4080be232fb1410ceb6",
+  "results_sha256": "bcd3cf6b24683650d944e6c53fa73d2c11a5f1662ae9bf332fc224e5813810f7"
 }

@@ -31,6 +31,11 @@ Ascend950PR_9579；CANN 9.2.1；Python 3.12.16；torch 2.13.0+cpu；torch_npu 2.
 - 将 `_engram_matvec` 的输出方向分块 `BD` 从 128 降到 64，增加 program 并行度（d=256 时 grid_y 由 2 变 4；尝试 BD=32 变慢已回退）。
 - 标准环境（CANN 9.2.0 / Python 3.12.9 / torch 2.13.0+cpu / torch_npu 2.13.0.rc1 / TileLang 0.1.15）官方 3/15 采集 3 例 measured：3/3 Verify 通过，平均延迟 19.87µs，平均 MBU **3.373%**（v2 2.834%，目标 90%）；单例延迟 15.65/25.32/18.64µs。
 
+## 第三轮优化（v4，state copy 并行化）
+
+- 把 `_engram_step_ns` 拆为 `_engram_step_only`（每 batch 计算 y 并把 `vn` 写入小型 `vn_buf`）与 `_engram_state_copy`（grid=`(batch, MAXL)`，每行一个 program 并行写 `new_conv_state`，按原 `_engram_ns` 语义从旧 state 移位或取 `vn_buf`），避免单 program 串行 MAXL 行写入；修复了早期双写 new_state 的 mask 问题。
+- 标准环境（CANN 9.2.0 / Python 3.12.9 / torch 2.13.0+cpu / torch_npu 2.13.0.rc1 / TileLang 0.1.15）官方 3/15 采集 3 例 measured：3/3 Verify 通过，平均延迟 **16.14µs**，平均 MBU **4.217%**（v3 3.373%，目标 90%）。
+
 ## 已知限制
 
-step/new_state 仍为每个 batch 单 program 串行处理 MAXL=12 行状态写入（b1 约 9.79µs），是下一步主要优化点；matvec 仍为每个输出块循环 `d_mem`。
+matvec 仍为每个输出块循环 `d_mem`；3 个内核的启动开销在小 batch 仍占较大比例，后续继续合并/调块。
