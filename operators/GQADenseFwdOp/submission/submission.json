@@ -1,11 +1,11 @@
 {
   "operator": "GQADenseFwdOp",
-  "owner": "wangsicheng",
-  "route": "AscendNPU-IR",
+  "owner": "lvpanhao",
+  "route": "OpenTileIR",
   "stage": "migration",
   "status": "review",
-  "summary": "补交lixing的迁移实现，wangsicheng接手。旧仓 43376c19，当前清单 29 例均待复验。",
-  "next": "先验证 prefill-scaled-float8_e4m3fn-float16 的输出类型，再测解码与预填充两条路径。",
+  "summary": "OpenTileIR 路线 S1 迁移：收录 Triton + OpenTile 实现（candidate/gqa_dense.py, candidate/linear.py），由 OpenTileAS 编译到 Ascend 950PR；尚未在新仓 950PR 环境复验。",
+  "next": "按官方 29 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑 Verify 与 3/15 采样，再按结果升级 S2/S3。",
   "blocker": "",
-  "candidate_sha256": "733eafc619929b30a97d4ad159c9e4e7a64df74e8cc775bb44624729c50cc614"
+  "candidate_sha256": "eedaff57ea6938c78593081fbff33e18d60fe5d46f595ab95f51dc7d21d83f59"
 }
