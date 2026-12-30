@@ -1,12 +1,11 @@
 {
   "operator": "PagedKVCacheGatherFwdOp",
-  "owner": "fanfangfei",
-  "route": "AscendNPU-IR",
-  "stage": "candidate",
+  "owner": "lvpanhao",
+  "route": "OpenTileIR",
+  "stage": "migration",
   "status": "review",
-  "summary": "默认链（V4）在 7 个官方 case 全量实测：共享 kernels/ascend/__init__.py 的 TILEOPS_PAGED_KV_CACHE_GATHER/_V3/_V4 默认 1，路由 7/7 ascend-pgcgv4；主杠杆是 TileLang UB→GM store l2_cache_ctrl 4→0（旧口径 72.21→117.08%），另有 v3 小 total rows=8/grid=ceil(total/8) 与 v4 跨 request 分段整页 copy + medium rows=16。7/7 Exact（max_abs_err=0），提交轮均值 MBU 110.7991%（1.6e12 峰值，目标 90%）；3 轮全保留，r1b 与 r2 污染同为 4 个尖峰，取 r1b（6/7 case 干净）。candidate 含 6 个 op/kernel 模块；共享 __init__.py（sha 7512e4a8…9885）未随包、sha 记 environment。",
-  "next": "1) 独占/锁频窗口按 ascend950-profiler-locked-v1 复测 7 例并做 V3/V4 同窗 A/B/A；2) 共享 tree 补 torch_npu float8 的参考/输入保持分支（本轮本地驱动 uint8 位视图绕过，Exact 0/0 不放松）；3) 共享 kernels/ascend/__init__.py 的 V3/V4 门按 lead 要求单独 PR；4) mla-small/unaligned 已贴发射地板，不再追分，补测非连续 dst 与非 32B 对齐 row_width。",
+  "summary": "OpenTileIR 路线 S1 迁移：收录 Triton + OpenTile 实现（candidate/kv_cache_ops.py），由 OpenTileAS 编译到 Ascend 950PR；尚未在新仓 950PR 环境复验。",
+  "next": "按官方 7 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑 Verify 与 3/15 采样，再按结果升级 S2/S3。",
   "blocker": "",
-  "candidate_sha256": "9e6e61e2112e984f77413ad78cc90487e1f8b265181f409491a517c7608e6dbe",
-  "results_sha256": "7638ac9be6a6e8fae756c123a716b6759a5042c96a7a6c20f03b7bc89ec244c7"
+  "candidate_sha256": "ff6f9cd61dd3b465576939492788f9540a69dcd6979b74fe2bc359c8f953c7c8"
 }
