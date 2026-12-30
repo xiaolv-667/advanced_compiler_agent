@@ -1,12 +1,11 @@
 {
   "operator": "DeltaNetChunkFwdOp",
-  "owner": "fanfangfei",
-  "route": "AscendNPU-IR",
-  "stage": "optimization",
-  "status": "active",
-  "summary": "r2（2026-12-29，卡5，冻结快照 dn-r2-verify9-frozen1）：candidate 10 文件，新增 v6d（C=DK=DV=64）与 v6w3（DK=DV=128）；v6c/v6w2 条件 import，新门 V6D/V6W3 候选内默认 1（共享 init 未改）；train→v6d、1.3b→v6w3。prep Gram/Neumann 链改 fp16、walk h 用 dtype 并去 w32/u32、v6w3 [w|u] 合为 fp16 单积（9→8 积）；不改 2-chunk 批处理。官方 9/9、source_changed=false，均值 MBU 9.4635%（5.5266→9.4635%）；16k-f16 有 3 个 >2×中位数污染样本，干净 A/B/A 5.40→9.93%。正确性 6/6 复合口径。",
-  "next": "1) 空闲窗口补一轮 9 例 3/15/1GiB 替换 train-16k-float16 污染轮并确认 ~10% 均值；2) 仍远低于 90：16k 已到 9.8%（旧 0.844µs/积地板 ~11% 上限附近），再进一步需 fp8 链/减落盘/官方 6 输出 oracle 与结构性豁免评审；3) 待维护者确认候选内默认门写法；4) 仅工作区，待推送至新仓库。",
+  "owner": "lvpanhao",
+  "route": "OpenTileIR",
+  "stage": "migration",
+  "status": "review",
+  "summary": "OpenTileIR 路线 S1 迁移：收录 Triton + OpenTile 实现（candidate/chunk_ops.py, candidate/linear.py, candidate/ssd_ops.py），由 OpenTileAS 编译到 Ascend 950PR；尚未在新仓 950PR 环境复验。",
+  "next": "按官方 9 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑 Verify 与 3/15 采样，再按结果升级 S2/S3。",
   "blocker": "",
-  "candidate_sha256": "eb6e54f921ceb44beb89ecd5359ebd9b2bafb182853a6ef4c563f9f60a509fcc",
-  "results_sha256": "d668b45e44647de6b6acd271e5893e43097d966ace3f4e1a6be850e9ba7f95c4"
+  "candidate_sha256": "e66948fae196491d85f03700e5f4e5762bb5d78d2d99eae97be5260198282c52"
 }
