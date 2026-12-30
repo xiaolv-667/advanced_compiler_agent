@@ -2,11 +2,11 @@
   "operator": "MLAVarlenBwdOp",
   "owner": "lvpanhao",
   "route": "OpenTileIR",
-  "stage": "correctness",
+  "stage": "optimization",
   "status": "review",
-  "summary": "S2 迁移与正确性：OpenTileIR（Triton+OpenTile）路线，candidate 为 opentile-seven 8d0f1ed 的 mla_bwd_ops.py 及 linear/gqa_paged_varlen/gqa_dense 依赖，经 ops.py 适配层调用。官方 4/4 例 Verify 全部通过，max_abs_err≤0.03125；官方种子与验证环境已记录，仅正确性，未做性能计时。",
-  "next": "按官方计时协议补 4 例性能实测；先重构按请求/头/行 slab 的 Python 循环与 bmm_dyn 调用，降低内核数后再申请 S3/S4。",
+  "summary": "OpenTileIR 路线；优化 mla_varlen_bwd：把 _bmm_dyn 从 32×32×32 提升到 128×128×64 Cube 分块，减少 GEMM program/循环次数。标准环境官方 3/15 采集 4 例 measured，4/4 Verify 通过，平均 MFU 2.474%（基线 0.940%，约 2.6×），平均延迟 2.215s，平均 MBU 0.318%。",
+  "next": "继续优化 slab/头分块、Python 循环开销及 bmm_dyn 的 BK/布局，提升 MFU 后重采 3/15 证据。",
   "blocker": "",
-  "candidate_sha256": "29bbf1bb83b450d4bf69bece341ef6af2c89cd61e495cc12da58279afa24bc51",
-  "results_sha256": "e9cf81301216b46c87eb6b4edbb2b53bbd27ec7aac21e5f5c138fe47f6846975"
+  "candidate_sha256": "a9ee3397e7ffd12217e497ccd80d0576359ac0dd8bbb0e4b2ae61dd7782be44a",
+  "results_sha256": "6d3316e0fa1899dbae627058a5deab61b8893baaae06ad8b812b4ab406d23ef9"
 }

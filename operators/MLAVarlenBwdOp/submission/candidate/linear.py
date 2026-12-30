@@ -74,17 +74,17 @@ def ssd(x, Bmat, dt, dA_cumsum, seq_idx=None):
 @triton.jit
 def _bmm_dyn(A, B, C, M, N, K, GROUP):
     pid = tl.program_id(0)
-    nb_m = (M + 31) // 32
-    nb_n = (N + 31) // 32
+    nb_m = (M + 127) // 128
+    nb_n = (N + 127) // 128
     batch = pid // (nb_m * nb_n)
     mi = (pid // nb_n) % nb_m
     ni = pid % nb_n
-    m = mi * 32 + tl.arange(0, 32)
-    n = ni * 32 + tl.arange(0, 32)
-    acc = tl.zeros((32, 32), tl.float32)
-    nk = (K + 31) // 32
+    m = mi * 128 + tl.arange(0, 128)
+    n = ni * 128 + tl.arange(0, 128)
+    acc = tl.zeros((128, 128), tl.float32)
+    nk = (K + 63) // 64
     for j in range(nk):
-        k = j * 32 + tl.arange(0, 32)
+        k = j * 64 + tl.arange(0, 64)
         a = tl.load(A + (batch * M + m[:, None]) * K + k[None, :],
                     (m[:, None] < M) & (k[None, :] < K), 0)
         b = tl.load(B + ((batch // GROUP) * N + n[:, None]) * K + k[None, :],
@@ -99,6 +99,6 @@ def bmm_dyn(a, b, dtype=torch.float32):
     g, n, kb = b.shape
     assert batch % g == 0 and k == kb and a.dtype == b.dtype
     out = torch.empty((batch, m, n), dtype=dtype, device=a.device)
-    grid = (batch * triton.cdiv(m, 32) * triton.cdiv(n, 32),)
+    grid = (batch * triton.cdiv(m, 128) * triton.cdiv(n, 128),)
     _bmm_dyn[grid](a.contiguous(), b.contiguous(), out, m, n, k, batch // g)
     return out
