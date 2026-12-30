@@ -2,11 +2,11 @@
   "operator": "MLADenseBwdOp",
   "owner": "lvpanhao",
   "route": "OpenTileIR",
-  "stage": "correctness",
+  "stage": "optimization",
   "status": "review",
-  "summary": "S2 迁移与正确性：OpenTileIR（Triton+OpenTile）路线，candidate 为 opentile-seven 8d0f1ed 的 mla_bwd_ops.py 及 linear/gqa_paged_varlen/gqa_dense 依赖，经 ops.py 适配层调用。官方 5/5 例 Verify 全部通过，max_abs_err≤0.03125；官方种子与验证环境已记录，仅正确性，未做性能计时。",
-  "next": "按官方计时协议（预热 3 次、1 GiB flush、15 次采样）补性能实测，并优先重构 Python slab 循环、减少千次级内核启动后再升级 S3/S4。",
+  "summary": "OpenTileIR 路线；优化 mla_dense_bwd：把 _bmm_dyn 从 32×32×32 提升到 128×128×64 Cube 分块，减少 GEMM program/循环次数。标准环境官方 3/15 采集 5 例 measured，5/5 Verify 通过，平均 MFU 2.512%（基线 0.931%，约 2.7×），平均延迟 462.7ms，平均 MBU 0.386%。",
+  "next": "继续优化 slab/头分块、Python 循环开销及 bmm_dyn 的 BK/布局，提升 MFU 后重采 3/15 证据。",
   "blocker": "",
-  "candidate_sha256": "29bbf1bb83b450d4bf69bece341ef6af2c89cd61e495cc12da58279afa24bc51",
-  "results_sha256": "54c7f557598db650492808d1a3189839ebdd5314c9f0f14dcc235e17e497401a"
+  "candidate_sha256": "a9ee3397e7ffd12217e497ccd80d0576359ac0dd8bbb0e4b2ae61dd7782be44a",
+  "results_sha256": "52214acdd5ac0145a242d538e54bb8a9a9353faf6a65a217934667048c3ad991"
 }
