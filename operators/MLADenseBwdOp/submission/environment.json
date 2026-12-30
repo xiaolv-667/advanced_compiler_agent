@@ -1,0 +1,31 @@
+{
+  "device": "Ascend950PR_9579",
+  "python": "3.12.16 (main, Nov 23 2026, 03:38:16) [GCC 11.4.0]",
+  "torch": "2.13.0+cpu",
+  "torch_npu": "2.13.0.rc1",
+  "tilelang": "not-installed",
+  "cann": {
+    "CANN": "9.2.1",
+    "RUNTIME": "9.2.1",
+    "COMPILER": "9.2.1",
+    "TOOLKIT": "9.2.1",
+    "OPP": "9.2.1",
+    "DRIVER": "25.7.rc1.10"
+  },
+  "source_sha256": "b39b949d09df644e54073b718abcb83e9ec4bfac8a2ff94ec0e5e3bb0a7b5000",
+  "artifact_sha256": "29bbf1bb83b450d4bf69bece341ef6af2c89cd61e495cc12da58279afa24bc51",
+  "protocol": "official-case-verify-only",
+  "metric": "",
+  "warmup": null,
+  "repeats": null,
+  "flush_bytes": null,
+  "mbu_peak": null,
+  "mfu_peak": null,
+  "selected": [
+    ["MLADenseBwdOp", "ds-v3-4k-bfloat16"],
+    ["MLADenseBwdOp", "ds-v3-4k-float16"],
+    ["MLADenseBwdOp", "ds-v3-b2-8k-bfloat16"],
+    ["MLADenseBwdOp", "kimi-k2-8k-bfloat16"],
+    ["MLADenseBwdOp", "ds-v2-lite-3k-bfloat16"]
+  ]
+}
