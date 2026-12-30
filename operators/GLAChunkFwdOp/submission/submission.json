@@ -1,11 +1,11 @@
 {
   "operator": "GLAChunkFwdOp",
-  "owner": "duanyingjun",
-  "route": "AscendNPU-IR",
+  "owner": "lvpanhao",
+  "route": "OpenTileIR",
   "stage": "migration",
   "status": "review",
-  "summary": "12-10 第二轮 GLA chunked forward 实现：grid 按设备核数、预处理/双流/输出调度与布局优化。历史开发口径 8 例 MFU events 1.314% / cont 1.446%，MBU 8.821%/9.713%（相对 12-03 基线 1.56×/1.62×）；roofline 上限 14.95%。尚未按新规范复测。",
-  "next": "在官方环境验证 train-2k-float16 与 train-16k-float16 等 8 例，再按 3/15/1 GiB 协议计时；确认 roofline 差距后按计划转 OpenTileIR。",
+  "summary": "OpenTileIR 路线 S1 迁移：收录 Triton + OpenTile 实现（candidate/chunk_ops.py, candidate/linear.py, candidate/ssd_ops.py），由 OpenTileAS 编译到 Ascend 950PR；尚未在新仓 950PR 环境复验。",
+  "next": "按官方 8 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑 Verify 与 3/15 采样，再按结果升级 S2/S3。",
   "blocker": "",
-  "candidate_sha256": "2b23531ab7afb31c1686238197d718fe40db41e8886ea7e5a77384f0eb957b8d"
+  "candidate_sha256": "e66948fae196491d85f03700e5f4e5762bb5d78d2d99eae97be5260198282c52"
 }
