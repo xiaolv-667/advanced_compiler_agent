@@ -1,11 +1,11 @@
 {
   "operator": "MoEGroupedGemmFP8FwdOp",
-  "owner": "duanyingjun",
-  "route": "AscendNPU-IR",
+  "owner": "lvpanhao",
+  "route": "OpenTileIR",
   "stage": "migration",
   "status": "review",
-  "summary": "本地最优 12-24 版（grouped_gemm_fp8.py）：B 权重 GM→L1 加 l2_cache_ctrl=NOTALLOC_KEEP、自适应 K 流水 stages、E=16 tile_m=16。历史开发口径 14 例实际 HBM MBU 均值 83.18%（12 decode 90.59%），MFU 7.20%，冷时延合计 4841.1→4580.7 µs，32/32 正确；旧交付 C12 为 61.27% MBU。catalog 原登记 liqianrui，本版更优，尚未按新规范复测。",
-  "next": "在官方环境验证 14 例（先 kimi-k2-dec-b64-down、ds-v3-e8-up-masked）并按 3/15/1 GiB 协议计时；确认实际 HBM MBU 口径与目标后提交 S3/S4，若归属需原登记人处理则按评审意见转交。",
+  "summary": "OpenTileIR 路线 S1 迁移：收录 Triton + OpenTile 实现（candidate/fp8.py, candidate/linear.py），由 OpenTileAS 编译到 Ascend 950PR；尚未在新仓 950PR 环境复验。",
+  "next": "按官方 14 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑 Verify 与 3/15 采样，再按结果升级 S2/S3。",
   "blocker": "",
-  "candidate_sha256": "6d915e40e5cb7161d1206d57c4ccfd29874fa7a6cc7e57a720f8d15d00dfa18b"
+  "candidate_sha256": "76d5d3ad21e08e80db2687f15e072987d85030fa3f640bc42c50f655516d446a"
 }
