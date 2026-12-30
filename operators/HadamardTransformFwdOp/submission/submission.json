@@ -1,12 +1,11 @@
 {
   "operator": "HadamardTransformFwdOp",
-  "owner": "wangyikang",
-  "route": "AscendNPU-IR",
-  "stage": "candidate",
+  "owner": "lvpanhao",
+  "route": "OpenTileIR",
+  "stage": "migration",
   "status": "review",
-  "summary": "7 例全部正确且已测，平均 MBU 98.519% 达到 90% 目标。预填充改为 a_l1/o_ub 双缓冲与 NORMAL_RED 输出，非 2 次幂改为单内核双 Cube 融合；预填充存在 L2 写回口径告警。",
-  "next": "保持当前实现；等待维护者确认 L2 口径并按正式锁频协议复测 7 例。",
+  "summary": "OpenTileIR 路线 S1 迁移：收录 Triton + OpenTile 实现（candidate/hadamard.py），由 OpenTileAS 编译到 Ascend 950PR；尚未在新仓 950PR 环境复验。",
+  "next": "按官方 7 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑 Verify 与 3/15 采样，再按结果升级 S2/S3。",
   "blocker": "",
-  "candidate_sha256": "b1d63d1efb7152a34f63a776c122cbe4c2be98c1ab75d8f9ff5d41fc9247bbeb",
-  "results_sha256": "00f963ff46d8ffd4996c2c90bf8495f6f6c5fe38fb5d02e3036ed778dee12869"
+  "candidate_sha256": "a619012ef61234380f98f69a06dfc3e77a60fe995a46b0cbc2d49e905d2d39b2"
 }
