@@ -347,6 +347,198 @@ class AscendSSDChunkStateKernel(Kernel, SSDChunkStateFwdInterface):
         return self._dot(weighted, bp).view(b, c, h, p, n)
 
 
+@functools.lru_cache(maxsize=1)
+def _cube_cores():
+    """Blocks a contraction may occupy: one per Cube core."""
+    try:
+        props = torch.npu.get_device_properties(torch.npu.current_device())
+        return max(1, int(getattr(props, "cube_core_num", 0)) or 32)
+    except Exception:  # CPU-only import or no torch_npu
+        return 32
+
+
+@functools.lru_cache(maxsize=64)
+def _direct_scan(batch, chunks, heads, dtype, cores):
+    """Produce a 256-token chunk without materializing per-head weights in GM.
+
+    Each mixed block processes one head at a time. Two vector lanes pack
+    exp(A) * C and the lower-triangular CB * exp(A_t-A_s) * dt panels into
+    L1. The Cube accumulates both contributions into the same FP32 tile.
+    X is staged once per head. The final FIX transfer uses the output stride.
+    """
+    bc = batch * chunks
+    items = bc * heads
+    # Small outputs benefit from L2 allocation. Stream writes for outputs
+    # of at least 256 MiB to avoid evicting the shared C and CB panels.
+    store_policy = "NOTALLOC_KEEP" if items * 256 * 64 * 4 >= 256 * 1024**2 else "NORMAL_FV"
+    blocks = min(cores, items)
+
+    @T.prim_func
+    def scan(
+        X: T.Tensor((bc, 256, heads, 64), dtype),
+        CB: T.Tensor((bc, 256, 256), dtype),
+        A: T.Tensor((batch, heads, chunks, 256), "float32"),
+        C: T.Tensor((bc, 256, 128), dtype),
+        Prev: T.Tensor((items, 64, 128), "float32"),
+        Dt: T.Tensor((batch, heads, chunks, 256), dtype),
+        Y: T.Tensor((bc, 256, heads, 64), "float32"),
+    ):
+        with T.MixedKernel(blocks) as (bx, sid):
+            ca = T.alloc_l1((128, 128), dtype)
+            wt = T.alloc_l1((128, 128), dtype)
+            pr = T.alloc_l1((64, 128), dtype)
+            xt = T.alloc_l1((256, 64), dtype)
+            a0 = T.alloc_l0a((128, 128), dtype)
+            b0 = T.alloc_l0b((64, 128), dtype)
+            acc = T.alloc_l0c((128, 64), "float32")
+            av = T.alloc_shared((256,), "float32")
+            scales = T.alloc_shared((256,), "float32")
+            dt = T.alloc_shared((256,), dtype)
+            ps = T.alloc_shared((32, 128), "float32")
+            pv = T.alloc_shared((32, 128), dtype)
+            cb = T.alloc_shared((64, 128), dtype)
+            w = T.alloc_shared((64, 128), dtype)
+            cin = T.alloc_shared((64, 128), dtype)
+            T.annotate_buffer_versions(
+                {
+                    ca: 2,
+                    wt: 2,
+                    pr: 2,
+                    xt: 2,
+                    a0: 2,
+                    b0: 2,
+                    av: 2,
+                    scales: 2,
+                    dt: 2,
+                    ps: 2,
+                    pv: 2,
+                    cb: 2,
+                    w: 2,
+                    cin: 2,
+                }
+            )
+            for step in T.Pipelined(T.ceildiv(items, blocks), num_stages=2):
+                item = step * blocks + bx
+                if item < items:
+                    ch = item // heads
+                    h = item % heads
+                    b = ch // chunks
+                    c = ch % chunks
+                    T.copy(X[ch, :, h, :], xt)
+                    T.copy(A[b, h, c, :], av)
+                    T.copy(Dt[b, h, c, :], dt)
+                    T.copy(Prev[item, sid * 32 : sid * 32 + 32, :], ps)
+                    with T.SimdVF():
+                        mask = T.simd.pset(32)
+                        narrow = T.simd.pset(16)
+                        for j in T.unroll(4):
+                            exp_a = T.simd.vexp(T.simd.vld(av[j * 64]), mask, precision="ftz_false")
+                            T.simd.vsts(scales[j * 64], exp_a, mask, extent=64)
+                        for r in T.serial(32):
+                            for j in T.unroll(2):
+                                raw = T.simd.vld(ps[r, j * 64])
+                                packed = T.simd.vcvt(raw, dtype, narrow, sat=False)
+                                T.simd.vsts(pv[r, j * 64], packed, mask, dist="PK_B32", extent=64)
+                        T.simd.mem_bar("VST_VLD")
+                    # Each AIV owns half of the 64 state rows. Combine both halves in L1.
+                    T.dual_copy(pv, pr)
+                    for m in T.unroll(2):
+                        T.copy(C[ch, m * 128 + sid * 64 : m * 128 + sid * 64 + 64, :], cin)
+                        with T.SimdVF():
+                            full = T.simd.pset(32)
+                            narrow_mask = T.simd.pset(16)
+                            for r in T.serial(64):
+                                scale = T.simd.vld(scales[m * 128 + sid * 64 + r], dist="BRC_B32")
+                                for j in T.unroll(2):
+                                    v = T.simd.vcvt(
+                                        T.simd.vld(cin[r, j * 64], dist="UNPK_B16"),
+                                        "float32",
+                                        full,
+                                        part=0,
+                                    )
+                                    prod = T.simd.vmul(v, scale, full)
+                                    T.simd.vsts(
+                                        w[r, j * 64],
+                                        T.simd.vcvt(prod, dtype, narrow_mask, sat=False),
+                                        full,
+                                        dist="PK_B32",
+                                        extent=64,
+                                    )
+                            T.simd.mem_bar("VST_VLD")
+                        T.dual_copy(w, ca)
+                        T.copy(ca, a0)
+                        T.copy(pr, b0)
+                        T.gemm(a0, b0, acc, transpose_B=True, clear_accum=True, unit_flag_ctrl=2)
+                        # Skip panels entirely above the diagonal. For diagonal panels,
+                        # masked multiplication zeroes the noncausal lanes before the cast.
+                        for k in T.unroll(m + 1):
+                            T.copy(
+                                CB[
+                                    ch,
+                                    m * 128 + sid * 64 : m * 128 + sid * 64 + 64,
+                                    k * 128 : k * 128 + 128,
+                                ],
+                                cb,
+                            )
+                            with T.SimdVF():
+                                full = T.simd.pset(32)
+                                narrow_mask = T.simd.pset(16)
+                                for j in T.unroll(2):
+                                    col = k * 128 + j * 64
+                                    idx = T.simd.vci(col, "int32")
+                                    decay_s = T.simd.vld(av[col])
+                                    step_s = T.simd.vcvt(
+                                        T.simd.vld(dt[col], dist="UNPK_B16"),
+                                        "float32",
+                                        full,
+                                        part=0,
+                                    )
+                                    for r in T.serial(64):
+                                        row = m * 128 + sid * 64 + r
+                                        decay_r = T.simd.vld(av[row], dist="BRC_B32")
+                                        coeff = T.simd.vcvt(
+                                            T.simd.vld(cb[r, j * 64], dist="UNPK_B16"),
+                                            "float32",
+                                            full,
+                                            part=0,
+                                        )
+                                        value = T.simd.vmul(
+                                            coeff, T.simd.vexpdif(decay_r, decay_s, full), full
+                                        )
+                                        keep = T.simd.vcmps(
+                                            idx, T.cast(row, "int32"), full, op="le"
+                                        )
+                                        masked = T.simd.vmul(value, step_s, keep)
+                                        T.simd.vsts(
+                                            w[r, j * 64],
+                                            T.simd.vcvt(masked, dtype, narrow_mask, sat=False),
+                                            full,
+                                            dist="PK_B32",
+                                            extent=64,
+                                        )
+                                T.simd.mem_bar("VST_VLD")
+                            T.dual_copy(w, wt)
+                            T.copy(wt, a0)
+                            T.copy(xt[k * 128 : k * 128 + 128, :], b0, transpose=True)
+                            T.gemm(
+                                a0,
+                                b0,
+                                acc,
+                                transpose_B=True,
+                                clear_accum=False,
+                                unit_flag_ctrl=T.Select(k == m, 3, 2),
+                            )
+                        # Stream final rows directly from L0C, preserving the head stride.
+                        T.copy(
+                            acc,
+                            Y[ch, m * 128 : m * 128 + 128, h, :],
+                            l2_cache_ctrl=store_policy,
+                            unit_flag_ctrl=3,
+                        )
+
+    return tilelang.compile(scan, target="ascend", out_idx=[6])
+
+
 class AscendSSDChunkScanKernel(Kernel, SSDChunkScanFwdInterface):
     """Combine history and causal intra-chunk contractions."""
 
@@ -366,6 +558,10 @@ class AscendSSDChunkScanKernel(Kernel, SSDChunkScanFwdInterface):
         b, c, q, h, p, g, n = self._shape
         self._dtype = call.dtype
         dtype = self.dtype_to_str(call.dtype)
+        self._direct = None
+        if (q, p, n, g) == (256, 64, 128, 1) and dtype in ("float16", "bfloat16"):
+            self._direct = _direct_scan(b, c, h, dtype, _cube_cores())
+            return
         self._weight = _weighted_coupling(b, c, q, h, g, dtype)
         self._intra = _contract(b * c * h, h, g, q, p, q, dtype, "float32")
         self._history = _contract(b * c * h, h, g, q, p, n, dtype, "float32", grouped_a=True)
@@ -373,6 +569,15 @@ class AscendSSDChunkScanKernel(Kernel, SSDChunkScanFwdInterface):
 
     def forward(self, x, cb, dA_cumsum, C, prev_states, dt):
         b, c, q, h, p, g, n = self._shape
+        if self._direct is not None:
+            return self._direct(
+                x.view(b * c, q, h, p),
+                cb.view(b * c, q, q),
+                dA_cumsum,
+                C.view(b * c, q, n),
+                prev_states.view(b * c * h, p, n),
+                dt,
+            ).view(b, c * q, h, p)
         weighted = self._weight(cb, dA_cumsum, dt).view(b * c * h, q, q)
         xp = x.view(b, c, q, h, p).permute(0, 1, 3, 4, 2).contiguous().view(b * c * h, p, q)
         intra = self._intra(weighted, xp).view(b, c, h, q, p)
