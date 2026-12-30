@@ -1,11 +1,11 @@
 {
   "operator": "GDNFwdOp",
-  "owner": "duanyingjun",
-  "route": "AscendNPU-IR",
+  "owner": "lvpanhao",
+  "route": "OpenTileIR",
   "stage": "migration",
   "status": "review",
-  "summary": "12-07 版 GDN forward 实现（gdn_pipeline/chunked_vector64 等 10 文件）：grid 按 vector_core_num=56、states V-tile=128、pack/inverse/wu 中间张量预分配。历史开发口径已测 11/278 例 MFU events 3.132% / cont 3.945%，MBU 9.811%/13.033%；未测 267 例，且 7 个 prefill 参考 fp64 限制。尚未按新规范复测。",
-  "next": "先按官方冻结清单跑 decode-b1-bfloat16、prefill-4k-float16、varlen-4x1k-bfloat16 的 --verify-only，再按 3/15/1 GiB 协议测这 3 例；其余 278 例逐批补测或标未测原因。",
+  "summary": "OpenTileIR 路线 S1 迁移：收录 Triton + OpenTile 实现（candidate/gdn_ops.py, candidate/kda_ops.py, candidate/linear.py），由 OpenTileAS 编译到 Ascend 950PR；尚未在新仓 950PR 环境复验。",
+  "next": "按官方 278 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑 Verify 与 3/15 采样，再按结果升级 S2/S3。",
   "blocker": "",
-  "candidate_sha256": "759da0012e286a140477918f203049696509218c48f0aab037ae6ad6d33de72d"
+  "candidate_sha256": "0260266a6f3c76ea3d8ea25bfbaf9739cf2f73966580f417f40050492f131333"
 }
