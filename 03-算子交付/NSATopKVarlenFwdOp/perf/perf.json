@@ -1,15 +1,16 @@
 {
-  "events_us": {
-    "prefill-long-context": 1570.1,
-    "prefill-ragged": 383.2,
-    "prefill-wide-gqa": 568.4,
-    "prefill-8x1k": 512.1,
-    "prefill-4x1k": 266.6
-  },
-  "mfu_events_pct": 3.314,
-  "mfu_cont_pct": 4.087,
-  "mbu_events_pct": 7.32,
-  "mbu_cont_pct": 9.81,
+  "op": "NSATopKVarlenFwdOp",
+  "version": "A40",
+  "caliber": "Ascend 950PR，FFTS 设备区间并集，预热 3 次，每次刷新 1 GiB 缓存，15 次取中位数。平台默认频率，未锁频。按 378.4704 TFLOP/s、1.6 TB/s 折算，十例等权。",
+  "measurement_date": "2026-12-22",
   "cases": 10,
-  "source": "ascend950-eval/11ops-指标表-20261126.md（5 次重复）+ NSATopKVarlenFwdOp-MFU90%-评估-20261204"
+  "source": "per_case.json",
+  "mean": {
+    "mfu_pct": 9.574813,
+    "mbu_pct": 32.682053
+  },
+  "sum_t_us": 1880.167,
+  "baseline_sum_t_us": 6262.466,
+  "speedup": 3.330803,
+  "roofline_pct": 23.838259
 }
