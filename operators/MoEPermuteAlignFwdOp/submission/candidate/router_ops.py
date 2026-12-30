@@ -127,6 +127,38 @@ def _align_plan(Counts, Starts, ExpertIds, NumPost, E, NB, BS):
 
 
 @triton.jit
+def _align_starts(Counts, Starts, NumPost, E, BS: tl.constexpr, BLOCK: tl.constexpr):
+    cur = tl.zeros((), tl.int32)
+    for c in range(tl.cdiv(E, BLOCK)):
+        i = c * BLOCK + tl.arange(0, BLOCK)
+        m = i < E
+        cnt = tl.load(Counts + i, m, 0)
+        padded = ((cnt + BS - 1) // BS) * BS
+        padded = tl.where(m, padded, 0)
+        cs = tl.cumsum(padded, 0)
+        st = cur + cs - padded
+        tl.store(Starts + i, st, m)
+        cur += tl.sum(padded, 0)
+    tl.store(NumPost, cur)
+
+
+@triton.jit
+def _align_experts(Starts, NumPost, ExpertIds, E, BS: tl.constexpr, STEPS: tl.constexpr):
+    b = tl.program_id(0)
+    total = tl.load(NumPost)
+    start = b * BS
+    lo = tl.zeros((), tl.int32)
+    hi = E - 1
+    for _ in tl.static_range(STEPS):
+        mid = (lo + hi + 1) // 2
+        s = tl.load(Starts + mid)
+        cond = s <= start
+        lo = tl.where(cond, mid, lo)
+        hi = tl.where(cond, hi, mid - 1)
+    tl.store(ExpertIds + b, tl.where(start < total, lo, E))
+
+
+@triton.jit
 def _align_fill(Out, P, VAL, BLOCK: tl.constexpr):
     i = tl.program_id(0) * BLOCK + tl.arange(0, BLOCK)
     tl.store(Out + i, VAL + i * 0, i < P)
@@ -184,8 +216,11 @@ def permute_align(topk_ids, num_experts, block_size=64):
     num_post = torch.empty(1, dtype=torch.int32, device=ids.device)
     out = torch.empty(capacity, dtype=torch.int32, device=ids.device)
     flat = ids.view(-1)
+    block_e = min(1024, triton.next_power_of_2(max(1, ne)))
+    steps = (ne - 1).bit_length()
     _align_counts[(ne,)](flat, counts, ne, nk, 1024)
-    _align_plan[(1,)](counts, starts, expert_ids, num_post, ne, nblocks, bs)
+    _align_starts[(1,)](counts, starts, num_post, ne, bs, block_e)
     _align_fill[(triton.cdiv(capacity, 1024),)](out, capacity, nk, 1024)
+    _align_experts[(nblocks,)](starts, num_post, expert_ids, ne, bs, steps)
     _align_scatter[(ne,)](flat, starts, out, nk)
     return out, expert_ids, num_post

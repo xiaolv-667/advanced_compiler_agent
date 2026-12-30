@@ -13,7 +13,7 @@
     "DRIVER": "25.7.rc1.10"
   },
   "source_sha256": "b39b949d09df644e54073b718abcb83e9ec4bfac8a2ff94ec0e5e3bb0a7b5000",
-  "artifact_sha256": "e91f7240775bb1f4fc09d317d5b2d620bef90e11956e24cd16af7060edd1e049",
+  "artifact_sha256": "5409a96fdb5fd37d5f0054154012b958f76a21699e50fd67ec5a6e62a6f904dc",
   "protocol": "official-case-verify-only",
   "metric": "",
   "warmup": null,

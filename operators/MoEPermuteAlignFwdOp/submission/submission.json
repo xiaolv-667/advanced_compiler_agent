@@ -4,9 +4,9 @@
   "route": "OpenTileIR",
   "stage": "correctness",
   "status": "review",
-  "summary": "S2 迁移与正确性：OpenTileIR（Triton+OpenTile）路线，candidate 为 opentile-seven 8d0f1ed 的 router_ops.py（permute_align 及对齐内核），经 ops.py 适配层调用。官方 12/12 例 Verify 全部通过（官方 Custom 校验，max_abs_err=0）；仅正确性，未做性能计时。",
-  "next": "按官方计时协议补 12 例性能实测，评估合并计数/规划/散射内核与减少中间全局内存往返后再申请 S3/S4。",
+  "summary": "OpenTileIR 路线；基于 opentile-seven 8d0f1ed 的 router_ops.py 优化 permute_align：将单核串行 _align_plan 拆为向量化 _align_starts 与按 block 并行二分查找的 _align_experts（保留原 _align_plan 给离线清单）。官方 12/12 例 Custom 校验通过，max_abs_err=0。开发环境 A/B 平均延迟 506.4→438.1µs、平均 MBU 0.036→0.092%（非标准计时证据）；S3 性能实测待标准环境补齐。",
+  "next": "在标准 CANN 9.2.0 / Python 3.12.9 + TileLang 0.1.15 环境按 3/15 协议补 12 例 measured 记录，并继续优化仍占主导的 _align_scatter（cumsum 向量化与 atomic 均因性能/设备错误回退）后申请 S3/S4。",
   "blocker": "",
-  "candidate_sha256": "e91f7240775bb1f4fc09d317d5b2d620bef90e11956e24cd16af7060edd1e049",
+  "candidate_sha256": "5409a96fdb5fd37d5f0054154012b958f76a21699e50fd67ec5a6e62a6f904dc",
   "results_sha256": "0f7ee80663b0612f155164bc9c310f298fa15df0d943408ed02075f0a09a1cd8"
 }
