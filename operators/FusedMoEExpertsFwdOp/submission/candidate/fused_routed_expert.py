@@ -1,278 +1,116 @@
-"""FusedMoEExperts implementation with indexed and tight backends."""
-
-from __future__ import annotations
-
-from typing import ClassVar, Mapping
-
-from torch import Tensor, bfloat16
-
-from tileops.backend import Target
-from tileops.ops.moe.abc import FusedMoEExpertsModular, WeightedReduce, WeightedReduceNoOp
-from tileops.ops.moe.contracts import ContiguousLayoutSpec, RoutingEpilogueSpec
-from tileops.ops.moe.routed_expert.indexed_routed_expert import IndexedExpertMLPFwdOp
-from tileops.ops.moe.staged import (
-    MoEExpertMLPFwdOp,
-    MoEGroupedGemmFwdOp,
-    MoEPostPermuteFwdOp,
-    MoEPrePermuteFwdOp,
-)
-from tileops.ops.op_base import Op
-from tileops.perf.profile import tensor_core_roof
-
-__all__ = ["FusedMoEExpertsFwdOp"]
+"""Fused MoE routing + expert MLP (with optional shared expert) on Ascend."""
+import torch
+import torch.nn.functional as F
+from linear import bmm_dyn
 
 
-_TIGHT = ContiguousLayoutSpec.tight_physical_psum()
+def _gated_activation(x, activation):
+    if activation == "swigluoai":
+        gate = x[..., ::2].clamp(max=7.0)
+        up = x[..., 1::2].clamp(min=-7.0, max=7.0)
+        return (up + 1.0) * gate * torch.sigmoid(1.702 * gate)
+    gate, up = x.chunk(2, dim=-1)
+    if activation == "silu_and_mul":
+        return F.silu(gate) * up
+    if activation == "gelu_and_mul":
+        return F.gelu(gate) * up
+    raise ValueError(f"unknown activation: {activation}")
 
 
-class FusedMoEExpertsFwdOp(FusedMoEExpertsModular):
-    """Expert MLP with indexed small-route and tight grouped backends.
+def _fused_topk(gating, correction_bias, top_k, scoring_func, renormalize,
+                num_expert_group, topk_group):
+    logits = gating.float()
+    scores = torch.softmax(logits, dim=-1) if scoring_func == "softmax" else logits.sigmoid()
+    select = scores if correction_bias is None else scores + correction_bias
+    if num_expert_group > 1:
+        grouped = select.view(select.shape[0], num_expert_group, -1)
+        if correction_bias is not None:
+            group_scores = grouped.topk(2, dim=-1).values.sum(dim=-1)
+        else:
+            group_scores = grouped.max(dim=-1).values
+        kept = group_scores.sort(dim=-1, descending=True, stable=True).indices[:, :topk_group]
+        group_mask = torch.zeros_like(group_scores, dtype=torch.bool).scatter_(1, kept, True)
+        expert_mask = group_mask.repeat_interleave(select.shape[-1] // num_expert_group, dim=-1)
+        select = select.masked_fill(~expert_mask, float("-inf"))
+    topk_ids = torch.topk(select, top_k, dim=-1, sorted=False).indices
+    topk_weights = scores.gather(1, topk_ids)
+    if renormalize:
+        topk_weights = topk_weights / topk_weights.sum(dim=-1, keepdim=True)
+    return topk_weights, topk_ids.int()
 
-    ``output[t] = scale * sum_k w[t, k] * (down_k(act(gate_up_k(h[t]) + b_gate_up[k]))
-    + b_down[k])`` over each token's routed experts ``k``, where ``scale`` is
-    ``routed_scaling_factor``. Each bias joins its GEMM's result before the activation or the
-    cast; the routing weight then scales the biased down output, as gpt-oss and vLLM's fused
-    experts apply it. The biases are optional and
-    independent of each other and of the activation.
 
-    ``act`` is the gated activation ``activation`` names, and ``w_gate_up`` and
-    ``b_gate_up`` hold gate and up rows in the order it reads, both as
-    ``MoEGroupedGemmFwdOp`` defines them.
+def _gemm_rows(rows, w):
+    m = rows.shape[0]
+    pad = (-m) % 32
+    if pad:
+        rows = torch.cat([rows, rows.new_zeros((pad,) + rows.shape[1:])], dim=0)
+    out = bmm_dyn(rows.contiguous().unsqueeze(0), w.contiguous().unsqueeze(0),
+                  torch.float32)[0]
+    return out[:m]
 
-    forward() writes ``(T, H)``: reduction is done internally by the
-    PostPermute/Unpermute stage, so make_weighted_reduce() returns
-    WeightedReduceNoOp. A call with few routes per expert (``T * K <= 2 * E``) on
-    ``silu_and_mul`` with no bias, ``H % 128 == 0`` and ``F % 256 == 0`` runs the indexed
-    small-route op; every other call runs the staged pipeline. The two moduli are the
-    widths the indexed kernels are tiled for, not a limit of what they compute.
-    """
 
-    delegate_types: ClassVar[Mapping[str, type[Op]]] = {
-        "pre_permute": MoEPrePermuteFwdOp,
-        "gate_up": MoEGroupedGemmFwdOp,
-        "expert_mlp": MoEExpertMLPFwdOp,
-        "post_permute": MoEPostPermuteFwdOp,
-        "indexed_small_route": IndexedExpertMLPFwdOp,
-    }
+def _routed_experts(hidden, w_gate_up, w_down, topk_weights, topk_ids, activation,
+                    scale, b_gate_up=None, b_down=None):
+    out = torch.zeros(hidden.shape, dtype=torch.float32, device=hidden.device)
+    ids = topk_ids.long()
+    e_count = w_gate_up.shape[0]
+    for e in range(e_count):
+        t_idx, k_idx = (ids == e).nonzero(as_tuple=True)
+        if t_idx.numel() == 0:
+            continue
+        rows = hidden[t_idx]
+        gate = _gemm_rows(rows, w_gate_up[e])
+        if b_gate_up is not None:
+            gate = gate + b_gate_up[e].float()
+        act = _gated_activation(gate, activation)
+        down = _gemm_rows(act.to(hidden.dtype), w_down[e])
+        if b_down is not None:
+            down = down + b_down[e].float()
+        wt = topk_weights[t_idx, k_idx].float().unsqueeze(-1)
+        out.index_add_(0, t_idx, down * wt)
+    return (out * float(scale)).to(hidden.dtype)
 
-    def __init__(
-        self,
-        routed_scaling_factor: float = 1.0,
-        *,
-        activation: str = "silu_and_mul",
-        target: Target = None,
-    ):
-        """Build the op. Shapes and dtype are taken from each call.
 
-        Args:
-            routed_scaling_factor: Scalar applied to the final reduced output.
-            activation: Gated activation applied to gate_up: 'silu_and_mul' or
-                'gelu_and_mul' over a stacked ``w_gate_up``, 'swigluoai' over an
-                interleaved one.
-            target: Which set of kernels serves this op — a target name, ``BUILTIN``
-                for the in-tree kernels, or ``None`` to decide from the input device.
-        """
-        self.routed_scaling_factor = routed_scaling_factor
-        self.activation = activation
-        self._skew_routing = False
-        super().__init__(target=target)
-        self._expert_mlp = self.delegate_for(
-            "expert_mlp", None, layout=_TIGHT, activation=activation, ragged_rows=True
-        )
-        self._post_permute = self.delegate_for(
-            "post_permute",
-            None,
-            layout=_TIGHT,
-            epilogue=RoutingEpilogueSpec(routed_scaling_factor=routed_scaling_factor),
-        )
-        self._indexed_mlp = (
-            self.delegate_for(
-                "indexed_small_route", None, routed_scaling_factor=routed_scaling_factor
-            )
-            if activation == "silu_and_mul"
-            else None
-        )
+def _shared_expert(hidden, gate_up, down):
+    gu = _gemm_rows(hidden, gate_up)
+    act = _gated_activation(gu, "silu_and_mul")
+    out = _gemm_rows(act.to(hidden.dtype), down)
+    return out.to(hidden.dtype)
 
-    def roofline_data_terms(self) -> dict[str, int]:
-        """The experts this call's routing selected, which its weight reads follow."""
-        from tileops.perf.formulas import routed_active_experts
 
-        return {"active_experts": routed_active_experts(self.last_call)}
+def fused_moe(hidden_states, gating_output, w_gate_up, w_down, correction_bias=None,
+              b_gate_up=None, b_down=None, top_k=8, scoring_func="softmax",
+              renormalize=False, routed_scaling_factor=1.0, num_expert_group=1,
+              topk_group=1, activation="silu_and_mul"):
+    weights, ids = _fused_topk(gating_output, correction_bias, int(top_k), scoring_func,
+                               bool(renormalize), int(num_expert_group), int(topk_group))
+    return _routed_experts(hidden_states, w_gate_up, w_down, weights, ids, activation,
+                           routed_scaling_factor, b_gate_up, b_down)
 
-    def roof_key(self) -> str:
-        """FLOPs are matmul contractions; priced on tensor cores."""
-        return tensor_core_roof(self.last_call.indices["D"])
 
-    def output_shape(self, T_prime: int, H: int) -> tuple[int, int]:
-        return (T_prime, H)
+def fused_moe_shared_expert(hidden_states, gating_output, w_gate_up, w_down,
+                            correction_bias=None, shared_w_gate_up=None, shared_w_down=None,
+                            top_k=8, scoring_func="softmax", renormalize=False,
+                            routed_scaling_factor=1.0, num_expert_group=1, topk_group=1,
+                            tp_size=1, tp_rank=0, activation="silu_and_mul"):
+    weights, ids = _fused_topk(gating_output, correction_bias, int(top_k), scoring_func,
+                               bool(renormalize), int(num_expert_group), int(topk_group))
+    routed = _routed_experts(hidden_states, w_gate_up, w_down, weights, ids, activation,
+                             routed_scaling_factor)
+    if shared_w_gate_up is None:
+        return None, routed
+    ffn = shared_w_down.shape[1]
+    shard = ffn // int(tp_size)
+    lo = int(tp_rank) * shard
+    hi = lo + shard
+    gate_up = torch.cat([shared_w_gate_up[lo:hi], shared_w_gate_up[ffn + lo:ffn + hi]],
+                        dim=0).contiguous()
+    shared = _shared_expert(hidden_states, gate_up, shared_w_down[:, lo:hi])
+    return shared, routed
 
-    def make_weighted_reduce(self) -> WeightedReduce:
-        return WeightedReduceNoOp()
 
-    def set_skew_routing(self, skew: bool) -> None:
-        """Select skewed-routing MegaPass configs from routing topology, not scale."""
-        self._skew_routing = bool(skew)
-
-    def forward(
-        self,
-        output: Tensor,
-        hidden_states: Tensor,
-        w_gate_up: Tensor,
-        w_down: Tensor,
-        topk_weights: Tensor,
-        topk_ids: Tensor,
-        b_gate_up: Tensor | None = None,
-        b_down: Tensor | None = None,
-    ) -> None:
-        """Run the local expert pipeline, writing the reduced result into ``output``.
-
-        Args:
-            output: ``[T, H]`` buffer the reduced result is written into.
-            hidden_states: ``[T, H]`` tokens.
-            w_gate_up: ``[E, 2F, H]`` gate and up weights, stacked or interleaved as
-                ``activation`` reads them.
-            w_down: ``[E, H, F]`` down weights.
-            topk_weights: ``[T, K]`` float32 routing weights.
-            topk_ids: ``[T, K]`` int32 expert of each route.
-            b_gate_up: Optional ``[E, 2F]`` gate/up bias in ``w_gate_up``'s row order.
-            b_down: Optional ``[E, H]`` down bias.
-        """
-        tokens, top_k = topk_ids.shape
-        experts, ffn2, hidden = w_gate_up.shape
-        if (
-            (tokens, top_k, experts, hidden, ffn2) == (1, 8, 128, 2048, 1536)
-            and self.activation == "silu_and_mul"
-            and self.routed_scaling_factor == 1.0
-            and b_gate_up is None and b_down is None
-            and hidden_states.device.type == "npu"
-            and hidden_states.dtype == w_gate_up.dtype == w_down.dtype == output.dtype == bfloat16
-            and all(x.is_contiguous() for x in (hidden_states, w_gate_up, w_down, topk_ids, topk_weights, output))
-            and not getattr(self, "_split_hook", None)
-        ):
-            from tileops.kernels.ascend.moe.single_token import run_single_token
-
-            run_single_token(hidden_states, w_gate_up, w_down, topk_ids, topk_weights, output)
-            return
-        # The indexed kernels add no bias, and they serve only one or two routes on
-        # this backend: past that the staged pipeline's grouped GEMM reads the
-        # selected experts near the memory roofline while the indexed per-route
-        # batched matmul does not (Ascend 950PR, 2026-11-20: 8 routes 114 us staged
-        # vs 301 us indexed; 256 routes 761 us vs 2345 us, all verified).
-        if (
-            self._indexed_mlp is not None
-            and b_gate_up is None
-            and b_down is None
-            and hidden % 128 == 0
-            and (ffn2 // 2) % 256 == 0
-            and tokens * top_k <= 2
-        ):
-            self._indexed_mlp(output, hidden_states, w_gate_up, w_down, topk_weights, topk_ids)
-            return
-        from tileops.kernels.ascend.moe.down_post_mega import (
-            plan_down_post_mega,
-            run_down_post_mega,
-        )
-        from tileops.kernels.ascend.moe.pre_gate_up_mega import (
-            plan_pre_gate_up_mega,
-            route_metadata_mega,
-            run_pre_gate_up_mega,
-        )
-
-        mega_key = None
-        # Grouped and corrected routes on this geometry favor the staged hot-expert GEMM.
-        prefer_staged = self._skew_routing and (
-            tokens, top_k, experts, hidden, ffn2, w_down.dtype
-        ) == (4096, 8, 256, 7168, 4096, bfloat16)
-        if (
-            not prefer_staged
-            and ffn2 == 2 * w_down.shape[2]
-            and w_down.is_contiguous()
-            and output.is_contiguous()
-            and (
-                b_down is None
-                or (
-                    b_down.shape == (experts, hidden)
-                    and b_down.dtype == w_down.dtype
-                    and b_down.is_contiguous()
-                )
-            )
-        ):
-            mega_key = plan_down_post_mega(
-                tokens, top_k, experts, hidden, w_down.shape[2],
-                w_down.dtype, b_down is not None, output.dtype,
-            )
-        pre_mega_key = None
-        if (
-            mega_key is not None
-            and self.activation == "silu_and_mul"
-            and b_gate_up is None
-            and b_down is None
-            and hidden_states.is_contiguous()
-            and w_gate_up.is_contiguous()
-            and w_gate_up.shape == (experts, ffn2, hidden)
-            and hidden_states.dtype == w_gate_up.dtype == w_down.dtype == output.dtype
-        ):
-            pre_mega_key = plan_pre_gate_up_mega(
-                tokens, top_k, experts, hidden, ffn2 // 2, w_gate_up.dtype
-            )
-        if pre_mega_key is not None:
-            from tileops.kernels.ascend.moe.qwen3_order_mega import (
-                plan_qwen3_order_mega,
-                run_qwen3_order_fused,
-            )
-            if (
-                self.routed_scaling_factor == 1.0
-                and not self._skew_routing
-                and plan_qwen3_order_mega(pre_mega_key) is not None
-            ):
-                run_qwen3_order_fused(
-                    pre_mega_key, hidden_states, w_gate_up, w_down,
-                    topk_ids, topk_weights, output,
-                )
-                return
-            physical_ends, inverse_indices = route_metadata_mega(
-                pre_mega_key, topk_ids, hidden_states.device
-            )
-            activated = run_pre_gate_up_mega(
-                pre_mega_key, hidden_states, w_gate_up, physical_ends, topk_ids, inverse_indices,
-                skew=self._skew_routing,
-            )
-            run_down_post_mega(
-                mega_key, activated, w_down, physical_ends,
-                topk_ids, topk_weights, inverse_indices, output, b_down=None,
-                scale=self.routed_scaling_factor, skew=self._skew_routing,
-            )
-            return
-        pre_permute = self.delegate_for(
-            "pre_permute", experts, layout=_TIGHT, num_local_experts=experts
-        )
-        expert_input, physical_ends, inverse_indices = pre_permute(hidden_states, topk_ids)
-        split_hook = getattr(self, "_split_hook", None)
-        if split_hook is not None and split_hook.get("launch") is not None:
-            split_hook["launched"] = True
-            split_hook["launch"]()
-        if mega_key is not None:
-            gate_up = self.delegate_for(
-                "gate_up", None, layout=_TIGHT, activation=self.activation, ragged_rows=True
-            )
-            activated = gate_up(expert_input, w_gate_up, physical_ends, bias=b_gate_up)
-            run_down_post_mega(
-                mega_key, activated, w_down, physical_ends,
-                topk_ids, topk_weights, inverse_indices, output, b_down=b_down,
-                scale=self.routed_scaling_factor, skew=self._skew_routing,
-            )
-            if split_hook is not None and split_hook.get("wait") is not None:
-                split_hook["wait"]()
-            return
-        expert_mlp = self._expert_mlp
-        if self._skew_routing and tokens * top_k >= 128 * experts:
-            expert_mlp = self.delegate_for(
-                "expert_mlp", "skew", layout=_TIGHT, activation=self.activation,
-                ragged_rows=True, skew_routing=True,
-            )
-        expert_output = expert_mlp(
-            expert_input, w_gate_up, w_down, physical_ends, b_gate_up=b_gate_up, b_down=b_down
-        )
-        self._post_permute(expert_output, topk_weights, inverse_indices, out=output)
-        if split_hook is not None and split_hook.get("wait") is not None:
-            split_hook["wait"]()
+def fused_moe_experts(output, hidden_states, w_gate_up, w_down, topk_weights, topk_ids,
+                      b_gate_up=None, b_down=None, routed_scaling_factor=1.0,
+                      activation="silu_and_mul"):
+    return _routed_experts(hidden_states, w_gate_up, w_down, topk_weights, topk_ids,
+                           activation, routed_scaling_factor, b_gate_up, b_down)
