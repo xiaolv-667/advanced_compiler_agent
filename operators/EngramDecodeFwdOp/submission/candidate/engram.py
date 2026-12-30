@@ -162,7 +162,7 @@ def engram_decode(e_t, h_t, conv_state, W_K, W_V, rms_w_h, rms_w_v, conv_w,
     y = torch.empty_like(hc)
     new_state = torch.empty((batch, int(max_conv_len), d), dtype=hc.dtype, device=hc.device)
     block = triton.next_power_of_2(d)
-    bd = min(128, triton.next_power_of_2(max(1, d)))
+    bd = min(64, triton.next_power_of_2(max(1, d)))
     bi = min(64, triton.next_power_of_2(max(1, d_mem)))
     _engram_matvec[(batch, triton.cdiv(d, bd))](
         ec, wk, wv, kt, v, d_mem, d, bi, bd, is_bf16)

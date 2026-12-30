@@ -26,6 +26,11 @@ Ascend950PR_9579；CANN 9.2.1；Python 3.12.16；torch 2.13.0+cpu；torch_npu 2.
   - `_engram_step_ns`：把原 `_engram_step` 与 `_engram_ns` 合并，在寄存器内完成 RMSNorm/gate/conv 输出并直接写 `y` 与 `new_conv_state`，去掉中间 `vhat_n` 全局缓冲。
 - 开发环境 A/B（Ascend950PR_9579 / CANN 9.2.1 / Python 3.12.16，预热 3 次、采样 5 次、1 GiB 冲刷，**非仓库标准性能环境，未写入 `results.jsonl` 的 `measured` 行**）：3 例延迟分别 29.19→18.44µs、39.35→30.54µs、30.72→21.47µs，平均 33.09→23.48µs（约 −29%），内核数 7→2；官方 3 例全部通过，最大误差 ≤0.00048828125。
 
+## 第二轮优化（v3，matvec BD=64）
+
+- 将 `_engram_matvec` 的输出方向分块 `BD` 从 128 降到 64，增加 program 并行度（d=256 时 grid_y 由 2 变 4；尝试 BD=32 变慢已回退）。
+- 标准环境（CANN 9.2.0 / Python 3.12.9 / torch 2.13.0+cpu / torch_npu 2.13.0.rc1 / TileLang 0.1.15）官方 3/15 采集 3 例 measured：3/3 Verify 通过，平均延迟 19.87µs，平均 MBU **3.373%**（v2 2.834%，目标 90%）；单例延迟 15.65/25.32/18.64µs。
+
 ## 已知限制
 
-matvec 仍为每个输出块循环 `d_mem` 的标量-向量乘加，小 batch 下未吃满 950PR 算力；标准环境 3/15 采样 S3 证据待补。
+step/new_state 仍为每个 batch 单 program 串行处理 MAXL=12 行状态写入（b1 约 9.79µs），是下一步主要优化点；matvec 仍为每个输出块循环 `d_mem`。

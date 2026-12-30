@@ -4,9 +4,9 @@
   "route": "OpenTileIR",
   "stage": "optimization",
   "status": "review",
-  "summary": "OpenTileIR 路线；优化 engram_decode：融合 K/V matvec 与 step/new_state（内核数 7→2，去掉 vhat_n 缓冲）。已用标准环境（CANN 9.2.0 / Python 3.12.9 / torch 2.13.0+cpu / torch_npu 2.13.0.rc1 / TileLang 0.1.15）按官方 3/15 协议采集 3 例 measured：官方 3/3 Verify 通过，平均 MBU 2.834%（目标 90%），延迟 18.5/30.6/21.4µs。",
-  "next": "继续优化 matvec 并行度与内核启动开销，争取提高小批量用例的 MBU，再重新采集 3/15 证据。",
+  "summary": "OpenTileIR 路线；优化 engram_decode：融合 K/V matvec 与 step/new_state（7→2 内核，去 vhat_n 缓冲），matvec BD 调优为 64。标准环境官方 3/15 采集 3 例 measured，3/3 Verify 通过，平均 MBU 3.373%（目标 90%），延迟 15.65/25.32/18.64µs。",
+  "next": "继续优化 step/new_state 串行状态写入与 matvec 并行度，提升 MBU 后重采 3/15 证据。",
   "blocker": "",
-  "candidate_sha256": "8cc80d421ff3f2f8f12147ba3264b97db6a76697180b40871c87a6a99ca9059b",
-  "results_sha256": "d6e481cf16eae562fc39292fa93e1558f89c0eb4905ea51ca5e8aea66d83b5c2"
+  "candidate_sha256": "5efcf5325eede7106d13c648caa9a988495c87c93c004b4bc6dac3dde2f90873",
+  "results_sha256": "8128adc11e0fa6de0068c17dd8c518a37263a800f2318340be2bed0c0d084be2"
 }
