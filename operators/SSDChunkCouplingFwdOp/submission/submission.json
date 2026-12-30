@@ -1,12 +1,11 @@
 {
   "operator": "SSDChunkCouplingFwdOp",
   "owner": "lvpanhao",
-  "route": "AscendNPU-IR",
-  "stage": "candidate",
+  "route": "OpenTileIR",
+  "stage": "migration",
   "status": "review",
-  "summary": "S4 candidate（3/15 开发口径，独立 CANN 9.2.0 + Python 3.12.9 环境）：官方三例 Verify 全通过（3/3 measured）。780m 4.627 µs / MBU 56.65%；2p7b bf16 9.707 µs / MBU 54.01%（bf16 快核 epilogue 增加舍入中点吸附，max_abs_err 9.77e-4）；grouped 27.737 µs / MBU 170.12%；三例等权平均 MBU 93.59% ≥ 90% 目标。",
-  "next": "请维护者评审合并；后续在具备站点 clock-config 与 host guard 的机器按正式锁频协议复测三例，并补 GPU 参考对照。",
+  "summary": "OpenTileIR 路线 S1 迁移：收录 Triton + OpenTile 实现（candidate/linear.py, candidate/ssd_ops.py），由 OpenTileAS 编译到 Ascend 950PR；尚未在新仓 950PR 环境复验。",
+  "next": "按官方 3 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑 Verify 与 3/15 采样，再按结果升级 S2/S3。",
   "blocker": "",
-  "candidate_sha256": "9441879a0c2d677abf75aaa523efa0db202498ff596061975b47e78e8413cd10",
-  "results_sha256": "8a01081cd89cd31baefac399b711cbb491eb9d3a8b78de06ef238f1431d111f1"
+  "candidate_sha256": "cef7e3b3ef23fed3878eba817b849153f1a4b8b82ead86e91cfd675a411fa55f"
 }
