@@ -30,6 +30,11 @@ Ascend950PR_9579；CANN 9.2.1；Python 3.12.16；torch 2.13.0+cpu；torch_npu 2.
 - 对 `nk >= 8192`（t4096 等大形状）改走 torch `bincount + stable argsort + scatter` 快路径：`argsort(flat, stable=True)` 得到按专家分组的稳定顺序，配合 `cumsum` 计算 padded 起点与组内 rank，直接填 `sorted_token_ids` 与 `expert_ids`；小/中形状保留上面的 OpenTile/Triton plan 路径，避免额外 33 个小 torch 内核的启动开销。
 - 标准环境（CANN 9.2.0 / Python 3.12.9 / torch 2.13.0+cpu / torch_npu 2.13.0.rc1 / TileLang 0.1.15）官方 3/15 采集 12 例 measured：12/12 Custom 校验通过，平均 MBU **0.1128%**（前一轮 0.0915%，目标 90%），单例延迟 17.9~226.1µs；t4096 三个用例延迟从 936~2129µs 降到 187~226µs（MBU 约 0.01%→0.10%）。
 
+## 第三轮优化（v3，scatter 4 路展开）
+
+- 小/中形状的 `_align_scatter` 从逐 token 标量循环改为每次处理 4 个 token（带尾部边界 mask），减少循环控制开销并提升 ILP；保持每个专家内 token 顺序严格升序。
+- 标准环境（CANN 9.2.0 / Python 3.12.9 / torch 2.13.0+cpu / torch_npu 2.13.0.rc1 / TileLang 0.1.15）官方 3/15 采集 12 例 measured：12/12 Custom 通过，平均延迟 103.70µs，平均 MBU **0.1140%**（v2 0.1128%，目标 90%）；t512 三例从 ~105~224µs 降到 ~105~208µs，t4096 保持 187~226µs 快路径。
+
 ## 已知限制
 
-小/中形状（t1/t32/t512）仍受 `_align_scatter` 单 program/专家的标量扫描限制；t512 只有部分模型形状适配快路径，后续继续评估按形状/专家数自适应。
+小/中形状（t1/t32/t512）仍受 `_align_scatter` 单 program/专家扫描限制；t512 只有部分模型形状适配快路径，后续继续评估 8 路展开/自适应阈值。

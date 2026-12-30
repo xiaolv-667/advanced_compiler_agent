@@ -168,11 +168,30 @@ def _align_fill(Out, P, VAL, BLOCK: tl.constexpr):
 def _align_scatter(Ids, Starts, Out, NK):
     e = tl.program_id(0)
     slot = tl.load(Starts + e)
-    for r in range(NK):
-        v = tl.load(Ids + r)
-        hit = v == e
-        tl.store(Out + slot, r, hit)
-        slot += hit.to(tl.int32)
+    for it in range((NK + 3) // 4):
+        r0 = it * 4
+        r1 = r0 + 1
+        r2 = r0 + 2
+        r3 = r0 + 3
+        c1 = r1 < NK
+        c2 = r2 < NK
+        c3 = r3 < NK
+        v0 = tl.load(Ids + r0)
+        v1 = tl.load(Ids + tl.where(c1, r1, r0))
+        v2 = tl.load(Ids + tl.where(c2, r2, r0))
+        v3 = tl.load(Ids + tl.where(c3, r3, r0))
+        h0 = v0 == e
+        tl.store(Out + slot, r0, h0)
+        slot += h0.to(tl.int32)
+        h1 = (v1 == e) & c1
+        tl.store(Out + slot, r1, h1)
+        slot += h1.to(tl.int32)
+        h2 = (v2 == e) & c2
+        tl.store(Out + slot, r2, h2)
+        slot += h2.to(tl.int32)
+        h3 = (v3 == e) & c3
+        tl.store(Out + slot, r3, h3)
+        slot += h3.to(tl.int32)
 
 
 def fused_topk(gating_output, correction_bias=None, top_k=8, scoring_func="softmax",
