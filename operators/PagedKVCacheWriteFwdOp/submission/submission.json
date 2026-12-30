@@ -1,11 +1,12 @@
 {
   "operator": "PagedKVCacheWriteFwdOp",
   "owner": "lvpanhao",
-  "route": "AscendNPU-IR",
-  "stage": "migration",
+  "route": "OpenTileIR",
+  "stage": "correctness",
   "status": "review",
-  "summary": "S1 迁移提交：收录最佳实现快照（旧仓 perf6-final-c3merge 内核 sha256 91b86210…，含 paged_cache_write.py 与 perf_opt/_paged_cache_write_kernel.py），路线 AscendNPU-IR；尚未在新仓 950PR 开发环境复验。",
-  "next": "按新仓官方 7 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑 Verify 和 3/15 采样，再按结果升级 S2/S3/S4。",
+  "summary": "S2 迁移与正确性：OpenTileIR（Triton+OpenTile）路线，candidate 为 opentile-seven 8d0f1ed 的 kv_cache_ops.py（paged_kv_write 及 FP8 量化写入内核），经 ops.py 适配层调用。官方 7/7 例（含 2 例 FP8 cache）Verify 全部通过，max_abs_err=0；仅正确性，未做性能计时。",
+  "next": "按官方计时协议补 7 例性能实测，并针对 prefill/decode 优化页写入内核的 tile 与冗余搬运后申请 S3/S4。",
   "blocker": "",
-  "candidate_sha256": "ad6a4d5b23001aa08a4a488b30c1012d27bbd71a201f2f1c0c651dfa865d312d"
+  "candidate_sha256": "ff6f9cd61dd3b465576939492788f9540a69dcd6979b74fe2bc359c8f953c7c8",
+  "results_sha256": "b8562b3762e833036eedef87700afa85c2cd43418b60f9f18e86fbb341286778"
 }
