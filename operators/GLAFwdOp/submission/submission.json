@@ -1,11 +1,11 @@
 {
   "operator": "GLAFwdOp",
-  "owner": "wangsicheng",
-  "route": "AscendNPU-IR",
+  "owner": "lvpanhao",
+  "route": "OpenTileIR",
   "stage": "migration",
   "status": "review",
-  "summary": "补交lixing的迁移实现，wangsicheng接手。旧仓 43376c19，当前清单 12 例均待复验。",
-  "next": "先验证解码及非整块的预填充，再逐例核对 12 个输出集合。",
+  "summary": "OpenTileIR 路线 S1 迁移：收录 Triton + OpenTile 实现（candidate/chunk_ops.py, candidate/gla_dn_ops.py, candidate/linear.py, candidate/recurrent_ops.py, candidate/ssd_ops.py），由 OpenTileAS 编译到 Ascend 950PR；尚未在新仓 950PR 环境复验。",
+  "next": "按官方 12 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑 Verify 与 3/15 采样，再按结果升级 S2/S3。",
   "blocker": "",
-  "candidate_sha256": "e8ee17b0c3814f37ea904ab3879bde0680b8fbaa7e8f652ac89153f3bdbea30d"
+  "candidate_sha256": "f001fc65204477c4ce21996f5e96c1039b5c784a9a6aa4ee6bba3920537dc31e"
 }
