@@ -1,11 +1,11 @@
 {
   "operator": "GQADenseBwdOp",
-  "owner": "duanyingjun",
-  "route": "AscendNPU-IR",
+  "owner": "lvpanhao",
+  "route": "OpenTileIR",
   "stage": "migration",
   "status": "review",
-  "summary": "本地最优版 c102i（gqa_dense_bwd.py + impl）：flattened persistent pipeline、MHA head-split、WBH 存储提示与调度局部性。历史开发口径 16 例平均 MFU 73.05%、加权 83.27%、平均 MBU 46.90%，20/20 正确；旧交付 C75 为 62.22%/71.30%/38.61%，本版更优。catalog 原登记 liqianrui，本轮由 duanyingjun 提交；尚未按新规范复测。",
-  "next": "在官方环境验证 16 例（先 llama-8b-short-float16、llama-70b-long-bfloat16）并按 3/15/1 GiB 计时；若评审认为归属仍应由原登记人提交，可在 PR 中说明后转交。",
+  "summary": "OpenTileIR 路线 S1 迁移：收录 Triton + OpenTile 实现（candidate/gqa.py, candidate/linear.py），由 OpenTileAS 编译到 Ascend 950PR；尚未在新仓 950PR 环境复验。",
+  "next": "按官方 16 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑 Verify 与 3/15 采样，再按结果升级 S2/S3。",
   "blocker": "",
-  "candidate_sha256": "7b59a46dbf4d8727bbca666227759998dfde0cc457bb7a6a5926f7984edd059b"
+  "candidate_sha256": "4c00bc84843502087c664bb6583fc7023d11a8d5e7ac00020180a4f6571a13eb"
 }
