@@ -1,12 +1,11 @@
 {
   "operator": "IndexedExpertMLPFwdOp",
-  "owner": "wangsicheng",
-  "route": "AscendNPU-IR",
-  "stage": "candidate",
+  "owner": "lvpanhao",
+  "route": "OpenTileIR",
+  "stage": "migration",
   "status": "review",
-  "summary": "复测原迁移候选，8/8 例全部正确，平均 MBU 94.8200%。单 token 直连和多 token 分组均已核对。950PR 开发实测，未锁频。",
-  "next": "在锁频、独占条件下复测八例，核对 Qwen3 t32 两种精度的波动、活跃专家数和路由统计路径。",
+  "summary": "OpenTileIR 路线 S1 迁移：收录 Triton + OpenTile 实现（candidate/linear.py, candidate/moe_extra.py, candidate/router_ops.py），由 OpenTileAS 编译到 Ascend 950PR；尚未在新仓 950PR 环境复验。",
+  "next": "按官方 8 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑 Verify 与 3/15 采样，再按结果升级 S2/S3。",
   "blocker": "",
-  "candidate_sha256": "60badc2436d3f83cab27846d581949f4b606ea8861d7351e6ebfff7449b9817f",
-  "results_sha256": "4cfcfd4db3b35bfbabe3af9674c730fced8e094e039d409e38fd81581cda0759"
+  "candidate_sha256": "c587a92e073717140e84109c86e966f037e9b292b515a6941cd1e416d462a28e"
 }
