@@ -1,6 +1,12 @@
-# 正确性用例
+# GQADenseWithLSEFwdOp 回归测试
 
-- 用例：官方 Runner 6/6 `Runner.compare` verified（llama-8b short/long × fp16/bf16、70b-long、long-mha；12-17 commit c42dada6（显式 L0A/L0B + vcmps causal mask））；
-  相对旧实现 o diff fp16 ≤4.9e-4 / bf16 ≤2.0e-3、lse ≤9.5e-7；额外校验 group=1/2/4/8、非 causal、
-  S_q≠S_kv、S_q=300/384 尾块、Skv=256/512/768/1024 形状均通过参考比对（相对旧实现 o diff ≤2e-3 bf16 / 4.9e-4 fp16、lse ≤9.5e-7）。
-- 复现：`python <workspace>/gla-opt-20261210/bench_gla.py`（改用 GQADenseWithLSEFwdOp）或 `bench5 --ops GQADenseWithLSEFwdOp`。
+在配置好 CANN、TileLang 和 torch_npu 的 Ascend 950PR 环境运行。先独占预约一张健康且空闲的卡，只将该卡映射为逻辑设备 0。以下命令从仓库根目录开始。
+
+```bash
+cd TileOPs-ascend950
+export PYTHONPATH="$PWD/src:$PWD${PYTHONPATH:+:$PYTHONPATH}"
+python -m pytest -p tileops.ascend --tileops-target builtin tests/ops/test_gqa.py -k dense_with_lse --tileops-device=npu -q
+python ../03-算子交付/GQADenseWithLSEFwdOp/tests/check_extra.py
+```
+
+2026-12-22 仓库测试通过 14 项，其中包括 6 个正式用例。补充检查通过 41 项，使用 TestBase 核对注意力输出和 LSE。上面的回放脚本按当时的种子和形状重建输入，覆盖小批量、单 KV 头、非因果、非等长、尾块和自定义缩放。形状、正式用例种子及 15 次计时原始记录见 [实验数据](../perf/kda_950pr_20261222.json)。独立 GPU 对照待补。

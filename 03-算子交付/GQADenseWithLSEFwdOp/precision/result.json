@@ -1,16 +1,57 @@
 {
-  "metric": "rel_err",
-  "threshold": 0.12,
-  "worst": 0.01562,
-  "detail": "workload 声明 Exact(atol=0.12, rtol=0.04)；本机复测 out max_abs 1.95e-3（fp16 short）/ 1.56e-2（bf16 long），lse ≤1.2e-6；本机无 GPU，GPU-vs-NPU 比对待补",
-  "cases": {
-    "llama-8b-short-float16": {
-      "out_max_abs": 0.001953,
-      "lse_max_abs": 1.192e-06
+  "source": "../perf/kda_950pr_20261222.json",
+  "comparison": "NPU workload reference, attention output and natural-log LSE",
+  "checked_cases": 6,
+  "max_abs_err": 0.015625,
+  "gpu_comparison": "pending",
+  "cases": [
+    {
+      "case": "llama-8b-short-float16",
+      "seed": 3665219535,
+      "checked_outputs": 2,
+      "total_outputs": 2,
+      "max_abs_err": 0.001953125,
+      "unchecked_reason": null
     },
-    "llama-8b-long-bfloat16": {
-      "out_max_abs": 0.01562,
-      "lse_max_abs": 9.537e-07
+    {
+      "case": "llama-8b-short-bfloat16",
+      "seed": 539105091,
+      "checked_outputs": 2,
+      "total_outputs": 2,
+      "max_abs_err": 0.015625,
+      "unchecked_reason": null
+    },
+    {
+      "case": "llama-8b-long-float16",
+      "seed": 2838571148,
+      "checked_outputs": 2,
+      "total_outputs": 2,
+      "max_abs_err": 0.001953125,
+      "unchecked_reason": null
+    },
+    {
+      "case": "llama-8b-long-bfloat16",
+      "seed": 1894628272,
+      "checked_outputs": 2,
+      "total_outputs": 2,
+      "max_abs_err": 0.015625,
+      "unchecked_reason": null
+    },
+    {
+      "case": "llama-70b-long-bfloat16",
+      "seed": 3961254941,
+      "checked_outputs": 2,
+      "total_outputs": 2,
+      "max_abs_err": 0.015625,
+      "unchecked_reason": null
+    },
+    {
+      "case": "llama-8b-long-mha-bfloat16",
+      "seed": 223957343,
+      "checked_outputs": 2,
+      "total_outputs": 2,
+      "max_abs_err": 0.015625,
+      "unchecked_reason": null
     }
-  }
+  ]
 }

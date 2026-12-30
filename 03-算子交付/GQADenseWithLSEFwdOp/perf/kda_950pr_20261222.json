@@ -1,0 +1,1157 @@
+{
+  "tag": "V595",
+  "sha256": "17c35af555ba38d95299710cf76950dcf856457c6b2dd22bb8298c4fe81949db",
+  "protocol": "3 warmups, 15 independent FFTS windows per case, 1 GiB cache eviction, mean of device interval unions, platform-default clocks",
+  "formal_locked_protocol": false,
+  "hardware": {
+    "npu": "Ascend950PR",
+    "tf": 378.4704,
+    "tb": 1.6
+  },
+  "baseline": {
+    "source": "95dd4bcc",
+    "kernel_blob": "4ed8cb5fc892131a56abad975f8deb6ae67f2ac4",
+    "run": "B1-full-1222-010041-97709",
+    "roofline_pct": 45.255799829792295,
+    "mfu_pct": 43.827758164189554,
+    "sum_ms": 1.5914154666666667,
+    "cases": [
+      {
+        "case": "llama-8b-short-float16",
+        "seed": 3665219535,
+        "flops": 8699150336,
+        "bytes": 42205184,
+        "device": 1,
+        "clocks": [
+          {
+            "rc": 0,
+            "rated_mhz": 1650,
+            "current_mhz": 1650
+          },
+          {
+            "rc": 0,
+            "rated_mhz": 1650,
+            "current_mhz": 1650
+          }
+        ],
+        "correctness": {
+          "checked_outputs": 2,
+          "total_outputs": 2,
+          "max_abs_err": 0.001953125,
+          "unchecked_reason": null
+        },
+        "samples_ms": [
+          0.080485,
+          0.078344,
+          0.078712,
+          0.07881,
+          0.079019,
+          0.078734,
+          0.078778,
+          0.081818,
+          0.079628,
+          0.078925,
+          0.078832,
+          0.078887,
+          0.078878,
+          0.078674,
+          0.078454
+        ],
+        "mean_ms": 0.07913186666666666,
+        "median_ms": 0.078832,
+        "bound_ms": 0.02637824,
+        "roofline_pct": 33.33453526518605
+      },
+      {
+        "case": "llama-8b-short-bfloat16",
+        "seed": 539105091,
+        "flops": 8699150336,
+        "bytes": 42205184,
+        "device": 1,
+        "clocks": [
+          {
+            "rc": 0,
+            "rated_mhz": 1650,
+            "current_mhz": 1650
+          },
+          {
+            "rc": 0,
+            "rated_mhz": 1650,
+            "current_mhz": 1650
+          }
+        ],
+        "correctness": {
+          "checked_outputs": 2,
+          "total_outputs": 2,
+          "max_abs_err": 0.015625,
+          "unchecked_reason": null
+        },
+        "samples_ms": [
+          0.078544,
+          0.078736,
+          0.078023,
+          0.086319,
+          0.078826,
+          0.078358,
+          0.078351,
+          0.081037,
+          0.07866,
+          0.07842,
+          0.078766,
+          0.078681,
+          0.079324,
+          0.079013,
+          0.0781
+        ],
+        "mean_ms": 0.0792772,
+        "median_ms": 0.078681,
+        "bound_ms": 0.02637824,
+        "roofline_pct": 33.273425398475226
+      },
+      {
+        "case": "llama-8b-long-float16",
+        "seed": 2838571148,
+        "flops": 69441224704,
+        "bytes": 84410368,
+        "device": 1,
+        "clocks": [
+          {
+            "rc": 0,
+            "rated_mhz": 1650,
+            "current_mhz": 1650
+          },
+          {
+            "rc": 0,
+            "rated_mhz": 1650,
+            "current_mhz": 1650
+          }
+        ],
+        "correctness": {
+          "checked_outputs": 2,
+          "total_outputs": 2,
+          "max_abs_err": 0.001953125,
+          "unchecked_reason": null
+        },
+        "samples_ms": [
+          0.354929,
+          0.354912,
+          0.354519,
+          0.355442,
+          0.35693,
+          0.354781,
+          0.354746,
+          0.355105,
+          0.355193,
+          0.354795,
+          0.354639,
+          0.354868,
+          0.355847,
+          0.353992,
+          0.354442
+        ],
+        "mean_ms": 0.35500933333333334,
+        "median_ms": 0.354868,
+        "bound_ms": 0.1834786147186147,
+        "roofline_pct": 51.6827580266288
+      },
+      {
+        "case": "llama-8b-long-bfloat16",
+        "seed": 1894628272,
+        "flops": 69441224704,
+        "bytes": 84410368,
+        "device": 1,
+        "clocks": [
+          {
+            "rc": 0,
+            "rated_mhz": 1650,
+            "current_mhz": 1650
+          },
+          {
+            "rc": 0,
+            "rated_mhz": 1650,
+            "current_mhz": 1650
+          }
+        ],
+        "correctness": {
+          "checked_outputs": 2,
+          "total_outputs": 2,
+          "max_abs_err": 0.015625,
+          "unchecked_reason": null
+        },
+        "samples_ms": [
+          0.35456,
+          0.355091,
+          0.354842,
+          0.354826,
+          0.354975,
+          0.355123,
+          0.354559,
+          0.354746,
+          0.354833,
+          0.356051,
+          0.355232,
+          0.354884,
+          0.355163,
+          0.354591,
+          0.355817
+        ],
+        "mean_ms": 0.3550195333333333,
+        "median_ms": 0.354884,
+        "bound_ms": 0.1834786147186147,
+        "roofline_pct": 51.68127313894693
+      },
+      {
+        "case": "llama-70b-long-bfloat16",
+        "seed": 3961254941,
+        "flops": 69441224704,
+        "bytes": 76021760,
+        "device": 1,
+        "clocks": [
+          {
+            "rc": 0,
+            "rated_mhz": 1650,
+            "current_mhz": 1650
+          },
+          {
+            "rc": 0,
+            "rated_mhz": 1650,
+            "current_mhz": 1650
+          }
+        ],
+        "correctness": {
+          "checked_outputs": 2,
+          "total_outputs": 2,
+          "max_abs_err": 0.015625,
+          "unchecked_reason": null
+        },
+        "samples_ms": [
+          0.353843,
+          0.353741,
+          0.353168,
+          0.353215,
+          0.352825,
+          0.353362,
+          0.353101,
+          0.353173,
+          0.353698,
+          0.353747,
+          0.353976,
+          0.353654,
+          0.353212,
+          0.353212,
+          0.354039
+        ],
+        "mean_ms": 0.3534644,
+        "median_ms": 0.353362,
+        "bound_ms": 0.1834786147186147,
+        "roofline_pct": 51.90865465337236
+      },
+      {
+        "case": "llama-8b-long-mha-bfloat16",
+        "seed": 223957343,
+        "flops": 69441224704,
+        "bytes": 134742016,
+        "device": 1,
+        "clocks": [
+          {
+            "rc": 0,
+            "rated_mhz": 1650,
+            "current_mhz": 1650
+          },
+          {
+            "rc": 0,
+            "rated_mhz": 1650,
+            "current_mhz": 1650
+          }
+        ],
+        "correctness": {
+          "checked_outputs": 2,
+          "total_outputs": 2,
+          "max_abs_err": 0.015625,
+          "unchecked_reason": null
+        },
+        "samples_ms": [
+          0.369492,
+          0.369829,
+          0.369438,
+          0.369538,
+          0.369477,
+          0.369159,
+          0.369433,
+          0.369635,
+          0.368823,
+          0.36948,
+          0.369768,
+          0.369644,
+          0.369667,
+          0.36911,
+          0.370204
+        ],
+        "mean_ms": 0.36951313333333335,
+        "median_ms": 0.369492,
+        "bound_ms": 0.1834786147186147,
+        "roofline_pct": 49.65415249614439
+      }
+    ]
+  },
+  "candidate": {
+    "run": "V595-full-1222-081811-1453954",
+    "roofline_pct": 69.62250073110383,
+    "mfu_pct": 67.2854193575566,
+    "sum_ms": 1.0481435333333333,
+    "cases": [
+      {
+        "case": "llama-8b-short-float16",
+        "seed": 3665219535,
+        "flops": 8699150336,
+        "bytes": 42205184,
+        "device": 1,
+        "clocks": [
+          {
+            "rc": 0,
+            "rated_mhz": 1650,
+            "current_mhz": 1650
+          },
+          {
+            "rc": 0,
+            "rated_mhz": 1650,
+            "current_mhz": 1650
+          }
+        ],
+        "correctness": {
+          "checked_outputs": 2,
+          "total_outputs": 2,
+          "max_abs_err": 0.001953125,
+          "unchecked_reason": null
+        },
+        "samples_ms": [
+          0.048404,
+          0.048134,
+          0.048478,
+          0.047017,
+          0.047924,
+          0.047857,
+          0.047339,
+          0.047076,
+          0.050877,
+          0.048425,
+          0.047715,
+          0.048509,
+          0.048117,
+          0.048484,
+          0.047817
+        ],
+        "mean_ms": 0.04814486666666667,
+        "median_ms": 0.048117,
+        "bound_ms": 0.02637824,
+        "roofline_pct": 54.78930948678502
+      },
+      {
+        "case": "llama-8b-short-bfloat16",
+        "seed": 539105091,
+        "flops": 8699150336,
+        "bytes": 42205184,
+        "device": 1,
+        "clocks": [
+          {
+            "rc": 0,
+            "rated_mhz": 1650,
+            "current_mhz": 1650
+          },
+          {
+            "rc": 0,
+            "rated_mhz": 1650,
+            "current_mhz": 1650
+          }
+        ],
+        "correctness": {
+          "checked_outputs": 2,
+          "total_outputs": 2,
+          "max_abs_err": 0.015625,
+          "unchecked_reason": null
+        },
+        "samples_ms": [
+          0.047971,
+          0.048031,
+          0.047967,
+          0.048543,
+          0.048826,
+          0.04877,
+          0.04884,
+          0.049302,
+          0.04862,
+          0.048056,
+          0.048851,
+          0.049495,
+          0.049756,
+          0.048671,
+          0.048072
+        ],
+        "mean_ms": 0.0486514,
+        "median_ms": 0.048671,
+        "bound_ms": 0.02637824,
+        "roofline_pct": 54.2188713993842
+      },
+      {
+        "case": "llama-8b-long-float16",
+        "seed": 2838571148,
+        "flops": 69441224704,
+        "bytes": 84410368,
+        "device": 1,
+        "clocks": [
+          {
+            "rc": 0,
+            "rated_mhz": 1650,
+            "current_mhz": 1650
+          },
+          {
+            "rc": 0,
+            "rated_mhz": 1650,
+            "current_mhz": 1650
+          }
+        ],
+        "correctness": {
+          "checked_outputs": 2,
+          "total_outputs": 2,
+          "max_abs_err": 0.001953125,
+          "unchecked_reason": null
+        },
+        "samples_ms": [
+          0.233477,
+          0.234958,
+          0.233393,
+          0.233061,
+          0.235646,
+          0.234416,
+          0.233413,
+          0.23473,
+          0.232935,
+          0.235101,
+          0.234922,
+          0.234169,
+          0.234983,
+          0.234927,
+          0.234253
+        ],
+        "mean_ms": 0.23429226666666667,
+        "median_ms": 0.234416,
+        "bound_ms": 0.1834786147186147,
+        "roofline_pct": 78.31185268255321
+      },
+      {
+        "case": "llama-8b-long-bfloat16",
+        "seed": 1894628272,
+        "flops": 69441224704,
+        "bytes": 84410368,
+        "device": 1,
+        "clocks": [
+          {
+            "rc": 0,
+            "rated_mhz": 1650,
+            "current_mhz": 1650
+          },
+          {
+            "rc": 0,
+            "rated_mhz": 1650,
+            "current_mhz": 1650
+          }
+        ],
+        "correctness": {
+          "checked_outputs": 2,
+          "total_outputs": 2,
+          "max_abs_err": 0.015625,
+          "unchecked_reason": null
+        },
+        "samples_ms": [
+          0.233635,
+          0.235313,
+          0.234287,
+          0.233715,
+          0.234607,
+          0.234449,
+          0.236191,
+          0.234671,
+          0.233546,
+          0.23543,
+          0.233844,
+          0.233027,
+          0.234112,
+          0.234133,
+          0.233584
+        ],
+        "mean_ms": 0.23430293333333332,
+        "median_ms": 0.234133,
+        "bound_ms": 0.1834786147186147,
+        "roofline_pct": 78.30828752689455
+      },
+      {
+        "case": "llama-70b-long-bfloat16",
+        "seed": 3961254941,
+        "flops": 69441224704,
+        "bytes": 76021760,
+        "device": 1,
+        "clocks": [
+          {
+            "rc": 0,
+            "rated_mhz": 1650,
+            "current_mhz": 1650
+          },
+          {
+            "rc": 0,
+            "rated_mhz": 1650,
+            "current_mhz": 1612
+          }
+        ],
+        "correctness": {
+          "checked_outputs": 2,
+          "total_outputs": 2,
+          "max_abs_err": 0.015625,
+          "unchecked_reason": null
+        },
+        "samples_ms": [
+          0.236004,
+          0.235928,
+          0.235557,
+          0.235596,
+          0.235656,
+          0.235458,
+          0.235562,
+          0.235633,
+          0.23623,
+          0.236731,
+          0.236233,
+          0.235201,
+          0.235974,
+          0.235634,
+          0.236479
+        ],
+        "mean_ms": 0.2358584,
+        "median_ms": 0.235656,
+        "bound_ms": 0.1834786147186147,
+        "roofline_pct": 77.79185083872981
+      },
+      {
+        "case": "llama-8b-long-mha-bfloat16",
+        "seed": 223957343,
+        "flops": 69441224704,
+        "bytes": 134742016,
+        "device": 1,
+        "clocks": [
+          {
+            "rc": 0,
+            "rated_mhz": 1650,
+            "current_mhz": 1650
+          },
+          {
+            "rc": 0,
+            "rated_mhz": 1650,
+            "current_mhz": 1650
+          }
+        ],
+        "correctness": {
+          "checked_outputs": 2,
+          "total_outputs": 2,
+          "max_abs_err": 0.015625,
+          "unchecked_reason": null
+        },
+        "samples_ms": [
+          0.247213,
+          0.245103,
+          0.24681,
+          0.246141,
+          0.24605,
+          0.244971,
+          0.248103,
+          0.247509,
+          0.247124,
+          0.246575,
+          0.246493,
+          0.246963,
+          0.248337,
+          0.248436,
+          0.247577
+        ],
+        "mean_ms": 0.24689366666666665,
+        "median_ms": 0.246963,
+        "bound_ms": 0.1834786147186147,
+        "roofline_pct": 74.31483245227624
+      }
+    ]
+  },
+  "target_roofline_pct": 90,
+  "met": false,
+  "checks": {
+    "edge_run": "V595-suite-1222-081002-1442272",
+    "edge": [
+      {
+        "case": 0,
+        "B": 1,
+        "S_q": 128,
+        "S_kv": 128,
+        "H": 8,
+        "H_kv": 8,
+        "D": 128,
+        "is_causal": true,
+        "dtype": "float16",
+        "verified": true
+      },
+      {
+        "case": 1,
+        "B": 1,
+        "S_q": 256,
+        "S_kv": 256,
+        "H": 8,
+        "H_kv": 4,
+        "D": 128,
+        "is_causal": true,
+        "dtype": "bfloat16",
+        "verified": true
+      },
+      {
+        "case": 2,
+        "B": 1,
+        "S_q": 512,
+        "S_kv": 512,
+        "H": 8,
+        "H_kv": 2,
+        "D": 128,
+        "is_causal": true,
+        "dtype": "float16",
+        "verified": true
+      },
+      {
+        "case": 3,
+        "B": 1,
+        "S_q": 256,
+        "S_kv": 256,
+        "H": 8,
+        "H_kv": 1,
+        "D": 128,
+        "is_causal": true,
+        "dtype": "bfloat16",
+        "verified": true
+      },
+      {
+        "case": 4,
+        "B": 1,
+        "S_q": 300,
+        "S_kv": 512,
+        "H": 8,
+        "H_kv": 2,
+        "D": 128,
+        "is_causal": true,
+        "dtype": "float16",
+        "verified": true
+      },
+      {
+        "case": 5,
+        "B": 1,
+        "S_q": 384,
+        "S_kv": 768,
+        "H": 8,
+        "H_kv": 4,
+        "D": 128,
+        "is_causal": false,
+        "dtype": "bfloat16",
+        "verified": true
+      },
+      {
+        "case": 6,
+        "B": 1,
+        "S_q": 256,
+        "S_kv": 512,
+        "H": 8,
+        "H_kv": 2,
+        "D": 128,
+        "is_causal": true,
+        "sm_scale": 0.0625,
+        "dtype": "float16",
+        "verified": true
+      },
+      {
+        "case": 7,
+        "B": 1,
+        "S_q": 257,
+        "S_kv": 384,
+        "H": 8,
+        "H_kv": 8,
+        "D": 128,
+        "is_causal": false,
+        "dtype": "bfloat16",
+        "verified": true
+      }
+    ],
+    "pytest_run": "V595-test-1222-081423-1448617",
+    "pytest": [
+      "test_gqa_dense_with_lse_matches_reference[row0-dtype0]",
+      "test_gqa_dense_with_lse_matches_reference[row0-dtype1]",
+      "test_gqa_dense_with_lse_matches_reference[row1-dtype0]",
+      "test_gqa_dense_with_lse_matches_reference[row1-dtype1]",
+      "test_gqa_dense_with_lse_matches_reference[row2-dtype0]",
+      "test_gqa_dense_with_lse_matches_reference[row2-dtype1]",
+      "test_gqa_dense_with_lse_matches_reference[row3-dtype0]",
+      "test_gqa_dense_with_lse_matches_reference[row3-dtype1]",
+      "test_gqa_dense_with_lse_manifest_case[llama-8b-short-float16]",
+      "test_gqa_dense_with_lse_manifest_case[llama-8b-short-bfloat16]",
+      "test_gqa_dense_with_lse_manifest_case[llama-8b-long-float16]",
+      "test_gqa_dense_with_lse_manifest_case[llama-8b-long-bfloat16]",
+      "test_gqa_dense_with_lse_manifest_case[llama-70b-long-bfloat16]",
+      "test_gqa_dense_with_lse_manifest_case[llama-8b-long-mha-bfloat16]"
+    ],
+    "supp_run": "V595-suite-1222-081002-1442272",
+    "supp": [
+      {
+        "case": 0,
+        "check": "TestBase",
+        "B": 2,
+        "S_q": 128,
+        "S_kv": 128,
+        "H": 8,
+        "H_kv": 2,
+        "D": 128,
+        "is_causal": true,
+        "dtype": "float16",
+        "verified": true
+      },
+      {
+        "case": 1,
+        "check": "TestBase",
+        "B": 4,
+        "S_q": 256,
+        "S_kv": 256,
+        "H": 8,
+        "H_kv": 2,
+        "D": 128,
+        "is_causal": true,
+        "dtype": "bfloat16",
+        "verified": true
+      },
+      {
+        "case": 2,
+        "check": "TestBase",
+        "B": 2,
+        "S_q": 384,
+        "S_kv": 384,
+        "H": 16,
+        "H_kv": 4,
+        "D": 128,
+        "is_causal": true,
+        "dtype": "float16",
+        "verified": true
+      },
+      {
+        "case": 3,
+        "check": "TestBase",
+        "B": 2,
+        "S_q": 512,
+        "S_kv": 512,
+        "H": 8,
+        "H_kv": 2,
+        "D": 128,
+        "is_causal": true,
+        "sm_scale": 0.0625,
+        "dtype": "bfloat16",
+        "verified": true
+      },
+      {
+        "case": 4,
+        "check": "TestBase",
+        "B": 3,
+        "S_q": 128,
+        "S_kv": 128,
+        "H": 8,
+        "H_kv": 2,
+        "D": 128,
+        "is_causal": true,
+        "dtype": "float16",
+        "verified": true
+      },
+      {
+        "case": 5,
+        "check": "TestBase",
+        "B": 2,
+        "S_q": 256,
+        "S_kv": 256,
+        "H": 16,
+        "H_kv": 4,
+        "D": 128,
+        "is_causal": true,
+        "sm_scale": 0.125,
+        "dtype": "bfloat16",
+        "verified": true
+      },
+      {
+        "case": 6,
+        "check": "TestBase",
+        "B": 4,
+        "S_q": 384,
+        "S_kv": 384,
+        "H": 16,
+        "H_kv": 4,
+        "D": 128,
+        "is_causal": true,
+        "dtype": "float16",
+        "verified": true
+      },
+      {
+        "case": 7,
+        "check": "TestBase",
+        "B": 1,
+        "S_q": 512,
+        "S_kv": 1024,
+        "H": 8,
+        "H_kv": 8,
+        "D": 128,
+        "is_causal": true,
+        "dtype": "bfloat16",
+        "verified": true
+      },
+      {
+        "case": 8,
+        "check": "TestBase",
+        "B": 1,
+        "S_q": 1024,
+        "S_kv": 1024,
+        "H": 8,
+        "H_kv": 8,
+        "D": 128,
+        "is_causal": false,
+        "dtype": "float16",
+        "verified": true
+      }
+    ],
+    "adj_run": "V595-suite-1222-081002-1442272",
+    "adj": [
+      {
+        "case": 0,
+        "check": "TestBase",
+        "B": 1,
+        "S_q": 1024,
+        "S_kv": 1024,
+        "H": 8,
+        "H_kv": 2,
+        "D": 128,
+        "is_causal": true,
+        "dtype": "float16",
+        "verified": true
+      },
+      {
+        "case": 1,
+        "check": "TestBase",
+        "B": 1,
+        "S_q": 1024,
+        "S_kv": 1024,
+        "H": 8,
+        "H_kv": 1,
+        "D": 128,
+        "is_causal": true,
+        "dtype": "bfloat16",
+        "verified": true
+      },
+      {
+        "case": 2,
+        "check": "TestBase",
+        "B": 1,
+        "S_q": 1152,
+        "S_kv": 1152,
+        "H": 8,
+        "H_kv": 1,
+        "D": 128,
+        "is_causal": true,
+        "dtype": "float16",
+        "verified": true
+      },
+      {
+        "case": 3,
+        "check": "TestBase",
+        "B": 2,
+        "S_q": 1152,
+        "S_kv": 1152,
+        "H": 8,
+        "H_kv": 2,
+        "D": 128,
+        "is_causal": true,
+        "sm_scale": 0.0625,
+        "dtype": "bfloat16",
+        "verified": true
+      },
+      {
+        "case": 4,
+        "check": "TestBase",
+        "B": 1,
+        "S_q": 1536,
+        "S_kv": 1536,
+        "H": 16,
+        "H_kv": 4,
+        "D": 128,
+        "is_causal": true,
+        "sm_scale": 0.125,
+        "dtype": "float16",
+        "verified": true
+      },
+      {
+        "case": 5,
+        "check": "TestBase",
+        "B": 1,
+        "S_q": 1408,
+        "S_kv": 1408,
+        "H": 16,
+        "H_kv": 2,
+        "D": 128,
+        "is_causal": true,
+        "sm_scale": 0.0625,
+        "dtype": "bfloat16",
+        "verified": true
+      },
+      {
+        "case": 6,
+        "check": "TestBase",
+        "B": 1,
+        "S_q": 2048,
+        "S_kv": 2048,
+        "H": 8,
+        "H_kv": 1,
+        "D": 128,
+        "is_causal": true,
+        "sm_scale": 0.125,
+        "dtype": "float16",
+        "verified": true
+      },
+      {
+        "case": 7,
+        "check": "TestBase",
+        "B": 3,
+        "S_q": 1024,
+        "S_kv": 1024,
+        "H": 8,
+        "H_kv": 2,
+        "D": 128,
+        "is_causal": true,
+        "dtype": "bfloat16",
+        "verified": true
+      }
+    ],
+    "mhp_run": "V595-suite-1222-081002-1442272",
+    "mhp": [
+      {
+        "case": 0,
+        "check": "TestBase",
+        "B": 1,
+        "S_q": 1024,
+        "S_kv": 1024,
+        "H": 1,
+        "H_kv": 1,
+        "D": 128,
+        "is_causal": true,
+        "dtype": "float16",
+        "verified": true
+      },
+      {
+        "case": 1,
+        "check": "TestBase",
+        "B": 1,
+        "S_q": 1280,
+        "S_kv": 1280,
+        "H": 1,
+        "H_kv": 1,
+        "D": 128,
+        "is_causal": true,
+        "sm_scale": 0.125,
+        "dtype": "bfloat16",
+        "verified": true
+      },
+      {
+        "case": 2,
+        "check": "TestBase",
+        "B": 1,
+        "S_q": 1536,
+        "S_kv": 1536,
+        "H": 4,
+        "H_kv": 4,
+        "D": 128,
+        "is_causal": true,
+        "sm_scale": 0.0625,
+        "dtype": "float16",
+        "verified": true
+      },
+      {
+        "case": 3,
+        "check": "TestBase",
+        "B": 1,
+        "S_q": 1792,
+        "S_kv": 1792,
+        "H": 8,
+        "H_kv": 8,
+        "D": 128,
+        "is_causal": true,
+        "dtype": "bfloat16",
+        "verified": true
+      },
+      {
+        "case": 4,
+        "check": "TestBase",
+        "B": 2,
+        "S_q": 2048,
+        "S_kv": 2048,
+        "H": 4,
+        "H_kv": 4,
+        "D": 128,
+        "is_causal": true,
+        "dtype": "float16",
+        "verified": true
+      },
+      {
+        "case": 5,
+        "check": "TestBase",
+        "B": 1,
+        "S_q": 2048,
+        "S_kv": 2048,
+        "H": 8,
+        "H_kv": 8,
+        "D": 128,
+        "is_causal": true,
+        "sm_scale": 0.125,
+        "dtype": "bfloat16",
+        "verified": true
+      },
+      {
+        "case": 6,
+        "check": "TestBase",
+        "B": 1,
+        "S_q": 1152,
+        "S_kv": 1152,
+        "H": 2,
+        "H_kv": 2,
+        "D": 128,
+        "is_causal": true,
+        "sm_scale": 0.0625,
+        "dtype": "float16",
+        "verified": true
+      },
+      {
+        "case": 7,
+        "check": "TestBase",
+        "B": 2,
+        "S_q": 768,
+        "S_kv": 768,
+        "H": 2,
+        "H_kv": 2,
+        "D": 128,
+        "is_causal": true,
+        "dtype": "bfloat16",
+        "verified": true
+      }
+    ],
+    "shp_run": "V595-suite-1222-081002-1442272",
+    "shp": [
+      {
+        "case": 0,
+        "check": "TestBase",
+        "B": 1,
+        "S_q": 512,
+        "S_kv": 512,
+        "H": 4,
+        "H_kv": 1,
+        "D": 128,
+        "is_causal": true,
+        "dtype": "float16",
+        "verified": true
+      },
+      {
+        "case": 1,
+        "check": "TestBase",
+        "B": 1,
+        "S_q": 512,
+        "S_kv": 512,
+        "H": 4,
+        "H_kv": 1,
+        "D": 128,
+        "is_causal": true,
+        "sm_scale": 0.0625,
+        "dtype": "bfloat16",
+        "verified": true
+      },
+      {
+        "case": 2,
+        "check": "TestBase",
+        "B": 2,
+        "S_q": 512,
+        "S_kv": 512,
+        "H": 8,
+        "H_kv": 2,
+        "D": 128,
+        "is_causal": true,
+        "dtype": "float16",
+        "verified": true
+      },
+      {
+        "case": 3,
+        "check": "TestBase",
+        "B": 3,
+        "S_q": 512,
+        "S_kv": 512,
+        "H": 8,
+        "H_kv": 2,
+        "D": 128,
+        "is_causal": true,
+        "sm_scale": 0.125,
+        "dtype": "bfloat16",
+        "verified": true
+      },
+      {
+        "case": 4,
+        "check": "TestBase",
+        "B": 4,
+        "S_q": 512,
+        "S_kv": 512,
+        "H": 8,
+        "H_kv": 2,
+        "D": 128,
+        "is_causal": true,
+        "dtype": "float16",
+        "verified": true
+      },
+      {
+        "case": 5,
+        "check": "TestBase",
+        "B": 1,
+        "S_q": 512,
+        "S_kv": 512,
+        "H": 16,
+        "H_kv": 4,
+        "D": 128,
+        "is_causal": true,
+        "dtype": "bfloat16",
+        "verified": true
+      },
+      {
+        "case": 6,
+        "check": "TestBase",
+        "B": 1,
+        "S_q": 512,
+        "S_kv": 512,
+        "H": 32,
+        "H_kv": 8,
+        "D": 128,
+        "is_causal": true,
+        "sm_scale": 0.0625,
+        "dtype": "float16",
+        "verified": true
+      },
+      {
+        "case": 7,
+        "check": "TestBase",
+        "B": 2,
+        "S_q": 512,
+        "S_kv": 512,
+        "H": 32,
+        "H_kv": 8,
+        "D": 128,
+        "is_causal": true,
+        "sm_scale": 0.125,
+        "dtype": "bfloat16",
+        "verified": true
+      }
+    ]
+  }
+}

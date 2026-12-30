@@ -3,25 +3,26 @@ op: GQADenseWithLSEFwdOp
 owner: duanyingjun
 category: cv
 source_commit: "TileOPs 库内 Ascend 参考实现（移植基线）"
-kernel_commit: "TileOPs-ascend950-v010 gqa_lse.py @ c42dada6（branch op/attention/gqa-lse-perf-20261216-duanyingjun，基于 0737bfed）"
+kernel_commit: "V595, SHA-256 17c35af555ba38d95299710cf76950dcf856457c6b2dd22bb8298c4fe81949db"
 
 correctness:
   pass: true
   cases: 6
-  detail: "官方 Runner 6/6 Runner.compare verified（12-17，c42dada6，显式 L0A/L0B + vcmps causal mask 单 tile kernel）；vs torch fp32 参考 group=1/2/4/8、causal/non-causal、S_q≠S_kv、S_q=300/384 尾块、Skv=256/512/768/1024 形状通过；相对 516ece56 输出逐位一致"
+  detail: "6 个正式用例均核对输出和 LSE。仓库测试 14 项（含正式用例），补充检查 41 项。"
 
 precision:
   pass: true
   metric: rel_err
   threshold: 0.12
-  worst: 0.01562
+  detail: "按 workload 的逐元素比较通过。保留原交付阈值，最大绝对误差 0.015625，独立 GPU 对照待补。"
+  gpu_comparison: pending
 
 perf:
-  mfu: 0.49950000000000006
-  mbu: 0.19010000000000002
+  mfu: 0.6729709839
+  mbu: 0.3471971459
   target: 0.80
   met: false
 
 verdict: exempt
-reason: "roofline 允许 90% 但本 SIMD 表达下 long 已接近当前 AIC 下限：12-17 显式 L0A/L0B 操作数（MTE1/MAC 重叠）+ vci/vcmps 轻量 causal mask（vis_base 提升）+ Q 拷贝任务级 + unmasked softmax 不回写 + 首 PV 直写 acc + group>=4 pb4 把 long/70b/mha 推到 60.1–62.1%、short 26.9–29.1%、6 例平均 49.95%（11-30 基线 39.5%，12-16 41.4%）；剩余主要是 softmax 暴露与跨核同步气泡；90% 不可达（28 核样片实测 matmul 上限 ~85.5%）；库内 tuned packed 数据流 11-24 实测错误、无可比基线，按豁免路径提交并如实标注 GPU 对比待补。"
+reason: "沿用原交付豁免评估路径。按每例 15 次中位数，六例平均 MFU 67.30%，有效 MBU 34.72%。均快于同卡上游快照，仍未直接达标。默认频率测试，独立 GPU 对照待补。"
 report: 验收报告.md

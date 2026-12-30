@@ -1,64 +1,72 @@
 {
   "op": "GQADenseWithLSEFwdOp",
-  "caliber": "Ascend950PR 28 Cube / 56 Vector 样片、共享机、非 canonical；events=框架 Runner 逐次同步（含主机发射间隙），cont=背靠背连发；MFU = manifest flops ÷ 时延 ÷ 299.27 TOp/s，MBU = manifest bytes ÷ 时延 ÷ 1586 GB/s",
-  "source": "GQADenseWithLSEFwdOp-优化记录-20261217（benchmarks.Runner，卡 2，最终版 c42dada6）",
-  "weighted": {
-    "sum_t_us": 1731.7,
-    "mfu_pct": 56.9543,
-    "mbu_pct": 16.8942
-  },
+  "caliber": "Ascend 950PR, 15 profiler windows per case, median device busy time, 378.4704 TFLOP/s and 1.6 TB/s. MBU uses eval_roofline logical bytes.",
+  "source": "kda_950pr_20261222.json",
   "mean": {
-    "mfu_pct": 49.95,
-    "mbu_pct": 19.01
+    "mfu_pct": 67.29709838785841,
+    "mbu_pct": 34.71971458792624,
+    "latency_reduction_pct": 35.25733298452573
   },
   "cases": [
     {
-      "case": "llama-8b-short-fp16",
-      "t_us": 107.9,
-      "mfu_pct": 26.939,
-      "mbu_pct": 24.66,
-      "flops": 8699150336.0,
-      "bytes": 42205184
+      "case": "llama-8b-short-float16",
+      "t_us": 48.117,
+      "mfu_pct": 47.76902476260292,
+      "mbu_pct": 54.821040380738616,
+      "flops": 8699150336,
+      "bytes": 42205184,
+      "baseline_us": 78.832,
+      "latency_reduction_pct": 38.96260401867262
     },
     {
-      "case": "llama-8b-short-bf16",
-      "t_us": 99.7,
-      "mfu_pct": 29.148,
-      "mbu_pct": 26.69,
-      "flops": 8699150336.0,
-      "bytes": 42205184
+      "case": "llama-8b-short-bfloat16",
+      "t_us": 48.671,
+      "mfu_pct": 47.225291539154,
+      "mbu_pct": 54.19703725010787,
+      "flops": 8699150336,
+      "bytes": 42205184,
+      "baseline_us": 78.681,
+      "latency_reduction_pct": 38.141355600462624
     },
     {
-      "case": "llama-8b-long-fp16",
-      "t_us": 384.7,
-      "mfu_pct": 60.318,
-      "mbu_pct": 13.83,
-      "flops": 69441224704.0,
-      "bytes": 84410368
+      "case": "llama-8b-long-float16",
+      "t_us": 234.416,
+      "mfu_pct": 78.27051682419915,
+      "mbu_pct": 22.505494505494504,
+      "flops": 69441224704,
+      "bytes": 84410368,
+      "baseline_us": 354.868,
+      "latency_reduction_pct": 33.94276181566104
     },
     {
-      "case": "llama-8b-long-bf16",
-      "t_us": 379.7,
-      "mfu_pct": 61.103,
-      "mbu_pct": 14.02,
-      "flops": 69441224704.0,
-      "bytes": 84410368
+      "case": "llama-8b-long-bfloat16",
+      "t_us": 234.133,
+      "mfu_pct": 78.36512354884391,
+      "mbu_pct": 22.532697227644118,
+      "flops": 69441224704,
+      "bytes": 84410368,
+      "baseline_us": 354.884,
+      "latency_reduction_pct": 34.025484383629575
     },
     {
-      "case": "llama-70b-long-bf16",
-      "t_us": 373.4,
-      "mfu_pct": 62.144,
-      "mbu_pct": 12.84,
-      "flops": 69441224704.0,
-      "bytes": 76021760
+      "case": "llama-70b-long-bfloat16",
+      "t_us": 235.656,
+      "mfu_pct": 77.85866462921153,
+      "mbu_pct": 20.162270428081612,
+      "flops": 69441224704,
+      "bytes": 76021760,
+      "baseline_us": 353.362,
+      "latency_reduction_pct": 33.31031633282583
     },
     {
-      "case": "llama-8b-long-mha-bf16",
-      "t_us": 386.3,
-      "mfu_pct": 60.063,
-      "mbu_pct": 21.99,
-      "flops": 69441224704.0,
-      "bytes": 134742016
+      "case": "llama-8b-long-mha-bfloat16",
+      "t_us": 246.963,
+      "mfu_pct": 74.29396902313898,
+      "mbu_pct": 34.099747735490745,
+      "flops": 69441224704,
+      "bytes": 134742016,
+      "baseline_us": 369.492,
+      "latency_reduction_pct": 33.1614757559027
     }
   ]
 }
