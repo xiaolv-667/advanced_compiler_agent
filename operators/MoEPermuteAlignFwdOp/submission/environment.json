@@ -1,0 +1,38 @@
+{
+  "device": "Ascend950PR_9579",
+  "python": "3.12.16 (main, Nov 23 2026, 03:38:16) [GCC 11.4.0]",
+  "torch": "2.13.0+cpu",
+  "torch_npu": "2.13.0.rc1",
+  "tilelang": "not-installed",
+  "cann": {
+    "CANN": "9.2.1",
+    "RUNTIME": "9.2.1",
+    "COMPILER": "9.2.1",
+    "TOOLKIT": "9.2.1",
+    "OPP": "9.2.1",
+    "DRIVER": "25.7.rc1.10"
+  },
+  "source_sha256": "b39b949d09df644e54073b718abcb83e9ec4bfac8a2ff94ec0e5e3bb0a7b5000",
+  "artifact_sha256": "e91f7240775bb1f4fc09d317d5b2d620bef90e11956e24cd16af7060edd1e049",
+  "protocol": "official-case-verify-only",
+  "metric": "",
+  "warmup": null,
+  "repeats": null,
+  "flush_bytes": null,
+  "mbu_peak": null,
+  "mfu_peak": null,
+  "selected": [
+    ["MoEPermuteAlignFwdOp", "kimi-k2-t1"],
+    ["MoEPermuteAlignFwdOp", "kimi-k2-t32"],
+    ["MoEPermuteAlignFwdOp", "kimi-k2-t512"],
+    ["MoEPermuteAlignFwdOp", "kimi-k2-t4096"],
+    ["MoEPermuteAlignFwdOp", "ds-v3-t1"],
+    ["MoEPermuteAlignFwdOp", "ds-v3-t32"],
+    ["MoEPermuteAlignFwdOp", "ds-v3-t512"],
+    ["MoEPermuteAlignFwdOp", "ds-v3-t4096"],
+    ["MoEPermuteAlignFwdOp", "qwen3-235b-t1"],
+    ["MoEPermuteAlignFwdOp", "qwen3-235b-t32"],
+    ["MoEPermuteAlignFwdOp", "qwen3-235b-t512"],
+    ["MoEPermuteAlignFwdOp", "qwen3-235b-t4096"]
+  ]
+}

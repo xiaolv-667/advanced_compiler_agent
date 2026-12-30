@@ -1,11 +1,12 @@
 {
   "operator": "MoEPermuteAlignFwdOp",
   "owner": "lvpanhao",
-  "route": "AscendNPU-IR",
-  "stage": "migration",
+  "route": "OpenTileIR",
+  "stage": "correctness",
   "status": "review",
-  "summary": "S1 迁移提交：收录最佳实现快照（旧交付 MoEPermuteAlignFwdOp r6 生产版，含 moe_permute_align.py 与 _make_*_kernel.py），路线 AscendNPU-IR；尚未在新仓 950PR 开发环境复验。",
-  "next": "按新仓官方 12 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑 Verify 和 3/15 采样，再按结果升级 S2/S3/S4。",
+  "summary": "S2 迁移与正确性：OpenTileIR（Triton+OpenTile）路线，candidate 为 opentile-seven 8d0f1ed 的 router_ops.py（permute_align 及对齐内核），经 ops.py 适配层调用。官方 12/12 例 Verify 全部通过（官方 Custom 校验，max_abs_err=0）；仅正确性，未做性能计时。",
+  "next": "按官方计时协议补 12 例性能实测，评估合并计数/规划/散射内核与减少中间全局内存往返后再申请 S3/S4。",
   "blocker": "",
-  "candidate_sha256": "a08baa02392c999c7b276189bf5bd222973add0778d26e8ee89eebee915e55b2"
+  "candidate_sha256": "e91f7240775bb1f4fc09d317d5b2d620bef90e11956e24cd16af7060edd1e049",
+  "results_sha256": "0f7ee80663b0612f155164bc9c310f298fa15df0d943408ed02075f0a09a1cd8"
 }
