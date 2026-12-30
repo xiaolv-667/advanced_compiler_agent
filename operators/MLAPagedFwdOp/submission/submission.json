@@ -1,12 +1,11 @@
 {
   "operator": "MLAPagedFwdOp",
-  "owner": "fanfangfei",
-  "route": "AscendNPU-IR",
-  "stage": "optimization",
-  "status": "active",
-  "summary": "默认链（candidate 10 文件，mla_paged_fused.py 内 setdefault TILEOPS_MLA_IMPL=v5fp8sk）：ragged 走 split-KV+combine，其余 5 例走 v5fp8（kimi 核内 fp8 转换）。卡 4 两轮官方 verify + ProfilerTimer(3/15/1GiB, development-only-unlocked)：6/6 正确（每例 o/lse 2/2），采用 r1 均值 MFU 39.08%（逐例 24.20–42.62%），距新仓 MFU≥80 差 2.05×、0/6 达标；旧申报 MBU≥90 为历史口径。旧 3445 拍握手/8.57% 波次经复核：真实 4285 拍/tile=MAC 2400+MTE1 1549+fix/scalar 336 串行+波次取整，需上游 L0B 别名/L0C 解锁。交 S3 optimization/active。",
-  "next": "1) 锁频/独占窗口官方 runner 复测 6 例并把 protocol 升到 locked，同窗做 v5fp8sk vs v5fp8 ragged A/B；2) 推共享 FP8 参考修复（MLAPaged ref kv_cache[pages] + numerics._unchanged），合入后去本地两条 uint8 桩；3) 上游：L0B 区域级依赖/别名或 L0C fp16 累加器解锁 M=128，否则 ~40% 为当前编译器上限；4) 共享 kernels/ascend/__init__.py 等由 lead 单独提 PR；5) 若必须 S4，需评审 case 门槛/豁免 ragged 与 8.57% 波次结构。",
+  "owner": "lvpanhao",
+  "route": "OpenTileIR",
+  "stage": "migration",
+  "status": "review",
+  "summary": "OpenTileIR 路线 S1 迁移：收录 Triton + OpenTile 实现（candidate/kv_cache_ops.py, candidate/linear.py, candidate/mla_paged.py），由 OpenTileAS 编译到 Ascend 950PR；尚未在新仓 950PR 环境复验。",
+  "next": "按官方 6 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑 Verify 与 3/15 采样，再按结果升级 S2/S3。",
   "blocker": "",
-  "candidate_sha256": "af4a9559cebd1c341800351e2965986a8e120bb382355b4b0fcca3f256edd842",
-  "results_sha256": "68e4956160fd9e6227f421ba35371378db30063cf369e66be8be8622119c7588"
+  "candidate_sha256": "eb2aa00a29608d26fe3db1bcd6b2961eafbc4301ddada43c0bf14062488efa18"
 }
