@@ -1,11 +1,11 @@
 {
   "operator": "GQADenseWithLSEFwdOp",
-  "owner": "duanyingjun",
-  "route": "AscendNPU-IR",
+  "owner": "lvpanhao",
+  "route": "OpenTileIR",
   "stage": "migration",
   "status": "review",
-  "summary": "12-17 最终版 c42dada6（gqa_lse.py）：显式 L0A/L0B 单 tile Cube kernel、两遍 SIMD softmax、vci/vcmps 轻量 causal mask、vsstb 直写 NZ。历史开发口径 6 例 MFU events 49.95%、加权 56.95%、MBU 19.01%（旧峰值 299.27 TOp/s）；short 26.9–29.1%、long/70b/mha 60.1–62.1%。尚未按新规范复测。",
-  "next": "在官方环境验证 6 例（先 llama-8b-short-bfloat16、llama-70b-long-bfloat16），并按 3/15/1 GiB 协议计时；若仍以 short 为短板且距 80% 远则按计划转 OpenTileIR。",
+  "summary": "OpenTileIR 路线 S1 迁移：收录 Triton + OpenTile 实现（candidate/gqa_dense.py, candidate/linear.py），由 OpenTileAS 编译到 Ascend 950PR；尚未在新仓 950PR 环境复验。",
+  "next": "按官方 6 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑 Verify 与 3/15 采样，再按结果升级 S2/S3。",
   "blocker": "",
-  "candidate_sha256": "70aa301e71a86bc98392bc7c86c76514c196051d236e42fd3c576833433663c4"
+  "candidate_sha256": "eedaff57ea6938c78593081fbff33e18d60fe5d46f595ab95f51dc7d21d83f59"
 }
