@@ -1,12 +1,11 @@
 {
   "operator": "FusedMoEFwdOp",
-  "owner": "wuzhipeng",
-  "route": "AscendNPU-IR",
-  "stage": "candidate",
+  "owner": "lvpanhao",
+  "route": "OpenTileIR",
+  "stage": "migration",
   "status": "review",
-  "summary": "按路由规模选择解码实现，调整专家遍历顺序。R35 开发复测仅高于目标约 0.10 个百分点。",
-  "next": "优先在满足验收条件的环境复核临界成绩。",
+  "summary": "OpenTileIR 路线 S1 迁移：收录 Triton + OpenTile 实现（candidate/fused_moe.py, candidate/linear.py），由 OpenTileAS 编译到 Ascend 950PR；尚未在新仓 950PR 环境复验。",
+  "next": "按官方 12 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑 Verify 与 3/15 采样，再按结果升级 S2/S3。",
   "blocker": "",
-  "candidate_sha256": "5f7cdf593fd06a8e77a45a650e824c9deb5000c5d0a4fb3b78cf9e0224b62eea",
-  "results_sha256": "191ca953ae6410a659f6818585b40a5041722322779a9b4af14fe33ba46242b0"
+  "candidate_sha256": "a9a79f279006ad5ca0d5d2394070005096ecda7e1aee9981dfe6e56b27a74c80"
 }
