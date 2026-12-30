@@ -1,11 +1,11 @@
 {
   "operator": "SamplingFromProbsFwdOp",
-  "owner": "duanyingjun",
-  "route": "AscendNPU-IR",
+  "owner": "lvpanhao",
+  "route": "OpenTileIR",
   "stage": "migration",
   "status": "review",
-  "summary": "12-18 最优版实现（draws.py + draw_reduce.py + op wrapper）：单 kernel 融合 parts+select、UB 内 chunk/16×512 子块和、按行块均衡派发、select lazy。历史开发口径 7 例 MBU events 75.99% / cont 99.44%（旧峰值 1586 GB/s，7/7 bitwise 一致）；尚未按官方 3/15/1 GiB 口径复测。",
-  "next": "在合规 950PR 环境用官方 runner 对 7 例（先 llama-8b-b256、llama-8b-b1、ds-v3-b17）做 --verify-only 和 3/15/1 GiB 计时，按新峰值 1.6 TB/s 复算 MBU 后定 S3/S4。",
+  "summary": "OpenTileIR 路线 S1 迁移：收录 Triton + OpenTile 实现（candidate/sampling_ops.py），由 OpenTileAS 编译到 Ascend 950PR；尚未在新仓 950PR 环境复验。",
+  "next": "按官方 7 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑 Verify 与 3/15 采样，再按结果升级 S2/S3。",
   "blocker": "",
-  "candidate_sha256": "676c0f119ce1f77ef79347b2da59064bc16c2b75b14bd97ec2ff9e849802951b"
+  "candidate_sha256": "8a14b63cc28b5d5aa1a2764ed044f718dcdb33d8a8a45a606248fd0d2f842f02"
 }
