@@ -1,0 +1,30 @@
+{
+  "device": "Ascend950PR_9579",
+  "python": "3.12.16 (main, Nov 23 2026, 03:38:16) [GCC 11.4.0]",
+  "torch": "2.13.0+cpu",
+  "torch_npu": "2.13.0.rc1",
+  "tilelang": "not-installed",
+  "cann": {
+    "CANN": "9.2.1",
+    "RUNTIME": "9.2.1",
+    "COMPILER": "9.2.1",
+    "TOOLKIT": "9.2.1",
+    "OPP": "9.2.1",
+    "DRIVER": "25.7.rc1.10"
+  },
+  "source_sha256": "b39b949d09df644e54073b718abcb83e9ec4bfac8a2ff94ec0e5e3bb0a7b5000",
+  "artifact_sha256": "a9e1f807d76b9c6227904d84b490ac459a3166425397be129e0644c2f7ddc764",
+  "protocol": "official-case-verify-only",
+  "metric": "",
+  "warmup": null,
+  "repeats": null,
+  "flush_bytes": null,
+  "mbu_peak": null,
+  "mfu_peak": null,
+  "selected": [
+    ["EngramGateConvBwdOp", "train-s32-float16"],
+    ["EngramGateConvBwdOp", "train-s64-float16"],
+    ["EngramGateConvBwdOp", "train-s128-bfloat16"],
+    ["EngramGateConvBwdOp", "train-s96-bfloat16"]
+  ]
+}
