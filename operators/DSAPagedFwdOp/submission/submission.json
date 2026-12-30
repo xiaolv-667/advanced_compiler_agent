@@ -1,12 +1,11 @@
 {
   "operator": "DSAPagedFwdOp",
-  "owner": "guoyihua",
-  "route": "AscendNPU-IR",
-  "stage": "optimization",
-  "status": "active",
-  "summary": "S3 性能优化（开发口径）：3/3 正确且已测，max_abs_err 约 0.001953；按团队口径平均 MFU 23.622%，目标 50%，差 26.378 个百分点，MBU 18.105% 作为参考。仓库 catalog 当前仍登记 MBU/90%，待维护者确认更新。",
-  "next": "保持 v21 实现并记录非矩阵段与矩阵段串行瓶颈；后续在非矩阵/矩阵重叠与 K/V 驻留上继续优化，等待维护者同步 MFU/50% 口径并按正式锁频协议复测。",
+  "owner": "lvpanhao",
+  "route": "OpenTileIR",
+  "stage": "migration",
+  "status": "review",
+  "summary": "OpenTileIR 路线 S1 迁移：收录 Triton + OpenTile 实现（candidate/dsa_ops.py, candidate/linear.py），由 OpenTileAS 编译到 Ascend 950PR；尚未在新仓 950PR 环境复验。",
+  "next": "按官方 3 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑 Verify 与 3/15 采样，再按结果升级 S2/S3。",
   "blocker": "",
-  "candidate_sha256": "e81ec9b0c3ed21771d008ed99bf76eb6f2c0f835d31b1a3bc89ba0c3bca54e1e",
-  "results_sha256": "32f3a0cb9a627b4dd767a84e6ed8a249cd8d4091cf637155369f0451c40d8478"
+  "candidate_sha256": "365d0b75a103a70d3cc0b802a0ea69678c3d59325c35fa27b3f84ee685592c51"
 }
