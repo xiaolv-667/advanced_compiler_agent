@@ -2,11 +2,11 @@
   "operator": "EngramGateConvBwdOp",
   "owner": "lvpanhao",
   "route": "OpenTileIR",
-  "stage": "correctness",
+  "stage": "optimization",
   "status": "review",
-  "summary": "OpenTileIR 路线；基于 opentile-seven 8d0f1ed 的 engram.py 优化 engram_gate_conv_bwd：把 _egb_weights/_egb_dconvw 的整行串行循环合并为按行分段并行累加 _egb_part，再由低 UB 占用的 _egb_reduce 归约。官方 4/4 例 Verify 通过，max_abs_err≤0.001953125。开发环境 A/B 平均延迟 157.65→59.91µs（约 −62%）、平均 MBU 0.430→1.077%（非标准计时证据）；S3 性能实测待标准环境补齐。",
-  "next": "在标准 CANN 9.2.0 / Python 3.12.9 + TileLang 0.1.15 环境按 3/15 协议补 4 例 measured 记录，并继续优化 _egb_part/_egb_reduce 并行度后申请 S3/S4。",
+  "summary": "OpenTileIR 路线；优化 engram_gate_conv_bwd：合并 _egb_weights/_egb_dconvw 为按行分段并行累加 _egb_part + 低 UB 循环归约 _egb_reduce。标准环境（CANN 9.2.0/Python 3.12.9/torch 2.13.0+cpu/torch_npu 2.13.0.rc1/TileLang 0.1.15）官方 3/15 采集 4 例 measured，官方 4/4 Verify 通过，平均 MBU 1.073%（目标 80%），延迟 29.1/51.1/48.6/112.0µs。",
+  "next": "继续优化 _egb_part/_egb_reduce 并行度与分段数，提升平均 MBU 后重采 3/15 证据。",
   "blocker": "",
   "candidate_sha256": "c1b174f7e4336b67ee6218ad3c51def24e9c5571ca7b5949a4fe8aaab1ae507c",
-  "results_sha256": "bcbfb41f98cdc9deb7204694284041e3fc1c40595a745cf7557c64b2818ed554"
+  "results_sha256": "723ee3848b442d674718307a433a836175dd2bf71869fb612daa8cbe80bffccd"
 }
