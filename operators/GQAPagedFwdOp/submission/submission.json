@@ -1,12 +1,11 @@
 {
   "operator": "GQAPagedFwdOp",
-  "owner": "fanfangfei",
-  "route": "AscendNPU-IR",
-  "stage": "optimization",
-  "status": "active",
-  "summary": "默认链新增 FP8 与 softcap：官方 36/36 全测且正确（FP8 参考 aclnnIndex/_unchanged 仅在本地驱动用 uint8 位视图绕过，容差不变；softcap 走 v15 softcap 镜像）。卡 4 冻结快照 2 轮 3/15/1GiB，采用 r1：36 例均值 MBU 41.9502%（score 可算，目标 80，差 38.05pp）；此前 26/36、10 failed，26 例子集均值 54.5574%，本轮同一 26 例子集 54.8761%（+0.32pp，无整体回退）。新增 9 FP8+1 softcap 均值 8.34%，把均值从 54.88 拉到 41.95——这是覆盖代价。",
-  "next": "1) FP8 走 eager de-page+逐位 cast，MBU 1.3–11%（softcap 27.66%）；提升需在 paged-direct kernel 内做 FP8 gather+scale；2) 80% MBU 仍受向量墙/128KiB L0A/32 块 L0C 串行链限制（S3）；3) 上游双 semi 精化 + L0B 轮转双缓冲；4) 公共 PR 带 29 个 candidate 文件 + 共享门；5) 安静/锁频窗口复测并与旧 154/5/1575.4 口径 A/B/A。",
+  "owner": "lvpanhao",
+  "route": "OpenTileIR",
+  "stage": "migration",
+  "status": "review",
+  "summary": "OpenTileIR 路线 S1 迁移：收录 Triton + OpenTile 实现（candidate/gqa_dense.py, candidate/gqa_paged_varlen.py, candidate/linear.py），由 OpenTileAS 编译到 Ascend 950PR；尚未在新仓 950PR 环境复验。",
+  "next": "按官方 36 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑 Verify 与 3/15 采样，再按结果升级 S2/S3。",
   "blocker": "",
-  "candidate_sha256": "291094e722f25aebc19f9ab8140ce6c9c1b2614a9be11156d361d9a48ba684cf",
-  "results_sha256": "286846e1b7c74e5d86c73a56f4e7fd14d5104a33133617475f00b04d6da8c14b"
+  "candidate_sha256": "c8b5849bde081af160a2b7ea4e7543f375c94cf09cb85d95587aa2ecf48db541"
 }
