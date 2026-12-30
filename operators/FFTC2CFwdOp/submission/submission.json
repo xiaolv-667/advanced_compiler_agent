@@ -1,11 +1,11 @@
 {
   "operator": "FFTC2CFwdOp",
-  "owner": "duanyingjun",
-  "route": "AscendNPU-IR",
+  "owner": "lvpanhao",
+  "route": "OpenTileIR",
   "stage": "migration",
   "status": "review",
-  "summary": "12-04 版 FFT C2C 实现（c2c.py 及 complex128 依赖）。历史开发口径 10 例 MBU events 6.41% / cont 8.41%，MFU events 0.098% / cont 0.13%（旧峰值 1.586 TB/s / 299.27 TOp/s）；AI 1.88–5.0 FLOP/B，roofline 上限 0.99–2.65%，远离 90%。尚未按新规范复测。",
-  "next": "在官方环境验证 10 例（先 fnet-512-complex64、scientific-1m-complex128），确认 complex128 回退路径，再做 3/15/1 GiB 计时；若仍远低于目标按计划转 OpenTileIR。",
+  "summary": "OpenTileIR 路线 S1 迁移：收录 Triton + OpenTile 实现（candidate/fft_ops.py），由 OpenTileAS 编译到 Ascend 950PR；尚未在新仓 950PR 环境复验。",
+  "next": "按官方 10 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑 Verify 与 3/15 采样，再按结果升级 S2/S3。",
   "blocker": "",
-  "candidate_sha256": "c014248207222ad661c2ca249716fb792916bca3b71e1136f550274211f5f1aa"
+  "candidate_sha256": "12a1f2935c85586f8350719dbedaab2cf3601c4fc03205c299485eb62e8dd024"
 }
