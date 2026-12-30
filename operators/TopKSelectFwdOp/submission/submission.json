@@ -1,12 +1,11 @@
 {
   "operator": "TopKSelectFwdOp",
-  "owner": "fanfangfei",
-  "route": "AscendNPU-IR",
-  "stage": "candidate",
+  "owner": "lvpanhao",
+  "route": "OpenTileIR",
+  "stage": "migration",
   "status": "review",
-  "summary": "TopKSelectFwdOp 默认链 8 kernel（topk_select+v2/v3/v3b/v4/v5/v6/v7；V7 新增，门 V3/V3B/V4/V5/V6/V7=1）；prefill 走 ascend-v7，decode 走 v3b。v7=v6+两处 selection 微优化（仅 NPG>=16 的 k2048 形状启用，k1024 保持 v6 代码）：stage3 计数 4 累加器展开、stage5 lo16 搜索提 tie 载入+剥离 bit15。同窗 A/B/A（卡5）：k2048 6.646→6.567ms(-1.2%)、k1024 持平；nbad=0。官方 3/15/1GiB 干净轮采用 r3：decode 0.018477/0.2494%、k1024 6.249822/87.2466%、k2048 6.593485/83.9715%，均值 57.1558%。",
-  "next": "stage3 整个 hi16 radix 收进 1 个 SimdVF（本轮实测上界仅 ~0.08ms/1.2%，且需先证 SimdVF 内标量分支包向量循环语义）；跨行 overlap 需手工双缓冲/异步 DMA；锁频 ascend950-profiler-locked-v1；补退化分布窗口测试；公共 PR 带 8 个 kernel 文件 + 共享 attention/__init__.py 接线 + 共享 kernels/ascend/__init__.py 门。",
+  "summary": "OpenTileIR 路线 S1 迁移：收录 Triton + OpenTile 实现（candidate/topk_select_ops.py），由 OpenTileAS 编译到 Ascend 950PR；尚未在新仓 950PR 环境复验。",
+  "next": "按官方 3 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑 Verify 与 3/15 采样，再按结果升级 S2/S3。",
   "blocker": "",
-  "candidate_sha256": "96e3b44cc148b79b4c637453da46e75efb1e814b21f820508d14ef6765543561",
-  "results_sha256": "64d69da5c6e504bbdf0bbc775bef2145e4184d53fd87d7b717322328c15af2aa"
+  "candidate_sha256": "84868fc657cbfe827aab0538b9253bb67fc6b69cd2b307743862f0343affa6b4"
 }
