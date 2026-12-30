@@ -1,11 +1,11 @@
 {
   "operator": "TopKTopPMaskFwdOp",
-  "owner": "wangsicheng",
-  "route": "AscendNPU-IR",
+  "owner": "lvpanhao",
+  "route": "OpenTileIR",
   "stage": "migration",
   "status": "review",
-  "summary": "补交lixing的迁移实现，wangsicheng接手。现场第 8 轮，当前清单 8 例均待复验。",
-  "next": "先验证单行 BF16、FP32 的拆分分支及其它 6 例的回退路径，重测高波动用例并核对 TopKMask 注册。",
+  "summary": "OpenTileIR 路线 S1 迁移：收录 Triton + OpenTile 实现（candidate/masks.py），由 OpenTileAS 编译到 Ascend 950PR；尚未在新仓 950PR 环境复验。",
+  "next": "按官方 8 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑 Verify 与 3/15 采样，再按结果升级 S2/S3。",
   "blocker": "",
-  "candidate_sha256": "7831200e74176a022a9f6186b8a1738f41bcfea2c045ffa5a5493835f873cec8"
+  "candidate_sha256": "fba88c6ec753e1798a1aa7e3ce529a2e7497a3a6523e90bbc3eb15d611d3fbb4"
 }
