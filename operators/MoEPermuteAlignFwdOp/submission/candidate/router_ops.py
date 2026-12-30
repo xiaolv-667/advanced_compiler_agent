@@ -210,6 +210,24 @@ def permute_align(topk_ids, num_experts, block_size=64):
     bs = int(block_size)
     capacity = nk + (ne + 1) * (bs - 1)
     nblocks = (capacity + bs - 1) // bs
+    if nk >= 8192:
+        flat64 = ids.view(-1).to(torch.int64)
+        counts = torch.bincount(flat64, minlength=ne)
+        padded = ((counts + bs - 1) // bs) * bs
+        starts = torch.cumsum(padded, 0) - padded
+        order = torch.argsort(flat64, stable=True)
+        sorted_e = flat64[order]
+        cum_before = torch.cumsum(counts, 0) - counts
+        rank = torch.arange(nk, device=ids.device, dtype=torch.int64) - cum_before[sorted_e]
+        dest = starts[sorted_e] + rank
+        out = torch.full((capacity,), nk, dtype=torch.int32, device=ids.device)
+        out[dest] = order.to(torch.int32)
+        expert_ids = torch.full((nblocks,), ne, dtype=torch.int32, device=ids.device)
+        blocks_per = (padded // bs).to(torch.int32)
+        seq = torch.repeat_interleave(torch.arange(ne, device=ids.device, dtype=torch.int32), blocks_per)
+        expert_ids[:seq.numel()] = seq
+        num_post = padded.sum().to(torch.int32).reshape(1)
+        return out, expert_ids, num_post
     counts = torch.empty(ne, dtype=torch.int32, device=ids.device)
     starts = torch.empty(ne, dtype=torch.int32, device=ids.device)
     expert_ids = torch.empty(nblocks, dtype=torch.int32, device=ids.device)

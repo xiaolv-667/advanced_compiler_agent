@@ -4,9 +4,9 @@
   "route": "OpenTileIR",
   "stage": "optimization",
   "status": "review",
-  "summary": "OpenTileIR 路线；优化 permute_align：将单核串行 _align_plan 拆为向量化 _align_starts 与按 block 并行二分 _align_experts。标准环境（CANN 9.2.0/Python 3.12.9/torch 2.13.0+cpu/torch_npu 2.13.0.rc1/TileLang 0.1.15）官方 3/15 采集 12 例 measured，官方 12/12 Custom 校验通过，平均 MBU 0.092%（目标 90%），延迟 17.6~2128.7µs。",
-  "next": "继续优化仍占主导的 _align_scatter（cumsum 向量化与 atomic 均回退），提升 MBU 后重采 3/15 证据。",
+  "summary": "OpenTileIR 路线；优化 permute_align：小/中形状用向量化 _align_starts + 并行 _align_experts，nk>=8192 走 torch bincount + stable argsort 快路径。标准环境官方 3/15 采集 12 例 measured，12/12 Custom 通过，平均 MBU 0.1128%（目标 90%），延迟 17.9~226.1µs（t4096 936~2129µs→187~226µs）。",
+  "next": "继续优化中小形状的 _align_scatter 单核串行扫描（cumsum 向量化与 atomic 均回退过），并评估 t512 是否也适合快路径。",
   "blocker": "",
-  "candidate_sha256": "5409a96fdb5fd37d5f0054154012b958f76a21699e50fd67ec5a6e62a6f904dc",
-  "results_sha256": "fd71bc005b1a43c2ae891159ac817c0b1594183f1983e15bac489fc0df40e8d3"
+  "candidate_sha256": "5e6af9de03e93e4ace9195bb94fe193fa687b5cf5af540008a012b0b4afbb4b1",
+  "results_sha256": "f8bbd14cf2024ca35b42571dcf7a2c1aa46c71521033a5d9bb1ae8f88797f63e"
 }
