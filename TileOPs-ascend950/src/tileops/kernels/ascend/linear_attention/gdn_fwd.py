@@ -1,12 +1,11 @@
 """Ascend Gated DeltaNet (GDN) inference forward.
 
-The gated delta rule is evaluated as the token recurrence it defines, which is
-what the op's chunked solver computes in closed form: one AI core owns a
-``(sequence, value head)`` pair, keeps the ``[dim_k, dim_v]`` state in shared
-memory, and walks the sequence.  Equal-length and packed calls share the walk;
-a packed core reads its token span from ``cu_seqlens`` and guards the tail.
-The optional per-token transforms (Q/K L2 normalisation, the raw gate and the
-beta sigmoid) run in the same tile, before the recurrence step.
+Prompts with sufficient independent value heads can use a mixed kernel
+with masked loads in the last partial tile. Other long spans use a multi-kernel triangular solve with
+additional chunk parallelism. Both accumulate the final state in FP32.
+Packed offsets are read on each call and neighboring equal lengths share a batch.
+Single-token decoding partitions the value columns when the layout permits.
+The token recurrence handles small inputs and remaining feature combinations.
 """
 
 import functools
@@ -209,7 +208,7 @@ def _gdn_fwd_kernel(
 
 
 class AscendGDNFwdKernel(Kernel, GDNFwdInterface):
-    """Gated delta rule as its token recurrence, one core a (sequence, value head)."""
+    """Chunked prefill with a direct recurrence for small calls."""
 
     devices: ClassVar[frozenset[str]] = frozenset({"npu"})
     supported_archs = None
@@ -249,6 +248,35 @@ class AscendGDNFwdKernel(Kernel, GDNFwdInterface):
         super().__init__(device_index=call.device.index if call.device is not None else None)
         self.call = call
         self.dtype = call.dtype
+        self._chunked = (
+            call.seq_len >= 128 and call.dim_k == call.dim_v and call.dim_k in (64, 128)
+        )
+        if self._chunked:
+            return
+        if (
+            call.seq_len == 1 and not call.varlen and call.state_v_first
+            and call.dim_k == call.dim_v == 128 and call.has_initial_state
+            and not (call.l2norm or call.gate_in_kernel or call.beta_sigmoid)
+        ):
+            from .gdn_decode_simd import decode_vfirst
+            self._decode = True
+            self._compiled = decode_vfirst(
+                call.batch, call.heads, call.value_heads,
+                self.dtype_to_str(call.dtype), call.scale,
+            )
+            return
+        self._decode = (
+            call.seq_len == 1 and not call.varlen and not call.state_v_first
+            and call.dim_k == call.dim_v and call.dim_k in (64, 128)
+            and not (call.l2norm or call.gate_in_kernel or call.beta_sigmoid)
+        )
+        if self._decode:
+            from .gdn_decode_simd import decode
+            self._compiled = decode(
+                call.batch, call.heads, call.value_heads, call.dim_k,
+                self.dtype_to_str(call.dtype), call.scale, call.has_initial_state,
+            )
+            return
         self._compiled = _gdn_fwd_kernel(
             call.batch,
             call.seq_len,
@@ -282,6 +310,87 @@ class AscendGDNFwdKernel(Kernel, GDNFwdInterface):
         dt_bias: Optional[torch.Tensor] = None,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         call = self.call
+        if self._chunked:
+            from .gdn_chunked_vector64 import build
+
+            state = initial_state
+            if state is None:
+                state = q.new_empty(
+                    (call.num_sequences, call.value_heads, call.dim_k, call.dim_v),
+                    dtype=torch.float32,
+                )
+            elif call.state_v_first:
+                state = state.transpose(-2, -1).contiguous()
+            unused = q.new_empty((call.value_heads,), dtype=torch.float32)
+            rates = A_log if A_log is not None else unused
+            steps = dt_bias if dt_bias is not None else unused
+
+            def run(batch, length, inputs, h0):
+                # Eight independent heads split their value columns. Larger
+                # grids keep full width and can segment long sequences.
+                if (
+                    length > 64
+                    and call.dim_k == call.dim_v and call.dim_k in (64, 128)
+                    and (batch * call.value_heads >= 16 or (
+                        batch * call.value_heads == 8 and call.dim_k == 128 and length % 64 == 0
+                    ))
+                    and not (call.l2norm or call.gate_in_kernel or call.beta_sigmoid)
+                ):
+                    from .gdn_fused import fused
+                    kernel = fused(
+                        batch, length, call.heads, call.value_heads, call.dim_k,
+                        self.dtype_to_str(call.dtype), call.scale, call.has_initial_state,
+                    )
+                    y, final = kernel(*inputs, h0)
+                    if length % 64:
+                        y = y[:, :length].contiguous()
+                    return y, final
+                kernel = build(
+                    batch, length, call.heads, call.value_heads, call.dim_k, call.dim_v,
+                    self.dtype_to_str(call.dtype), call.scale, call.has_initial_state,
+                    call.l2norm, call.gate_in_kernel, call.beta_sigmoid, call.allow_neg_eigval,
+                )
+                return kernel(*inputs, h0, rates, steps)
+
+            tensors = q, k, v, g, beta
+            if not call.varlen:
+                out, final = run(call.batch, call.seq_len, tensors, state)
+            else:
+                # Read live offsets on every call, including after in-place edits.
+                offsets = cu_seqlens_cpu if cu_seqlens_cpu is not None else cu_seqlens
+                bounds = offsets.tolist()
+                if (
+                    len(bounds) != call.num_sequences + 1
+                    or bounds[0] != 0 or bounds[-1] != call.seq_len
+                    or any(lo > hi for lo, hi in zip(bounds, bounds[1:]))
+                ):
+                    raise ValueError("cu_seqlens must partition the packed token axis")
+                outputs, states = [], []
+                i = 0
+                while i < call.num_sequences:
+                    size = bounds[i + 1] - bounds[i]
+                    end = i + 1
+                    while end < call.num_sequences and bounds[end + 1] - bounds[end] == size:
+                        end += 1
+                    if size == 0:
+                        states.append(state[i:end].clone() if call.has_initial_state
+                                      else torch.zeros_like(state[i:end]))
+                    else:
+                        # Consecutive equal-length spans are one dense batch, including
+                        # the common serving case of many contiguous 8K sequences.
+                        inputs = tuple(
+                            x[:, bounds[i]:bounds[end]].view(end - i, size, *x.shape[2:])
+                            for x in tensors
+                        )
+                        y, h = run(end - i, size, inputs, state[i:end])
+                        outputs.append(y.flatten(0, 1).unsqueeze(0))
+                        states.append(h)
+                    i = end
+                out = outputs[0] if len(outputs) == 1 else torch.cat(outputs, dim=1)
+                final = states[0] if len(states) == 1 else torch.cat(states, dim=0)
+            if call.state_v_first:
+                final = final.transpose(-2, -1).contiguous()
+            return out, final
         del cu_seqlens_cpu
         o = torch.empty_like(v)
         final_state = torch.empty(
@@ -291,6 +400,10 @@ class AscendGDNFwdKernel(Kernel, GDNFwdInterface):
             dtype=torch.float32,
             device=v.device,
         )
+        if self._decode:
+            state = initial_state if initial_state is not None else torch.empty_like(final_state)
+            self._compiled(q, k, v, g, beta, state, o, final_state)
+            return o, final_state
         state = (
             initial_state.to(torch.float32).contiguous()
             if initial_state is not None
@@ -304,12 +417,12 @@ class AscendGDNFwdKernel(Kernel, GDNFwdInterface):
         rates = (
             A_log.to(torch.float32).contiguous()
             if A_log is not None
-            else torch.zeros(call.value_heads, dtype=torch.float32, device=v.device)
+            else torch.empty(call.value_heads, dtype=torch.float32, device=v.device)
         )
         steps = (
             dt_bias.to(torch.float32).contiguous()
             if dt_bias is not None
-            else torch.zeros(call.value_heads, dtype=torch.float32, device=v.device)
+            else torch.empty(call.value_heads, dtype=torch.float32, device=v.device)
         )
         self._compiled(q, k, v, g, beta, state, offsets, rates, steps, o, final_state)
         return o, final_state
