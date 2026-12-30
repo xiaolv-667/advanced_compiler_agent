@@ -1,12 +1,11 @@
 {
   "operator": "RMSNormFwdOp",
-  "owner": "wangyikang",
-  "route": "AscendNPU-IR",
-  "stage": "candidate",
+  "owner": "lvpanhao",
+  "route": "OpenTileIR",
+  "stage": "migration",
   "status": "review",
-  "summary": "34 例全部正确且已测，平均 MBU 105.618% 达到 90% 目标。将固定 64 块网格改为按实际 56 个向量核发射，去掉第二波尾块；保留一遍融合与 UB 双缓冲路径。",
-  "next": "保持当前实现；等待维护者按正式锁频协议复测全部 34 例并核对环境与源码指纹。",
+  "summary": "OpenTileIR 路线 S1 迁移：收录 Triton + OpenTile 实现（candidate/rmsnorm.py），由 OpenTileAS 编译到 Ascend 950PR；尚未在新仓 950PR 环境复验。",
+  "next": "按官方 34 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑 Verify 与 3/15 采样，再按结果升级 S2/S3。",
   "blocker": "",
-  "candidate_sha256": "4b0b56b04506834a2e4b8a12eae6aa5365ba6c166697b93eec683c3ae0a423e9",
-  "results_sha256": "fab30919343db2e1f4fe8e9f217b709d1ae02b904dae132b21e2899cfd333542"
+  "candidate_sha256": "3b3b4d205eea944671bf13710da04b12c4d7ef9985a4a406862da78c8ac75532"
 }
