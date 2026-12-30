@@ -1,11 +1,11 @@
 {
   "operator": "MHCPreFwdOp",
-  "owner": "duanyingjun",
-  "route": "AscendNPU-IR",
+  "owner": "lvpanhao",
+  "route": "OpenTileIR",
   "stage": "migration",
   "status": "review",
-  "summary": "11-24 版 MHC pre 实现：split-K 向量优化后把投影换成 Cube（512 宽切片），3 例 device 9.47/11.84/15.22 µs。历史开发口径 MBU events 0.961% / cont 1.043%，MFU 约 0.0075%/0.0078%（旧峰值）；受 ~7 µs launch 地板主导。尚未按新规范复测。",
-  "next": "在官方环境验证 hidden-1280、hidden-1920、hidden-2560 三例并做 3/15/1 GiB 计时；确认 launch 地板后按路线切换计划转 OpenTileIR。",
+  "summary": "OpenTileIR 路线 S1 迁移：收录 Triton + OpenTile 实现（candidate/mhc.py），由 OpenTileAS 编译到 Ascend 950PR；尚未在新仓 950PR 环境复验。",
+  "next": "按官方 3 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑 Verify 与 3/15 采样，再按结果升级 S2/S3。",
   "blocker": "",
-  "candidate_sha256": "a4eed381cd5b35f941edc75119775b0b9aba492e20c633080a3b5a7525d5d91a"
+  "candidate_sha256": "d4951919e159d6c20bf74ca9340c5af845cf4c8553a7b586be394a3dee3bf6f3"
 }
