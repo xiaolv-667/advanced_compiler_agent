@@ -1,11 +1,11 @@
 {
   "operator": "SharedExpertMLPFwdOp",
   "owner": "lvpanhao",
-  "route": "AscendNPU-IR",
+  "route": "OpenTileIR",
   "stage": "migration",
   "status": "review",
-  "summary": "迁移 xiaolv-667 在 #125 交付的 R11 内核，补充官方 runner 适配。旧版两例 MFU 93.131%、四例 MBU 88.474% 分组保留，本轮六例待复验。",
-  "next": "用 shared-r11 标签核对六例 Verify，再与默认实现同卡对照，按六例等权平均 MBU 判定。",
+  "summary": "OpenTileIR 路线 S1 迁移：收录 Triton + OpenTile 实现（candidate/linear.py, candidate/moe_extra.py, candidate/router_ops.py），由 OpenTileAS 编译到 Ascend 950PR；尚未在新仓 950PR 环境复验。",
+  "next": "按官方 6 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑 Verify 与 3/15 采样，再按结果升级 S2/S3。",
   "blocker": "",
-  "candidate_sha256": "1ab4538b4d1ec4b08849939d0358ff073ff46c47f031d0407bd4684e695c7186"
+  "candidate_sha256": "c587a92e073717140e84109c86e966f037e9b292b515a6941cd1e416d462a28e"
 }
