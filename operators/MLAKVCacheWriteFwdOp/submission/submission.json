@@ -1,12 +1,11 @@
 {
   "operator": "MLAKVCacheWriteFwdOp",
-  "owner": "fanfangfei",
-  "route": "AscendNPU-IR",
-  "stage": "optimization",
-  "status": "active",
-  "summary": "默认链 7 文件：base（store_l2=8/balanced/store=both）+ FP8 SimdVF + 快除回退 + Markstein 0-ULP 除法 + R3 子类（只对 Markstein 开 VERS=2；门 TILEOPS_MLA_FP8_MLAEXACT / _R3 默认开，共享 __init__ 未动）。第 4 轮重测采用 R3：卡 4 官方 3/15/1GiB 6 例 2 轮 r1 60.1867%（采用）、r2 60.1658%，均 passed=6、source_changed=false、0 个 >2×；6/6 正确（1/1，max_abs_err=0）。fp8-rope 12.192→11.861 µs（37.96→39.02%）。未达 90%，按协议交 S3。",
-  "next": "1) 锁频/独占窗口复测 R3（可归因约 +0.18pp）；2) fp8-rope 剩余 ~6.2µs 地板 + rope/quant 融合（需 lane shuffle 指令）；3) PR #51 后官方 runner 重跑 6/6；4) 共享 SIMD/FASTDIV 门单独评审；5) 把 mlaexact+r3 合入 fastdiv、去旧快除镜像；6) decode/kimi/odd 发射地板 2.3–2.5µs 不可再压，S4 需改门槛/豁免小例。",
+  "owner": "lvpanhao",
+  "route": "OpenTileIR",
+  "stage": "migration",
+  "status": "review",
+  "summary": "OpenTileIR 路线 S1 迁移：收录 Triton + OpenTile 实现（candidate/kv_cache_ops.py），由 OpenTileAS 编译到 Ascend 950PR；尚未在新仓 950PR 环境复验。",
+  "next": "按官方 6 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑 Verify 与 3/15 采样，再按结果升级 S2/S3。",
   "blocker": "",
-  "candidate_sha256": "9ef5589acd120e357439ad2979c7c64b43afc2c2c05a68ed0515ebed761ce565",
-  "results_sha256": "a5b4e1c2a020bb4d02d3630039e5535869bad4326ac0d2112f87e02b4b4f06b0"
+  "candidate_sha256": "ff6f9cd61dd3b465576939492788f9540a69dcd6979b74fe2bc359c8f953c7c8"
 }
