@@ -1,11 +1,11 @@
 {
   "operator": "FP8LightningIndexerFwdOp",
-  "owner": "duanyingjun",
-  "route": "AscendNPU-IR",
+  "owner": "lvpanhao",
+  "route": "OpenTileIR",
   "stage": "migration",
   "status": "review",
-  "summary": "C18 版 fp8_lightning_indexer（本地 c18.py 与旧交付 optimized.py、新仓现有文件逐字节相同，哈希 61b7e0…）。历史开发口径 18 例逐例 MFU 算术均值 44.33%、聚合(ΣFLOPs/Σt) 59.44%，基线仅 7.20%；v3_fill16k 变体仅测部分用例且大 case 回退，不替换。catalog 原登记 liqianrui；尚未按新规范复测。",
-  "next": "在官方环境验证 18 例（先 index-q2048-ctx4096-float8_e4m3fn、chunk-prefill-bfloat16）并按 3/15/1 GiB 计时；C18 已是当前最优完整版本，后续按 S3 提交或由原登记人续调。",
+  "summary": "OpenTileIR 路线 S1 迁移：收录 Triton + OpenTile 实现（candidate/fp8.py, candidate/linear.py），由 OpenTileAS 编译到 Ascend 950PR；尚未在新仓 950PR 环境复验。",
+  "next": "按官方 18 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑 Verify 与 3/15 采样，再按结果升级 S2/S3。",
   "blocker": "",
-  "candidate_sha256": "61b7e060aacc90181640b01b260dcc070742c34d664d569aca97d01e5379b224"
+  "candidate_sha256": "76d5d3ad21e08e80db2687f15e072987d85030fa3f640bc42c50f655516d446a"
 }
