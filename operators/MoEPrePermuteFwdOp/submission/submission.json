@@ -1,11 +1,11 @@
 {
   "operator": "MoEPrePermuteFwdOp",
-  "owner": "duanyingjun",
-  "route": "AscendNPU-IR",
+  "owner": "lvpanhao",
+  "route": "OpenTileIR",
   "stage": "migration",
   "status": "review",
-  "summary": "12-02 版 MoE PrePermute 实现（pre_permute.py）：设备侧 kernel 9.35 µs 搬 12.9 MB ≈ 1.38 TB/s，设备 MBU 88–92%。历史框架口径 MBU events 6.42% / cont 8.81%，主因 host dispatch（27.45 µs）地板；prefill 设备 2.34×、ds 1.16×。尚未按新规范复测。",
-  "next": "在官方环境验证 7 例中的 decode-t32-bfloat16、prefill-t512-bfloat16、ds-v3-ep8-t100-float16，并按 3/15/1 GiB 计时；重点区分设备时间与 host 派发。",
+  "summary": "OpenTileIR 路线 S1 迁移：收录 Triton + OpenTile 实现（candidate/linear.py, candidate/moe_extra.py, candidate/router_ops.py），由 OpenTileAS 编译到 Ascend 950PR；尚未在新仓 950PR 环境复验。",
+  "next": "按官方 7 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑 Verify 与 3/15 采样，再按结果升级 S2/S3。",
   "blocker": "",
-  "candidate_sha256": "746343566f6641e21b3bf51a948e0e9ae38fc1c92fd5dd1be04b679ae2b9a017"
+  "candidate_sha256": "c587a92e073717140e84109c86e966f037e9b292b515a6941cd1e416d462a28e"
 }
