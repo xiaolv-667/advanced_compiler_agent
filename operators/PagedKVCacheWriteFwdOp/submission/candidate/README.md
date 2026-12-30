@@ -29,6 +29,12 @@ Ascend950PR_9579；CANN 9.2.1；Python 3.12.16；torch 2.13.0+cpu；torch_npu 2.
 - `_write_kv_copy` 增加 `TPB` 编译期参数：当 `n >= 2048` 时每个 program 连续处理 4 个 token（小形状保持 TPB=1），减少 prefill 的 program 发射/调度开销；FP8 路径保持独立实现。
 - 标准环境（CANN 9.2.0 / Python 3.12.9 / torch 2.13.0+cpu / torch_npu 2.13.0.rc1 / TileLang 0.1.15）官方 3/15 采集 7 例 measured：7/7 Exact 校验通过，平均 MBU **14.701%**（v1 12.279%，目标 90%），平均延迟 28.43µs；prefill 114.01→79.15µs（MBU 36.82%→53.05%），单例延迟 1.32~82.94µs，平均 MBU 提升主要来自 prefill 路径。
 
+## 第三轮优化（v3，小形状也启用 TPB=4）
+
+- `_write_kv_copy` 的 token 分组阈值从 `n>=2048` 调整为 `n>=64`：decode/gpt-oss 等小形状也由每个 program 处理 4 个 token，减少 program/wave 发射开销；`odd-tokens`（n<64）保持 TPB=1。
+- 标准环境（CANN 9.2.0 / Python 3.12.9 / torch 2.13.0+cpu / torch_npu 2.13.0.rc1 / TileLang 0.1.15）官方 3/15 复测：7/7 Exact 通过，平均 MBU **16.956%**（v2 14.701%，目标 90%），平均延迟 27.87µs；llama decode 2.14/2.18µs、gpt-oss 3.86µs、prefill 79.31µs（MBU 52.9%）、FP8 83.07/23.23µs。
+- 本轮尝试但回退的无收益方案：FP8 树形编码（持平）、torch FP8 快路径（内核数 17 变慢）、torch `index_copy_` prefill（114.7µs 变慢）、2D tile copy（被标量化 92ms）、TPB=8/2/1（114/80/114µs 变慢）、BLOCK=512/FP8 BLOCK=256（变慢）、copy/FP8 `num_warps`=2/8（持平）。
+
 ## 已知限制
 
-FP8 编码中的 15 次阈值循环仍是主要瓶颈（当前 OpenTile 后端不支持 bitcast/log2 加速）；小用例（ideal 0.005~0.66µs）受启动/执行下界限制，MBU 天花板很低；标准环境官方 3/15 证据已写入 `results.jsonl`/`environment.json`。
+FP8 编码中的 15 次阈值循环仍是主要瓶颈（当前 OpenTile 后端不支持 bitcast/log2 加速）；prefill 随机页写 79µs 已接近该写模式下带宽上限；极小用例 ideal 0.005µs 级，MBU 天花板很低。

@@ -114,7 +114,7 @@ def paged_kv_write(k, v, k_pages, v_pages, slot_mapping, k_scale=None, v_scale=N
         _write_kv_fp8[grid](k_pages.view(torch.uint8), v_pages.view(torch.uint8),
                             kc, vc, slots, ks, vs, rw, block, has_k, has_v)
     else:
-        tpb = 4 if n >= 2048 else 1
+        tpb = 4 if n >= 64 else 1
         grid = (triton.cdiv(n, tpb), triton.cdiv(rw, block))
         _write_kv_copy[grid](k_pages, v_pages, kc, vc, slots, n, rw, block, tpb)
     return k_pages, v_pages
