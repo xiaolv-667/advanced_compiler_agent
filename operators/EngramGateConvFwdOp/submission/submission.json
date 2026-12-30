@@ -2,11 +2,11 @@
   "operator": "EngramGateConvFwdOp",
   "owner": "lvpanhao",
   "route": "OpenTileIR",
-  "stage": "correctness",
+  "stage": "optimization",
   "status": "review",
-  "summary": "S2 迁移与正确性：OpenTileIR（Triton+OpenTile）路线，candidate 为 opentile-seven 8d0f1ed 的 engram.py 与 linear.py，经 ops.py 适配层调用。官方 4/4 例 Verify 全部通过，max_abs_err≤0.001953125；仅正确性，未做性能计时。",
-  "next": "按官方计时协议补 4 例性能实测，再做内核融合、tile 与 L2 cache 优化后申请 S3/S4。",
+  "summary": "OpenTileIR 路线；优化 engram_gate_conv_fwd：并行化 _engram_gf_step 的 h/k/hk 归约（S_hh/S_kk/S_hk 一次算出 rrh/rrk/alpha），保留 vt 舍入语义。标准环境官方 3/15 采集 4 例 measured，4/4 Verify 通过，平均延迟 15.10µs，平均 MBU 2.676%（基线 2.417%）。",
+  "next": "继续优化 _engram_gf_step 的剩余归约和 out 卷积搬运，提升平均 MBU 后重采 3/15 证据。",
   "blocker": "",
-  "candidate_sha256": "a9e1f807d76b9c6227904d84b490ac459a3166425397be129e0644c2f7ddc764",
-  "results_sha256": "058ed5c4cd0e58b10a9cd3263597fb2346a0edfbf5b71bf2d2042a06f25f414b"
+  "candidate_sha256": "e5b92abcb3cd4e53a450bbafd5d2c5daf66f65876cb9bf89aa21eaa1a89c4674",
+  "results_sha256": "581ed6dad93113caecba484497b5a44a6a2b976cbe1c56a2489ca8c83ba6a2bf"
 }

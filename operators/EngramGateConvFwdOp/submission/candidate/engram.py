@@ -105,13 +105,14 @@ def _engram_gf_step(H, K, V, RmsH, RmsV, VhatOut, VhatN, Alpha, RrmsH, RrmsK, Rr
     rh = tl.load(RmsH + d, m, 0.0).to(tl.float32)
     rv = tl.load(RmsV + d, m, 0.0).to(tl.float32)
     h = tl.load(H + idx * D + d, m, 0.0).to(tl.float32)
-    rrh = 1.0 / tl.sqrt(tl.sum(h * h, 0) / df + EPS)
-    hn = h * rrh * rh
     k = tl.load(K + idx * D + d, m, 0.0).to(tl.float32)
-    rrk = 1.0 / tl.sqrt(tl.sum(k * k, 0) / df + EPS)
-    kn = k * rrk * rh
-    alpha = tl.sigmoid(tl.sum(hn * kn, 0) / tl.sqrt(df))
     v = tl.load(V + idx * D + d, m, 0.0).to(tl.float32)
+    s_hh = tl.sum(h * h, 0)
+    s_kk = tl.sum(k * k, 0)
+    s_hk = tl.sum(h * k * rh * rh, 0)
+    rrh = 1.0 / tl.sqrt(s_hh / df + EPS)
+    rrk = 1.0 / tl.sqrt(s_kk / df + EPS)
+    alpha = tl.sigmoid(rrh * rrk * s_hk / tl.sqrt(df))
     vhat = alpha * v
     if IS_BF16:
         vt = vhat.to(tl.bfloat16).to(tl.float32)
