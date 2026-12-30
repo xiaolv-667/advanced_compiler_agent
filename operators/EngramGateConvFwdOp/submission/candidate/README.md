@@ -1,5 +1,23 @@
-# EngramGateConvFwdOp 迁移快照（S1）
+# EngramGateConvFwdOp OpenTileIR 迁移与正确性
 
-来源：旧交付 `operators/EngramGateConvFwdOp/kernel`（对应本地最新 r4 final，`_engram_gate_conv_fwd_kernel.py`），路线 AscendNPU-IR。实现文件按 `TileOPs-ascend950/src/` 相对路径放在 `candidate/src/` 下。
+路线：OpenTileIR（Triton + OpenTile 工具链）。算法：Engram 门控卷积前向，输入 `H,k,v,rms_w_h,rms_w_v,conv_w`，输出 `Y,vhat,alpha,rrms_h,rrms_k,rrms_v`。
 
-尚未在新仓 950PR 开发环境运行。先按 `scripts/stages/check.py EngramGateConvFwdOp --describe` 获取官方 4 例（含 `train-s32-float16`），在 CANN 9.2.0 + Python 3.12.9 + TileLang 0.1.15 环境核对加载路径与注册名，跑 Verify 和 3/15 采样后再升级阶段。
+## 文件与入口
+
+- `engram.py`：本算子入口 `engram_gate_conv_fwd(H, k, v, rms_w_h, rms_w_v, conv_w, eps=1e-6)` 及其 Triton 内核 `_engram_gf_step`、`_engram_gf_out`；通过 `ops.py` 的 `EngramGateConvFwdOp(M, seq_len, d, eps)` 适配层调用。同文件还包含 `engram_decode` 与 `engram_gate_conv_bwd`。
+- `linear.py`：`engram.py` 依赖的分块矩阵乘内核。
+- 源码来自公开仓库 `xiaolv-667/opentile-seven` 提交 `8d0f1ed`，文件内容未改动。
+
+## 环境
+
+Ascend950PR_9579；CANN 9.2.1；Python 3.12.16；torch 2.13.0+cpu；torch_npu 2.13.0.rc1；Triton 3.6.0（OpenTile 后端）；本路线未安装 TileLang。`environment.json` 的 `source_sha256` 是执行源码快照全部 51 个已跟踪 `.py` 文件的规范化摘要，`artifact_sha256` 为本目录非 Markdown 源码指纹。
+
+## 官方用例验证
+
+用例 ID、参数来自团队仓 `scripts/stages/cases.json`，种子按 `scripts/stages/check.py` 的 `seed_for(op, case_id)` 生成（sha256 前 4 字节小端）；输入由参考 workloads 快照生成，使用官方 Verify 检查全部输出。
+
+官方 4 例（`train-s32-float16`、`train-s64-float16`、`train-s128-bfloat16`、`train-s96-bfloat16`）全部 `verified`，`max_abs_err` 最大 0.001953125。仅做正确性验证，**未做性能计时**。
+
+## 已知限制
+
+正确性优先的初版实现：未做融合与 tile/L2 优化，未测性能。

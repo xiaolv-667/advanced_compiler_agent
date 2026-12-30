@@ -1,11 +1,12 @@
 {
   "operator": "EngramGateConvFwdOp",
   "owner": "lvpanhao",
-  "route": "AscendNPU-IR",
-  "stage": "migration",
+  "route": "OpenTileIR",
+  "stage": "correctness",
   "status": "review",
-  "summary": "S1 迁移提交：收录最佳实现快照（旧交付 EngramGateConvFwdOp r4 final，_engram_gate_conv_fwd_kernel.py），路线 AscendNPU-IR；尚未在新仓 950PR 开发环境复验。",
-  "next": "按新仓官方 4 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑 Verify 和 3/15 采样（含 train-s32），再按结果升级 S2/S3/S4。",
+  "summary": "S2 迁移与正确性：OpenTileIR（Triton+OpenTile）路线，candidate 为 opentile-seven 8d0f1ed 的 engram.py 与 linear.py，经 ops.py 适配层调用。官方 4/4 例 Verify 全部通过，max_abs_err≤0.001953125；仅正确性，未做性能计时。",
+  "next": "按官方计时协议补 4 例性能实测，再做内核融合、tile 与 L2 cache 优化后申请 S3/S4。",
   "blocker": "",
-  "candidate_sha256": "15cace78b3a9d7b614e096b83d667cbc0127c256b829befa08843c55be70c4f2"
+  "candidate_sha256": "a9e1f807d76b9c6227904d84b490ac459a3166425397be129e0644c2f7ddc764",
+  "results_sha256": "058ed5c4cd0e58b10a9cd3263597fb2346a0edfbf5b71bf2d2042a06f25f414b"
 }
