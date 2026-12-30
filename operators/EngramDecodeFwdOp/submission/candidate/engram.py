@@ -64,6 +64,83 @@ def _engram_ns(State, VhatN, Out, L, MAXL, D,
     tl.store(Out + (b * MAXL + j) * D + d, val, m)
 
 
+@triton.jit
+def _engram_matvec(EC, WKM, WVM, KOut, VOut, DM, D,
+                   BI: tl.constexpr, BD: tl.constexpr, IS_BF16: tl.constexpr):
+    b = tl.program_id(0)
+    od = tl.program_id(1) * BD + tl.arange(0, BD)
+    mo = od < D
+    ak = tl.zeros((BD,), tl.float32)
+    av = tl.zeros((BD,), tl.float32)
+    for c in range(tl.cdiv(DM, BI)):
+        ii = c * BI + tl.arange(0, BI)
+        mi = ii < DM
+        e = tl.load(EC + b * DM + ii, mi, 0.0).to(tl.float32)
+        mask = mi[:, None] & mo[None, :]
+        wk = tl.load(WKM + ii[:, None] * D + od[None, :], mask, 0.0).to(tl.float32)
+        wv = tl.load(WVM + ii[:, None] * D + od[None, :], mask, 0.0).to(tl.float32)
+        ak += tl.sum(e[:, None] * wk, 0)
+        av += tl.sum(e[:, None] * wv, 0)
+    if IS_BF16:
+        kt = ak.to(tl.bfloat16)
+    else:
+        kt = ak.to(tl.float16)
+    tl.store(KOut + b * D + od, kt, mo)
+    tl.store(VOut + b * D + od, av, mo)
+
+
+@triton.jit
+def _engram_step_ns(Kt, V, Ht, State, RmsH, RmsV, ConvW, Y, NewState,
+                    D, L, MAXL, DILATION, EPS, WK: tl.constexpr,
+                    IS_BF16: tl.constexpr, IS_FULL: tl.constexpr, BLOCK: tl.constexpr):
+    b = tl.program_id(0)
+    d = tl.arange(0, BLOCK)
+    m = d < D
+    df = tl.cast(D, tl.float32)
+    h = tl.load(Ht + b * D + d, m, 0.0).to(tl.float32)
+    rh = tl.load(RmsH + d, m, 0.0).to(tl.float32)
+    hn = h * (1.0 / tl.sqrt(tl.sum(h * h, 0) / df + EPS)) * rh
+    k = tl.load(Kt + b * D + d, m, 0.0).to(tl.float32)
+    kn = k * (1.0 / tl.sqrt(tl.sum(k * k, 0) / df + EPS)) * rh
+    alpha = tl.sigmoid(tl.sum(hn * kn, 0) / tl.sqrt(df))
+    v = tl.load(V + b * D + d, m, 0.0).to(tl.float32)
+    vhat = alpha * v
+    if IS_BF16:
+        vt = vhat.to(tl.bfloat16).to(tl.float32)
+    else:
+        vt = vhat.to(tl.float16).to(tl.float32)
+    rv = tl.load(RmsV + d, m, 0.0).to(tl.float32)
+    vn = vt * (1.0 / tl.sqrt(tl.sum(vt * vt, 0) / df + EPS)) * rv
+    cout = tl.load(ConvW + (WK - 1) * D + d, m, 0.0).to(tl.float32) * vn
+    for p in tl.static_range(WK - 1):
+        idx = MAXL - (WK - 1 - p) * DILATION
+        r = idx - (MAXL - L)
+        ok = (r >= 0) & (r < L)
+        rc = tl.where(ok, r, 0)
+        sv = tl.load(State + (b * L + rc) * D + d, m & ok, 0.0).to(tl.float32)
+        wv = tl.load(ConvW + p * D + d, m, 0.0).to(tl.float32)
+        cout += wv * sv
+    yv = cout * tl.sigmoid(cout) + vhat
+    tl.store(Y + b * D + d, yv, m)
+    if IS_BF16:
+        vns = vn.to(tl.bfloat16)
+    else:
+        vns = vn.to(tl.float16)
+    for j in range(MAXL):
+        if IS_FULL:
+            isv = j == (L - 1)
+            src = j + 1
+        else:
+            isv = j == L
+            src = j
+        src_c = tl.where(src < L, src, 0)
+        prev = tl.load(State + (b * L + src_c) * D + d, m, 0.0)
+        val = tl.where(isv, vns, prev)
+        if not IS_FULL:
+            val = tl.where(j > L, prev * 0, val)
+        tl.store(NewState + (b * MAXL + j) * D + d, val, m)
+
+
 def engram_decode(e_t, h_t, conv_state, W_K, W_V, rms_w_h, rms_w_v, conv_w,
                   max_conv_len, dilation, eps=1e-6, batch=None, d_mem=None, d=None,
                   conv_kernel_size=None):
@@ -76,22 +153,23 @@ def engram_decode(e_t, h_t, conv_state, W_K, W_V, rms_w_h, rms_w_v, conv_w,
     rv = rms_w_v.contiguous()
     cw = conv_w.contiguous()
     batch, d = hc.shape
+    d_mem = ec.shape[1]
     L = st.shape[1]
     WK = cw.shape[0]
-    k = bmm(ec.unsqueeze(0), wk.T.contiguous().unsqueeze(0), torch.float32).squeeze(0)
-    v = bmm(ec.unsqueeze(0), wv.T.contiguous().unsqueeze(0), torch.float32).squeeze(0)
-    kt = k.to(hc.dtype)
-    vhat_n = torch.empty_like(hc)
+    is_bf16 = hc.dtype == torch.bfloat16
+    kt = torch.empty_like(hc)
+    v = torch.empty((batch, d), dtype=torch.float32, device=hc.device)
     y = torch.empty_like(hc)
-    block = triton.next_power_of_2(d)
-    _engram_step[(batch,)](
-        kt, v, hc, st, rh, rv, cw, vhat_n, y,
-        d, L, int(max_conv_len), int(dilation), float(eps), WK,
-        hc.dtype == torch.bfloat16, block)
     new_state = torch.empty((batch, int(max_conv_len), d), dtype=hc.dtype, device=hc.device)
-    _engram_ns[(batch, int(max_conv_len))](
-        st, vhat_n, new_state, L, int(max_conv_len), d,
-        L == int(max_conv_len), block)
+    block = triton.next_power_of_2(d)
+    bd = min(128, triton.next_power_of_2(max(1, d)))
+    bi = min(64, triton.next_power_of_2(max(1, d_mem)))
+    _engram_matvec[(batch, triton.cdiv(d, bd))](
+        ec, wk, wv, kt, v, d_mem, d, bi, bd, is_bf16)
+    _engram_step_ns[(batch,)](
+        kt, v, hc, st, rh, rv, cw, y, new_state,
+        d, L, int(max_conv_len), int(dilation), float(eps), WK,
+        is_bf16, L == int(max_conv_len), block)
     return y, new_state
 
 
