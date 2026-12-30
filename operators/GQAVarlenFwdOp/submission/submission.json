@@ -1,12 +1,11 @@
 {
   "operator": "GQAVarlenFwdOp",
-  "owner": "fanfangfei",
-  "route": "AscendNPU-IR",
-  "stage": "optimization",
-  "status": "active",
-  "summary": "S3 第五轮/r4（2026-12-29，卡 6，快照 gqa-r4-snap）：33 measured/6 failed（gemma4 D=512）/39，均值 MBU 14.1928%（B1 14.3017%，r3 14.1843%）。v37 修复 online 共享 max 根因：N 行 NORM store 传 extent=N 但 mask=full，实为 64-lane 写；maximum 越界覆盖紧邻 denominator，后续组 previous_max 读到上一组 max，分母多出 stale_max*factor（每 AIV 第 1/2 个 token）。online 分支改用 update_mask(len)；新门 CVGQA_ONLINE_SHARE 默认 1；gpt-oss-sink-mixed 两例中位 −22%/−23%（MBU 9.25/9.33→11.80/11.86）。两轮官方 33/33 verify、source_changed=false。llama-8b-fp8-sink 仍 share=1；gemma D=512 未做，未 push。",
-  "next": "1) group4 online 跨 token max 共享（llama-8b-fp8-sink；per-token 循环需 r3 式重排）；2) lcacc 同源 64-lane store 清理（需重验 33 例）；3) gemma4 D=512 新 dim 分块 kernel body（单开一轮，估 MBU 3–7%）；4) 公共 PR 同步门序/CVGQA_ONLINE_SHARE/float8 分支；5) 低例公共开销（long-w1024/short-w256/uniform、qwen rope/fp8）。",
+  "owner": "lvpanhao",
+  "route": "OpenTileIR",
+  "stage": "migration",
+  "status": "review",
+  "summary": "OpenTileIR 路线 S1 迁移：收录 Triton + OpenTile 实现（candidate/gqa_dense.py, candidate/gqa_paged_varlen.py, candidate/linear.py），由 OpenTileAS 编译到 Ascend 950PR；尚未在新仓 950PR 环境复验。",
+  "next": "按官方 39 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑 Verify 与 3/15 采样，再按结果升级 S2/S3。",
   "blocker": "",
-  "candidate_sha256": "c00f35acc68e674691e4f6713370ed9c618f8a65bfa192d0df13f10f8a2fb99f",
-  "results_sha256": "bd65523af79b6e39c44d54258235c45b4f42cb776c0dfd553b8f0d378683e317"
+  "candidate_sha256": "c8b5849bde081af160a2b7ea4e7543f375c94cf09cb85d95587aa2ecf48db541"
 }
