@@ -1,11 +1,11 @@
 {
   "operator": "MLAVarlenFwdOp",
-  "owner": "wangsicheng",
-  "route": "AscendNPU-IR",
+  "owner": "lvpanhao",
+  "route": "OpenTileIR",
   "stage": "migration",
   "status": "review",
-  "summary": "补交lixing的迁移实现，wangsicheng接手。旧仓 43376c19，当前清单 4 例均待复验。",
-  "next": "分别验证短序列和长序列的因果边界，确认变长偏移后跑完 4 例。",
+  "summary": "OpenTileIR 路线 S1 迁移：收录 Triton + OpenTile 实现（candidate/linear.py, candidate/mla_varlen.py），由 OpenTileAS 编译到 Ascend 950PR；尚未在新仓 950PR 环境复验。",
+  "next": "按官方 4 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑 Verify 与 3/15 采样，再按结果升级 S2/S3。",
   "blocker": "",
-  "candidate_sha256": "57afd12b94d840ba08669fa1a342436179f2045c88022e3931a236e6dd82d9b4"
+  "candidate_sha256": "d05127251a4befccf6bf2dddba51896a6dc54a0ee0b0bb76d9f17fe94a4fa348"
 }
