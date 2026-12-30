@@ -1,12 +1,11 @@
 {
   "operator": "CausalConv1dFwdOp",
-  "owner": "guoyihua",
-  "route": "AscendNPU-IR",
-  "stage": "candidate",
+  "owner": "lvpanhao",
+  "route": "OpenTileIR",
+  "stage": "migration",
   "status": "review",
-  "summary": "S4 验收候选（开发口径）：5/5 正确且已测（output、conv_state 全检查），平均 MBU 90.509% 达到 90% 目标。保留 Round 15 SIMD 实现；每例预热 3 次、1 GiB flush、15 次采样、mean_device_busy_union_ms。",
-  "next": "保持当前实现；4K 用例仍低于 90%，整体余量较小，等待维护者按正式锁频协议复测 5 例并核对环境与源码指纹。",
+  "summary": "OpenTileIR 路线 S1 迁移：收录 Triton + OpenTile 实现（candidate/conv1d.py），由 OpenTileAS 编译到 Ascend 950PR；尚未在新仓 950PR 环境复验。",
+  "next": "按官方 5 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑 Verify 与 3/15 采样，再按结果升级 S2/S3。",
   "blocker": "",
-  "candidate_sha256": "7a92aac872d9ed96dac141ed46ee68f8afd2fd2a8e51c7ce46bdddef5b0b936e",
-  "results_sha256": "99c3516b22f974f9531b827cff8d43505619fffe3e4b61b86dc6f4e966aa4827"
+  "candidate_sha256": "c5eb47022f773016d888ae8aa30f248e482812134b354cd6f5cdba30e9e4ce5b"
 }
