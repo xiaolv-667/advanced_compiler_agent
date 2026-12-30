@@ -1,12 +1,11 @@
 {
   "operator": "MergeAttentionStatesFwdOp",
-  "owner": "fanfangfei",
-  "route": "AscendNPU-IR",
-  "stage": "candidate",
+  "owner": "lvpanhao",
+  "route": "OpenTileIR",
+  "stage": "migration",
   "status": "review",
-  "summary": "默认实现升级为 load4/store0 缓存策略 + dim=128 tile98/vt896 + keep 折叠 + SimdVF 值体（fmaA）。5 个官方 case 全部 2/2 输出校验通过，3 warmup/15 采样/1 GiB flush 实测均值 MBU 115.34%（development-only-unlocked，1.6 TB/s 峰值）。",
-  "next": "在锁频/独占窗口复测正式协议并补同窗 A/B/A；把同一测量/打包配方复用到另外 4 个算子，重点观察 qwen3-235b-dcp-bfloat16 的固定开销与窗口噪声。",
+  "summary": "OpenTileIR 路线 S1 迁移：收录 Triton + OpenTile 实现（candidate/merge.py），由 OpenTileAS 编译到 Ascend 950PR；尚未在新仓 950PR 环境复验。",
+  "next": "按官方 5 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑 Verify 与 3/15 采样，再按结果升级 S2/S3。",
   "blocker": "",
-  "candidate_sha256": "95e8ff05ca051c0cf6b62373e64e5b9e3d27cd5adbd33a2bdcb9a4a0ec68bc84",
-  "results_sha256": "d660356fb8a4701582100661aa635fef06790f0290417de31934c02bd6ff18cf"
+  "candidate_sha256": "82cc21705c592102e20b4ff8af0e68f76df39090c55ed0947d626d46301c6efd"
 }
