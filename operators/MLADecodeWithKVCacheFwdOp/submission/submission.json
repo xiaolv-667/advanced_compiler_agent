@@ -1,11 +1,11 @@
 {
   "operator": "MLADecodeWithKVCacheFwdOp",
-  "owner": "duanyingjun",
-  "route": "AscendNPU-IR",
+  "owner": "lvpanhao",
+  "route": "OpenTileIR",
   "stage": "migration",
   "status": "review",
-  "summary": "本地最优 12-25 版（mla_decode.py）：balanced pair scheduler v1/v2、inline merge、flexible row-chunk finish、Stage2 SIMD 展开。历史开发口径 26 例平均 MFU 56.32% / MBU 65.21%（另一轮 56.15/64.91）；旧交付 12-09 基线 MFU 48.83% / MBU 57.08%，本版更优。catalog 原登记 liqianrui，尚未按新规范复测。",
-  "next": "在合规 950PR 环境用官方 runner 对 26 例（先 ds-v2-4k-bfloat16、mla-b128-8192-bfloat16、mla-tp-b1-bfloat16）做 --verify-only 与 3/15/1 GiB 计时；确认新口径后按 S3 提交或按评审转交归属。",
+  "summary": "OpenTileIR 路线 S1 迁移：收录 Triton + OpenTile 实现（candidate/attention.py, candidate/linear.py），由 OpenTileAS 编译到 Ascend 950PR；尚未在新仓 950PR 环境复验。",
+  "next": "按官方 26 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑 Verify 与 3/15 采样，再按结果升级 S2/S3。",
   "blocker": "",
-  "candidate_sha256": "a7f967cd5966550eea566643ca86a1f0d8dade0e4841b9e258cef53e18e9eeb4"
+  "candidate_sha256": "b582e7d942709a4597229f62d03010e357f46f87de423548db58b94da8f589f8"
 }
