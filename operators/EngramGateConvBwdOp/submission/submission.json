@@ -4,9 +4,9 @@
   "route": "OpenTileIR",
   "stage": "correctness",
   "status": "review",
-  "summary": "S2 迁移与正确性：OpenTileIR（Triton+OpenTile）路线，candidate 为 opentile-seven 8d0f1ed 的 engram.py 与 linear.py，经 ops.py 适配层调用。官方 4/4 例 Verify 全部通过，max_abs_err≤0.001953125；仅正确性，未做性能计时。",
-  "next": "按官方计时协议补 4 例性能实测，再优化反向各梯度的多内核融合与权重归约搬运后申请 S3/S4。",
+  "summary": "OpenTileIR 路线；基于 opentile-seven 8d0f1ed 的 engram.py 优化 engram_gate_conv_bwd：把 _egb_weights/_egb_dconvw 的整行串行循环合并为按行分段并行累加 _egb_part，再由低 UB 占用的 _egb_reduce 归约。官方 4/4 例 Verify 通过，max_abs_err≤0.001953125。开发环境 A/B 平均延迟 157.65→59.91µs（约 −62%）、平均 MBU 0.430→1.077%（非标准计时证据）；S3 性能实测待标准环境补齐。",
+  "next": "在标准 CANN 9.2.0 / Python 3.12.9 + TileLang 0.1.15 环境按 3/15 协议补 4 例 measured 记录，并继续优化 _egb_part/_egb_reduce 并行度后申请 S3/S4。",
   "blocker": "",
-  "candidate_sha256": "a9e1f807d76b9c6227904d84b490ac459a3166425397be129e0644c2f7ddc764",
-  "results_sha256": "cda9436829b02a460292b4b1c5b3e3db96453dead0e63d8eec9936bbfbba8bc7"
+  "candidate_sha256": "c1b174f7e4336b67ee6218ad3c51def24e9c5571ca7b5949a4fe8aaab1ae507c",
+  "results_sha256": "bcbfb41f98cdc9deb7204694284041e3fc1c40595a745cf7557c64b2818ed554"
 }

@@ -324,6 +324,76 @@ def _egb_dconvw(Vn, Gc, Out, ML, L, D, BLOCK: tl.constexpr):
     tl.store(Out + 3 * D + d, w3, m)
 
 
+@triton.jit
+def _egb_part(H, K, Hn, Kn, Vh, Dvn, Gc, Vn, dDot, Rrh, Rrk, Rrv,
+              WHp, WVp, DCWp, Rows, L, D, PER: tl.constexpr, BLOCK: tl.constexpr):
+    s = tl.program_id(0)
+    d = tl.program_id(1) * BLOCK + tl.arange(0, BLOCK)
+    m = d < D
+    ah = tl.zeros((BLOCK,), tl.float32)
+    av = tl.zeros((BLOCK,), tl.float32)
+    w0 = tl.zeros((BLOCK,), tl.float32)
+    w1 = tl.zeros((BLOCK,), tl.float32)
+    w2 = tl.zeros((BLOCK,), tl.float32)
+    w3 = tl.zeros((BLOCK,), tl.float32)
+    begin = s * PER
+    end = tl.minimum(begin + PER, Rows)
+    for idx in range(begin, end):
+        dd = tl.load(dDot + idx)
+        h = tl.load(H + idx * D + d, m, 0.0).to(tl.float32)
+        kf = tl.load(K + idx * D + d, m, 0.0).to(tl.float32)
+        hn = tl.load(Hn + idx * D + d, m, 0.0)
+        kn = tl.load(Kn + idx * D + d, m, 0.0)
+        vhv = tl.load(Vh + idx * D + d, m, 0.0)
+        dvn = tl.load(Dvn + idx * D + d, m, 0.0)
+        rrh = tl.load(Rrh + idx)
+        rrk = tl.load(Rrk + idx)
+        rrv = tl.load(Rrv + idx)
+        ah += dd * (kn * h * rrh + hn * kf * rrk)
+        av += dvn * vhv * rrv
+        g = tl.load(Gc + idx * D + d, m, 0.0)
+        t = idx - (idx // L) * L
+        v0 = tl.load(Vn + tl.where(t >= 3, idx - 3, 0) * D + d, m & (t >= 3), 0.0)
+        v1 = tl.load(Vn + tl.where(t >= 2, idx - 2, 0) * D + d, m & (t >= 2), 0.0)
+        v2 = tl.load(Vn + tl.where(t >= 1, idx - 1, 0) * D + d, m & (t >= 1), 0.0)
+        v3 = tl.load(Vn + idx * D + d, m, 0.0)
+        w0 += g * v0
+        w1 += g * v1
+        w2 += g * v2
+        w3 += g * v3
+    tl.store(WHp + s * D + d, ah, m)
+    tl.store(WVp + s * D + d, av, m)
+    tl.store(DCWp + (s * 4 + 0) * D + d, w0, m)
+    tl.store(DCWp + (s * 4 + 1) * D + d, w1, m)
+    tl.store(DCWp + (s * 4 + 2) * D + d, w2, m)
+    tl.store(DCWp + (s * 4 + 3) * D + d, w3, m)
+
+
+@triton.jit
+def _egb_reduce(WHp, WVp, DCWp, WH, WV, DCW, S, D, BLOCK: tl.constexpr):
+    d = tl.program_id(0) * BLOCK + tl.arange(0, BLOCK)
+    m = d < D
+    ah = tl.zeros((BLOCK,), tl.float32)
+    av = tl.zeros((BLOCK,), tl.float32)
+    w0 = tl.zeros((BLOCK,), tl.float32)
+    w1 = tl.zeros((BLOCK,), tl.float32)
+    w2 = tl.zeros((BLOCK,), tl.float32)
+    w3 = tl.zeros((BLOCK,), tl.float32)
+    for s in range(S):
+        ah += tl.load(WHp + s * D + d, m, 0.0)
+        av += tl.load(WVp + s * D + d, m, 0.0)
+        w0 += tl.load(DCWp + (s * 4 + 0) * D + d, m, 0.0)
+        w1 += tl.load(DCWp + (s * 4 + 1) * D + d, m, 0.0)
+        w2 += tl.load(DCWp + (s * 4 + 2) * D + d, m, 0.0)
+        w3 += tl.load(DCWp + (s * 4 + 3) * D + d, m, 0.0)
+    tl.store(WH + d, ah, m)
+    tl.store(WV + d, av, m)
+    tl.store(DCW + 0 * D + d, w0, m)
+    tl.store(DCW + 1 * D + d, w1, m)
+    tl.store(DCW + 2 * D + d, w2, m)
+    tl.store(DCW + 3 * D + d, w3, m)
+
+
 def engram_gate_conv_bwd(dY, H, k, v, rms_w_h, rms_w_v, conv_w, vhat, alpha,
                          rrms_h, rrms_k, rrms_v, eps=1e-6, M=None, seq_len=None, d=None):
     dyc = dY.contiguous()
@@ -353,13 +423,21 @@ def engram_gate_conv_bwd(dY, H, k, v, rms_w_h, rms_w_v, conv_w, vhat, alpha,
     wh = torch.empty(d_dim, dtype=torch.float32, device=hc.device)
     wv = torch.empty_like(wh)
     dcw = torch.empty((4, d_dim), dtype=torch.float32, device=hc.device)
+    per = 4
+    ns = triton.cdiv(rows, per)
+    blk2 = min(256, block)
+    whp = torch.empty((ns, d_dim), dtype=torch.float32, device=hc.device)
+    wvp = torch.empty_like(whp)
+    dcwp = torch.empty((ns, 4, d_dim), dtype=torch.float32, device=hc.device)
     _egb_fwd[(rows,)](hc, kc, vc, rh, rv, hn, kn, vh, vn, al, rrh, rrk, rrv,
                       d_dim, float(eps), block)
     _egb_gc[(rows,)](vn, cw, dyc, gc, t_len, d_dim, block)
     _egb_dvn[(rows,)](gc, cw, dvn, t_len, d_dim, block)
     _egb_grads[(rows,)](hc, kc, vc, rh, rv, dyc, dh, dk, dv,
                         hn, kn, vh, dvn, al, rrh, rrk, rrv, ddot, d_dim, block)
-    _egb_weights[(triton.cdiv(d_dim, block),)](
-        hc, kc, hn, kn, vh, dvn, ddot, rrh, rrk, rrv, wh, wv, rows, d_dim, block)
-    _egb_dconvw[(triton.cdiv(d_dim, block),)](vn, gc, dcw, rows, t_len, d_dim, block)
+    _egb_part[(ns, triton.cdiv(d_dim, blk2))](
+        hc, kc, hn, kn, vh, dvn, gc, vn, ddot, rrh, rrk, rrv,
+        whp, wvp, dcwp, rows, t_len, d_dim, per, blk2)
+    _egb_reduce[(triton.cdiv(d_dim, blk2),)](
+        whp, wvp, dcwp, wh, wv, dcw, ns, d_dim, blk2)
     return dh, dk, dv, wh, wv, dcw
