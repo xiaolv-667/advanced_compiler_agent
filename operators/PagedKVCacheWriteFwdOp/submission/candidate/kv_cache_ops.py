@@ -107,14 +107,16 @@ def paged_kv_write(k, v, k_pages, v_pages, slot_mapping, k_scale=None, v_scale=N
     has_k = k_scale is not None
     has_v = v_scale is not None
     block = min(1024, triton.next_power_of_2(max(1, rw)))
-    grid = (n, triton.cdiv(rw, block))
     if fp8:
         ks = k_scale.contiguous() if has_k else slots
         vs = v_scale.contiguous() if has_v else slots
+        grid = (n, triton.cdiv(rw, block))
         _write_kv_fp8[grid](k_pages.view(torch.uint8), v_pages.view(torch.uint8),
                             kc, vc, slots, ks, vs, rw, block, has_k, has_v)
     else:
-        _write_kv_copy[grid](k_pages, v_pages, kc, vc, slots, rw, block)
+        tpb = 4 if n >= 2048 else 1
+        grid = (triton.cdiv(n, tpb), triton.cdiv(rw, block))
+        _write_kv_copy[grid](k_pages, v_pages, kc, vc, slots, n, rw, block, tpb)
     return k_pages, v_pages
 
 
@@ -176,18 +178,24 @@ def _fp8_encode(y, BLOCK: tl.constexpr):
 
 
 @triton.jit
-def _write_kv_copy(PageK, PageV, SrcK, SrcV, Slots, RW: tl.constexpr, BLOCK: tl.constexpr):
-    n = tl.program_id(0)
+def _write_kv_copy(PageK, PageV, SrcK, SrcV, Slots, N, RW: tl.constexpr,
+                   BLOCK: tl.constexpr, TPB: tl.constexpr):
+    n0 = tl.program_id(0) * TPB
     j = tl.program_id(1) * BLOCK + tl.arange(0, BLOCK)
     m = j < RW
-    slot = tl.load(Slots + n).to(tl.int32)
-    ok = (slot >= 0) & m
-    off = n * RW + j
-    kk = tl.load(SrcK + off, m, 0)
-    vv = tl.load(SrcV + off, m, 0)
-    dst = slot * RW + j
-    tl.store(PageK + dst, kk, ok)
-    tl.store(PageV + dst, vv, ok)
+    for t in tl.static_range(TPB):
+        n = n0 + t
+        valid = n < N
+        nc = tl.where(valid, n, 0)
+        slot = tl.load(Slots + nc).to(tl.int32)
+        ok = valid & (slot >= 0) & m
+        lm = valid & m
+        off = nc * RW + j
+        kk = tl.load(SrcK + off, lm, 0)
+        vv = tl.load(SrcV + off, lm, 0)
+        dst = slot * RW + j
+        tl.store(PageK + dst, kk, ok)
+        tl.store(PageV + dst, vv, ok)
 
 
 @triton.jit

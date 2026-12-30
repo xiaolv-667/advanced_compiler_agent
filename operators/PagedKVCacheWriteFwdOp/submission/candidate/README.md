@@ -24,6 +24,11 @@ Ascend950PR_9579；CANN 9.2.1；Python 3.12.16；torch 2.13.0+cpu；torch_npu 2.
 - 开发环境 A/B（Ascend950PR_9579 / CANN 9.2.1 / Python 3.12.16 / torch 2.13.0+cpu / torch_npu 2.13.0.rc1；预热 3 次、采样 5 次、1 GiB 冲刷，**非仓库标准性能环境，未写入 `results.jsonl` 的 `measured` 行**）：7 例平均延迟 63.13→33.12 µs，平均 MBU 6.36%→13.22%，各例均通过 `Exact` 校验。
 - 试过但回退：`BLOCK` 上限 512（rw=1024 用例回退，平均延迟 45.0 µs）；FP8 指数 bitcast、`log2/floor` 编码（当前 OpenTile 后端 `npu.cast`/`npu.floor` 无法降到 CCE）。
 
+## 第二轮优化（v2，prefill TPB=4）
+
+- `_write_kv_copy` 增加 `TPB` 编译期参数：当 `n >= 2048` 时每个 program 连续处理 4 个 token（小形状保持 TPB=1），减少 prefill 的 program 发射/调度开销；FP8 路径保持独立实现。
+- 标准环境（CANN 9.2.0 / Python 3.12.9 / torch 2.13.0+cpu / torch_npu 2.13.0.rc1 / TileLang 0.1.15）官方 3/15 采集 7 例 measured：7/7 Exact 校验通过，平均 MBU **14.701%**（v1 12.279%，目标 90%），平均延迟 28.43µs；prefill 114.01→79.15µs（MBU 36.82%→53.05%），单例延迟 1.32~82.94µs，平均 MBU 提升主要来自 prefill 路径。
+
 ## 已知限制
 
-FP8 编码中的 15 次阈值循环仍是主要瓶颈（当前 OpenTile 后端不支持 bitcast/log2 加速）；prefill 随机页写带宽与 FP8 吞吐仍需继续调优。标准 CANN 9.2.0 + Python 3.12.9 环境的 3/15 采样 S3 证据待补。
+FP8 编码中的 15 次阈值循环仍是主要瓶颈（当前 OpenTile 后端不支持 bitcast/log2 加速）；小用例（ideal 0.005~0.66µs）受启动/执行下界限制，MBU 天花板很低；标准环境官方 3/15 证据已写入 `results.jsonl`/`environment.json`。
