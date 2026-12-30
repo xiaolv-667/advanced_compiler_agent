@@ -1,11 +1,11 @@
 {
   "operator": "DSADenseFwdOp",
-  "owner": "duanyingjun",
-  "route": "AscendNPU-IR",
+  "owner": "lvpanhao",
+  "route": "OpenTileIR",
   "stage": "migration",
   "status": "review",
-  "summary": "AscendNPU-IR 现有最优版（12-15 第三轮，dsa_decode.py）：128-head shared-tile、跨 KV block 两段式软流水、finalize、maskless softmax、padding 满块跳过、d576 ping-pong PV。历史开发口径 17 例 MFU cont 50.96% / events 49.34%（旧峰值 299.27 TOp/s；折算到新峰值 378.4704 TOp/s 约 40.3%，未达 50%）。尚未按新规范复测。",
-  "next": "在合规 950PR 环境用官方 runner 对 17 例（先 ds-v32-kv2k-bfloat16、mla-d576-h128-kv8k-bfloat16）执行 --verify-only 和 3/15/1 GiB 计时，按新峰值复算 MFU，再决定 S3 或 S4。",
+  "summary": "OpenTileIR 路线 S1 迁移：收录 Triton + OpenTile 实现（candidate/dsa_ops.py, candidate/linear.py），由 OpenTileAS 编译到 Ascend 950PR；尚未在新仓 950PR 环境复验。",
+  "next": "按官方 17 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑 Verify 与 3/15 采样，再按结果升级 S2/S3。",
   "blocker": "",
-  "candidate_sha256": "3fc173833fe24093bc1f74cf4446dfa6b5251b203e6e05347032fd543daa0a25"
+  "candidate_sha256": "365d0b75a103a70d3cc0b802a0ea69678c3d59325c35fa27b3f84ee685592c51"
 }
