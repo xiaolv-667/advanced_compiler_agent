@@ -1,12 +1,11 @@
 {
   "operator": "SelectiveScanFwdOp",
-  "owner": "fanfangfei",
-  "route": "AscendNPU-IR",
-  "stage": "optimization",
-  "status": "active",
-  "summary": "S3 optimization 默认链提交包（未改 src）。共享 kernels/ascend/__init__.py setdefault TILEOPS_SS_DECODE_V5/V5P、V4J_PACKED/WIDE/SIMD/PACKED_SIMD/FMA=1、V4J_PIPE=2；import 追踪加载 9 个 ascend kernel，7 个 prefill/bare/grouped 例→ascend-v4js、2 个 decode 例→ascend-v5p；candidate 11 文件。卡 4 官方 verify+ProfilerTimer（3/15/1GiB，development-only-unlocked）3 轮，采用 r2：9/9 正确（每例 2/2 输出）、9 例等权均值 MBU 18.8954%、MFU 0.4023%；仅 decode-b64 98.60% 达标。旧申报 6.58% 为旧口径，不可直接比。距 90% 差 71.10pp ⇒ S3。",
-  "next": "1) 结构卡点：prefill 逐 token 串行，v4js token 环体 15 条向量指令/2 gather 已贴实测 fp32 发射率 3.09 T/s，90% MBU 需 19.25 TFLOP/s（约 6.2×）；prefill 目标 117.2µs vs 实测 1239µs（10.6×），grouped 387.8 vs 7238.5µs（18.7×）。2) 下一步只能换执行模型：块内并行前缀扫描/多 token 并行或 dstate=32 专用 lane 布局；packed 复位并入 SimdVF。3) decode-b64 98.60% 已达标；decode-b1 5.017µs vs 0.74µs 目标，属 launch 地板。4) 安静/锁频窗口按 locked 复测、补多 seed/pytest。5) 维持 S3，9 例均值 ≥90 再评审 S4。",
+  "owner": "lvpanhao",
+  "route": "OpenTileIR",
+  "stage": "migration",
+  "status": "review",
+  "summary": "OpenTileIR 路线 S1 迁移：收录 Triton + OpenTile 实现（candidate/scan.py），由 OpenTileAS 编译到 Ascend 950PR；尚未在新仓 950PR 环境复验。",
+  "next": "按官方 9 例核对实现加载与注册，在 CANN 9.2.0 + Python 3.12.9 环境跑 Verify 与 3/15 采样，再按结果升级 S2/S3。",
   "blocker": "",
-  "candidate_sha256": "f3ba90feb03a039d184333c8a9fd3d4dee6af0e01d55f4e4720937eeab51973f",
-  "results_sha256": "a8b186f7d1d1964c76fde8d75d1dd7a56a1e5eb23802097fd02892cbd8fa5c83"
+  "candidate_sha256": "4431ac4f678ba5e0c8174ca1033cf68ca00d6ee75a1a371eb506a980e0f4e12e"
 }
